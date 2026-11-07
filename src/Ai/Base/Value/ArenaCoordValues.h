@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "Value.h"
 
+class Battleground;
 class Player;
 class Unit;
 
@@ -42,6 +43,19 @@ public:
     // Values latch at first use (callers cache in function-local statics): conf edits need a
     // worldserver restart, `.reload config` does not re-read them.
     static std::vector<uint32> ParseBands(char const* key, std::vector<uint32> const& defaults);
+
+    // Target selection mode: 0 = healer first (original patch 0005), 1 = composition-aware
+    // (vs a healer comp kill a DPS and hit the healer only when it is low; execute anything
+    // under ArenaCoord.ExecutePct). Optional per-bot hook set by another module (mod-bot-tactics);
+    // a negative result or no hook => config ArenaCoord.TargetMode. The mode must be the same
+    // for every member of a team or they lose the shared focus.
+    using TargetModeHook = int (*)(Player* bot);
+    static TargetModeHook targetModeHook;
+    static uint8 TargetModeFor(Player* bot);
+
+private:
+    Unit* CalculateHealerFirst(Battleground* bg);
+    Unit* CalculateCompAware(Battleground* bg);
 };
 
 #endif
