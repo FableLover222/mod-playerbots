@@ -5,6 +5,7 @@
  */
 
 #include "GenericTriggers.h"
+#include "PvpUtils.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "GenericBuffUtils.h"
@@ -195,6 +196,12 @@ bool AoeTrigger::IsActive()
 {
     Unit* current_target = AI_VALUE(Unit*, "current target");
     if (!current_target)
+        return false;
+
+    // Local fix (bench telemetry 2026-11-08): in 2v2 arenas / small PvP fights two enemy players are always "in
+    // range", so every class spent its resources on 2-target AoE (Arms: Cleave/Thunder Clap/Sweeping Strikes/
+    // Demoralizing Shout instead of Mortal Strike). Light AoE (2 targets) is off when fighting players.
+    if (amount < 3 && current_target->IsPlayer() && ai::pvp::IsInPvpCombat(bot))
         return false;
 
     return HasEnoughAoeTargets(botAI, current_target->GetPosition(), range, static_cast<uint32>(amount));
