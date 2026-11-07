@@ -85,8 +85,12 @@ Unit* EnemyPlayerValue::Calculate()
     }
 
     // 2. Find enemy player in range.
+    // Local change (owner request 2026-11-07): bots led by a real player never START world PvP on their own;
+    // they still fight players already fighting them (step 1), players attacking the party (step 3) and the
+    // master's target (assist strategies). Battlegrounds keep the stock behaviour.
+    bool const holdFire = !bot->InBattleground() && botAI->HasGameClientMaster();
 
-    GuidVector players = AI_VALUE(GuidVector, "nearest enemy players");
+    GuidVector players = holdFire ? GuidVector() : AI_VALUE(GuidVector, "nearest enemy players");
     float const maxAggroDistance = GetMaxAttackDistance();
     for (auto const& gTarget : players)
     {
