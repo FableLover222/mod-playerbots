@@ -92,6 +92,11 @@ public:
         creators["pvp shadowstep"] = &RogueTriggerFactoryInternal::pvp_shadowstep;
         creators["pvp shadow dance"] = &RogueTriggerFactoryInternal::pvp_shadow_dance;
         creators["pvp preparation"] = &RogueTriggerFactoryInternal::pvp_preparation;
+        creators["pvp hemorrhage"] = &RogueTriggerFactoryInternal::pvp_hemorrhage;
+        creators["pvp rupture"] = &RogueTriggerFactoryInternal::pvp_rupture;
+        creators["pvp premeditation"] = &RogueTriggerFactoryInternal::pvp_premeditation;
+        creators["pvp ambush"] = &RogueTriggerFactoryInternal::pvp_ambush;
+        creators["pvp vanish"] = &RogueTriggerFactoryInternal::pvp_vanish;
     }
 
 private:
@@ -132,6 +137,11 @@ private:
     static Trigger* pvp_shadowstep(PlayerbotAI* botAI) { return new PvpShadowstepTrigger(botAI); }
     static Trigger* pvp_shadow_dance(PlayerbotAI* botAI) { return new PvpShadowDanceTrigger(botAI); }
     static Trigger* pvp_preparation(PlayerbotAI* botAI) { return new PvpPreparationTrigger(botAI); }
+    static Trigger* pvp_hemorrhage(PlayerbotAI* botAI) { return new PvpHemorrhageTrigger(botAI); }
+    static Trigger* pvp_rupture(PlayerbotAI* botAI) { return new PvpRuptureTrigger(botAI); }
+    static Trigger* pvp_premeditation(PlayerbotAI* botAI) { return new PvpPremeditationTrigger(botAI); }
+    static Trigger* pvp_ambush(PlayerbotAI* botAI) { return new PvpAmbushTrigger(botAI); }
+    static Trigger* pvp_vanish(PlayerbotAI* botAI) { return new PvpVanishTrigger(botAI); }
 };
 
 class RogueAiObjectContextInternal : public NamedObjectContext<Action>
@@ -183,6 +193,8 @@ public:
         creators["shadowstep"] = &RogueAiObjectContextInternal::shadowstep;
         creators["shadow dance"] = &RogueAiObjectContextInternal::shadow_dance;
         creators["preparation"] = &RogueAiObjectContextInternal::preparation;
+        creators["hemorrhage"] = &RogueAiObjectContextInternal::hemorrhage;
+        creators["premeditation"] = &RogueAiObjectContextInternal::premeditation;
     }
 
 private:
@@ -253,6 +265,8 @@ private:
     static Action* shadowstep(PlayerbotAI* botAI) { return new CastShadowstepAction(botAI); }
     static Action* shadow_dance(PlayerbotAI* botAI) { return new CastShadowDanceAction(botAI); }
     static Action* preparation(PlayerbotAI* botAI) { return new CastPreparationAction(botAI); }
+    static Action* hemorrhage(PlayerbotAI* botAI) { return new CastHemorrhageAction(botAI); }
+    static Action* premeditation(PlayerbotAI* botAI) { return new CastPremeditationAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> RogueAiObjectContext::sharedStrategyContexts;

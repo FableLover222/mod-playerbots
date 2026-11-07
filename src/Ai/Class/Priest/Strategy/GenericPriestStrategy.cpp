@@ -47,6 +47,8 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp mass dispel immunity", { NextAction("mass dispel on immune", ACTION_MEDIUM_HEAL + 5) }));
     triggers.push_back(new TriggerNode("pvp fear ward", { NextAction("fear ward", ACTION_HIGH + 3) }));
     triggers.push_back(new TriggerNode("pvp offensive dispel", { NextAction("dispel magic on enemy", ACTION_LIGHT_HEAL + 8) }));
+    // PvP round 2: Desperate Prayer already at 45% while enemy players are on the priest (instant, off the heal queue).
+    triggers.push_back(new TriggerNode("pvp desperate prayer", { NextAction("desperate prayer", ACTION_CRITICAL_HEAL + 9) }));
 }
 
 PriestCureStrategy::PriestCureStrategy(PlayerbotAI* botAI) : Strategy(botAI)

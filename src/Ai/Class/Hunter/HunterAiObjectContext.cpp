@@ -100,6 +100,9 @@ public:
         creators["hunter kite melee"] = &HunterTriggerFactoryInternal::hunter_kite_melee;
         creators["pvp master's call"] = &HunterTriggerFactoryInternal::pvp_masters_call;
         creators["pvp viper sting"] = &HunterTriggerFactoryInternal::pvp_viper_sting;
+        creators["pvp aimed shot"] = &HunterTriggerFactoryInternal::pvp_aimed_shot;
+        creators["pvp scare beast"] = &HunterTriggerFactoryInternal::pvp_scare_beast;
+        creators["pvp feign death"] = &HunterTriggerFactoryInternal::pvp_feign_death;
     }
 
 private:
@@ -145,6 +148,9 @@ private:
     static Trigger* hunter_kite_melee(PlayerbotAI* botAI) { return new HunterKiteTrigger(botAI); }
     static Trigger* pvp_masters_call(PlayerbotAI* botAI) { return new MastersCallPvpTrigger(botAI); }
     static Trigger* pvp_viper_sting(PlayerbotAI* botAI) { return new ViperStingPvpTrigger(botAI); }
+    static Trigger* pvp_aimed_shot(PlayerbotAI* botAI) { return new AimedShotPvpTrigger(botAI); }
+    static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
+    static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
 };
 
 class HunterAiObjectContextInternal : public NamedObjectContext<Action>
@@ -217,6 +223,7 @@ public:
         creators["disengage from melee"] = &HunterAiObjectContextInternal::disengage_from_melee;
         creators["master's call"] = &HunterAiObjectContextInternal::masters_call;
         creators["hunter kite"] = &HunterAiObjectContextInternal::hunter_kite;
+        creators["scare beast on feral"] = &HunterAiObjectContextInternal::scare_beast_on_feral;
     }
 
 private:
@@ -284,6 +291,7 @@ private:
     static Action* disengage_from_melee(PlayerbotAI* botAI) { return new CastDisengageFromMeleeAction(botAI); }
     static Action* masters_call(PlayerbotAI* botAI) { return new CastMastersCallAction(botAI); }
     static Action* hunter_kite(PlayerbotAI* botAI) { return new HunterKiteAction(botAI); }
+    static Action* scare_beast_on_feral(PlayerbotAI* botAI) { return new CastScareBeastPvpAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> HunterAiObjectContext::sharedStrategyContexts;

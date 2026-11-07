@@ -166,6 +166,9 @@ public:
         creators["pvp frost shock"] = &ShamanATriggerFactoryInternal::pvp_frost_shock;
         creators["pvp grounding totem"] = &ShamanATriggerFactoryInternal::pvp_grounding_totem;
         creators["pvp tremor totem"] = &ShamanATriggerFactoryInternal::pvp_tremor_totem;
+        creators["pvp earthbind totem"] = &ShamanATriggerFactoryInternal::pvp_earthbind_totem;
+        creators["pvp maelstrom heal"] = &ShamanATriggerFactoryInternal::pvp_maelstrom_heal;
+        creators["pvp shamanistic rage"] = &ShamanATriggerFactoryInternal::pvp_shamanistic_rage;
         creators["maelstrom weapon 3"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_3;
         creators["maelstrom weapon 4"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_4;
         creators["maelstrom weapon 5"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_5;
@@ -236,6 +239,9 @@ private:
     static Trigger* pvp_frost_shock(PlayerbotAI* botAI) { return new PvpFrostShockTrigger(botAI); }
     static Trigger* pvp_grounding_totem(PlayerbotAI* botAI) { return new PvpGroundingTotemTrigger(botAI); }
     static Trigger* pvp_tremor_totem(PlayerbotAI* botAI) { return new PvpTremorTotemTrigger(botAI); }
+    static Trigger* pvp_earthbind_totem(PlayerbotAI* botAI) { return new PvpEarthbindTotemTrigger(botAI); }
+    static Trigger* pvp_maelstrom_heal(PlayerbotAI* botAI) { return new PvpMaelstromHealTrigger(botAI); }
+    static Trigger* pvp_shamanistic_rage(PlayerbotAI* botAI) { return new PvpShamanisticRageTrigger(botAI); }
     static Trigger* flame_shock(PlayerbotAI* botAI) { return new FlameShockTrigger(botAI); }
     static Trigger* fire_elemental_totem(PlayerbotAI* botAI) { return new FireElementalTotemTrigger(botAI); }
     static Trigger* earth_shock_execute(PlayerbotAI* botAI) { return new EarthShockExecuteTrigger(botAI); }

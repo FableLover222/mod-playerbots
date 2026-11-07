@@ -131,7 +131,7 @@ void DpsPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(
         new TriggerNode(
-            "avenging wrath",
+            "ret avenging wrath",
             {
                 NextAction("avenging wrath", ACTION_HIGH + 2)
             }
@@ -165,4 +165,10 @@ void DpsPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Below Hammer of Justice on the healer (ACTION_INTERRUPT): Repentance when HoJ is on cooldown.
     triggers.push_back(new TriggerNode("repentance on enemy healer pvp",
                                        { NextAction("repentance on enemy healer", ACTION_INTERRUPT - 1) }));
+
+    // PvP round 2: Hammer of Wrath execute (30 yd, instant) ahead of the melee rotation; an Art of War proc spent on
+    // Exorcism right away, also while chasing (above "reach melee", ACTION_HIGH + 1). "ret avenging wrath" above
+    // waits for melee reach in PvP.
+    triggers.push_back(new TriggerNode("pvp hammer of wrath", { NextAction("hammer of wrath", ACTION_HIGH + 5) }));
+    triggers.push_back(new TriggerNode("pvp art of war exorcism", { NextAction("exorcism", ACTION_HIGH + 1.5f) }));
 }

@@ -5,10 +5,12 @@
  */
 
 #include "DruidActions.h"
+#include "AiFactory.h"
 #include "AoeValues.h"
 #include "DruidTriggers.h"
 #include "Event.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "ServerFacade.h"
 #include "TargetValue.h"
 
@@ -312,3 +314,16 @@ bool CastBlanketHotAction::isUseful() { return GetTarget() != nullptr; }
 Unit* CastLifebloomOnPvpFocusAction::GetTarget() { return FindPvpLifebloomTarget(botAI); }
 
 bool CastLifebloomOnPvpFocusAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+// ---- PvP round 2 (Balance / Restoration) ---------------------------------------------------------------------------
+
+bool CastBarkskinAction::isUseful()
+{
+    if (ai::pvp::IsInPvpCombat(bot) && AiFactory::GetPlayerSpecTab(bot) != DRUID_TAB_FERAL &&
+        !DruidPvpBarkskinNeeded(botAI))
+        return false;
+
+    return CastBuffUsableWhileControlledAction::isUseful();
+}
+
+Unit* CastEntanglingRootsOnPvpMeleeAction::GetTarget() { return FindDruidPvpRootTarget(botAI); }

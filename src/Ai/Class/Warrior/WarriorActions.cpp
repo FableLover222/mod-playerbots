@@ -9,6 +9,7 @@
 #include "Playerbots.h"
 #include "PvpUtils.h"
 #include "WarriorPvpHelper.h"
+#include "WarriorTriggers.h"
 
 namespace
 {
@@ -274,3 +275,7 @@ Value<Unit*>* CastPvpPummelOnEnemyHealerAction::GetTargetValue()
 {
     return context->GetValue<Unit*>("enemy healer target", spell);
 }
+
+Unit* CastIntimidatingShoutPeelAction::GetTarget() { return FindIntimidatingShoutPeelTarget(botAI); }
+
+bool CastIntimidatingShoutPeelAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

@@ -287,3 +287,66 @@ bool MastersCallPvpTrigger::IsActive()
 }
 
 bool ViperStingPvpTrigger::IsActive() { return FindPvpViperStingTarget(botAI) != nullptr; }
+
+// ---- PvP round 2 ----------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float AIMED_SHOT_MIN_RANGE = 5.0f;
+constexpr float AIMED_SHOT_MAX_RANGE = 35.0f;
+constexpr float SCARE_BEAST_RANGE = 30.0f;
+constexpr int32 FEIGN_DEATH_LANDING_MS = 600;  // late enough that the caster cannot re-target before it lands
+}  // namespace
+
+bool AimedShotPvpTrigger::IsActive()
+{
+    // Keep a Mortal Strike effect on the player kill target when nobody else provides one.
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "aimed shot"))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsPlayer() || !target->IsAlive() || ai::pvp::HasHealingReduction(target))
+        return false;
+
+    float const distance = bot->GetDistance(target);
+    if (distance < AIMED_SHOT_MIN_RANGE || distance > AIMED_SHOT_MAX_RANGE)
+        return false;
+
+    uint32 spellId = AI_VALUE2(uint32, "spell id", "aimed shot");
+    return ai::pvp::HasPowerForSpell(bot, sSpellMgr->GetSpellInfo(spellId));
+}
+
+Unit* FindPvpScareBeastTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "scare beast"))
+        return nullptr;
+
+    // A druid in Cat / Bear (beast) form beating on the hunter or a partner; never the kill target, which the hunter
+    // keeps shooting (damage breaks the fear).
+    Unit* current = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    return FindEnemyPlayer(botAI, SCARE_BEAST_RANGE, [bot, current](Unit* unit)
+                           {
+                               if (unit == current || unit->GetCreatureType() != CREATURE_TYPE_BEAST ||
+                                   ai::pvp::IsHardControlled(unit) || !ai::pvp::DrAllows(unit, DIMINISHING_FEAR))
+                                   return false;
+
+                               Unit* victim = unit->GetVictim();
+                               Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+                               return victimPlayer &&
+                                      (victimPlayer == bot || victimPlayer->IsInSameGroupWith(bot));
+                           });
+}
+
+bool ScareBeastPvpTrigger::IsActive() { return FindPvpScareBeastTarget(botAI) != nullptr; }
+
+bool FeignDeathPvpTrigger::IsActive()
+{
+    // Feign Death makes every cast aimed at the hunter fail: drop a polymorph / fear / cyclone / hex as it lands.
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !KnowsReadySpell(botAI, "feign death"))
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    return ai::pvp::IsControlCastLanding(bot, bot, enemies, FEIGN_DEATH_LANDING_MS);
+}

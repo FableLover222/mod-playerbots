@@ -327,4 +327,14 @@ public:
     Unit* GetTarget() override;
 };
 
+// PvP: Power Infusion on the caster partner bursting a low enemy player (FindPvpPowerInfusionTarget).
+class CastPowerInfusionOnPvpPartnerAction : public CastSpellAction
+{
+public:
+    CastPowerInfusionOnPvpPartnerAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "power infusion") {}
+
+    std::string const getName() override { return "power infusion on pvp partner"; }
+    Unit* GetTarget() override;
+};
+
 #endif

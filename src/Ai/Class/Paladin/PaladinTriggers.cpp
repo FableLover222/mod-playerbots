@@ -5,10 +5,13 @@
  */
 
 #include "PaladinTriggers.h"
+#include "AiFactory.h"
 #include "GenericBuffUtils.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
 #include "PvpUtils.h"
+#include "SpellMgr.h"
+#include <algorithm>
 
 namespace
 {
@@ -269,3 +272,131 @@ bool HolyShockPvpTrigger::IsActive()
     Unit* target = AI_VALUE(Unit*, "party member to heal");
     return target && target->IsAlive() && target->GetHealthPct() < 70.0f && bot->GetExactDist2d(target) <= BEACON_RANGE;
 }
+
+// ---- PvP round 2 (Holy) --------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float HOLY_HEAL_RANGE = 40.0f;
+constexpr float HOJ_PEEL_RANGE = 10.0f;
+constexpr float HOJ_PEEL_HEALTH = 60.0f;
+constexpr float DIVINE_PLEA_SAFE_HEALTH = 60.0f;
+
+bool IsHolyPaladinInPvp(Player* bot)
+{
+    return ai::pvp::IsInPvpCombat(bot) && AiFactory::GetPlayerSpecTab(bot) == PALADIN_TAB_HOLY;
+}
+}  // namespace
+
+Unit* FindHolyHojPeelTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!IsHolyPaladinInPvp(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return nullptr;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "hammer of justice")->Get();
+    SpellInfo const* hoj = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!hoj || bot->HasSpellCooldown(spellId))
+        return nullptr;
+
+    // The most hurt member under melee first.
+    std::vector<Player*> members = ai::pvp::GroupMembersInRange(bot, HOLY_HEAL_RANGE, true);
+    std::sort(members.begin(), members.end(),
+              [](Player* a, Player* b) { return a->GetHealthPct() < b->GetHealthPct(); });
+
+    for (Player* member : members)
+    {
+        if (member->GetHealthPct() >= HOJ_PEEL_HEALTH)
+            break;
+
+        for (Unit* attacker : member->getAttackers())
+        {
+            if (!attacker || !attacker->IsAlive() || !attacker->IsPlayer() || attacker->GetVictim() != member ||
+                bot->GetDistance(attacker) > HOJ_PEEL_RANGE || !bot->IsWithinLOSInMap(attacker))
+                continue;
+
+            if (ai::pvp::IsHardControlled(attacker) || attacker->IsImmunedToDamage(SPELL_SCHOOL_MASK_HOLY) ||
+                !ai::pvp::DrAllowsSpell(attacker, hoj))
+                continue;
+
+            return attacker;
+        }
+    }
+
+    return nullptr;
+}
+
+bool HolyPvpDivinePleaSafe(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!IsHolyPaladinInPvp(bot))
+        return true;
+
+    if (ai::pvp::CountPlayerMeleeOn(bot))
+        return false;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, HOLY_HEAL_RANGE, true))
+        if (member->GetHealthPct() < DIVINE_PLEA_SAFE_HEALTH)
+            return false;
+
+    return true;
+}
+
+// ---- Retribution PvP round 2 -------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float RET_PVP_RANGED_REACH = 30.0f;  // Hammer of Wrath / Exorcism
+constexpr float HAMMER_OF_WRATH_HEALTH = 20.0f;
+
+// The current target when it is a living enemy player within `range` and line of sight.
+Unit* GetRetPvpTarget(PlayerbotAI* botAI, float range)
+{
+    Player* bot = botAI->GetBot();
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsPlayer() || !target->IsAlive() || bot->GetDistance(target) > range ||
+        !bot->IsWithinLOSInMap(target))
+        return nullptr;
+
+    return target;
+}
+
+bool IsPaladinSpellReady(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId) &&
+           ai::pvp::HasPowerForSpell(bot, sSpellMgr->GetSpellInfo(spellId));
+}
+}  // namespace
+
+bool RetAvengingWrathTrigger::IsActive()
+{
+    if (!AvengingWrathTrigger::IsActive())
+        return false;
+
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->IsAlive() && bot->IsWithinMeleeRange(target);
+}
+
+bool HammerOfWrathPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    Unit* target = GetRetPvpTarget(botAI, RET_PVP_RANGED_REACH);
+    return target && target->GetHealthPct() < HAMMER_OF_WRATH_HEALTH && IsPaladinSpellReady(botAI, "hammer of wrath");
+}
+
+bool ArtOfWarExorcismPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !botAI->HasAura("the art of war", bot, false, false, -1, true))
+        return false;
+
+    return GetRetPvpTarget(botAI, RET_PVP_RANGED_REACH) && IsPaladinSpellReady(botAI, "exorcism");
+}
+// ---- end Retribution PvP round 2 ---------------------------------------------------------------------------------

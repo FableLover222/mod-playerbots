@@ -61,4 +61,7 @@ void ArcaneMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only: Presence of Mind inside Arcane Power (boost strategy, 29) for one more instant Arcane Blast.
+    triggers.push_back(new TriggerNode("pvp arcane presence of mind", { NextAction("presence of mind", 29.5f) }));
 }

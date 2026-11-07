@@ -737,3 +737,56 @@ bool PvpTremorTotemTrigger::IsActive()
 
     return false;
 }
+
+// ---- PvP round 2 ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float EARTHBIND_PEEL_RANGE = 9.0f;  // Earthbind pulses in a 10 yd radius around the totem
+constexpr float MAELSTROM_HEAL_RANGE = 40.0f;
+constexpr float MAELSTROM_HEAL_HEALTH = 45.0f;
+constexpr uint8 MAELSTROM_INSTANT_STACKS = 5;
+constexpr float SHAMANISTIC_RAGE_PVP_HEALTH = 75.0f;
+}  // namespace
+
+bool PvpEarthbindTotemTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !IsSpellReady(botAI, "earthbind totem") || AI_VALUE2(bool, "has totem", "earthbind totem") ||
+        AI_VALUE2(bool, "has totem", "tremor totem"))
+        return false;
+
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker && attacker->IsAlive() && attacker->GetVictim() == bot && IsWeaponMeleePlayer(attacker) &&
+            bot->GetDistance(attacker) <= EARTHBIND_PEEL_RANGE && !ai::pvp::IsMovementImpaired(attacker))
+            return true;
+    }
+
+    return false;
+}
+
+bool PvpMaelstromHealTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Aura* maelstrom = botAI->GetAura("maelstrom weapon", bot);
+    if (!maelstrom || maelstrom->GetStackAmount() < MAELSTROM_INSTANT_STACKS)
+        return false;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, MAELSTROM_HEAL_RANGE, true))
+        if (member->GetHealthPct() < MAELSTROM_HEAL_HEALTH && (member == bot || bot->IsWithinLOSInMap(member)))
+            return true;
+
+    return false;
+}
+
+bool PvpShamanisticRageTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= SHAMANISTIC_RAGE_PVP_HEALTH ||
+        botAI->HasAura("shamanistic rage", bot) || !IsSpellReady(botAI, "shamanistic rage"))
+        return false;
+
+    return ai::pvp::CountPlayerMeleeOn(bot) > 0;
+}

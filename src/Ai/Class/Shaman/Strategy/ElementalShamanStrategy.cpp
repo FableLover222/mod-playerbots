@@ -102,4 +102,6 @@ void ElementalShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // PvP only (the finder checks ai::pvp::IsInPvpCombat): snare a melee on the bot, above Thunderstorm (19).
     triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 20.0f) }));
+    // PvP round 2: Earthbind Totem under a melee on the shaman (Frost Shock stays for the next one).
+    triggers.push_back(new TriggerNode("pvp earthbind totem", { NextAction("earthbind totem", 20.5f) }));
 }

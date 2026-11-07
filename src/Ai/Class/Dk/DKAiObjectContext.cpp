@@ -102,6 +102,9 @@ public:
         creators["hungering cold pvp"] = &DeathKnightTriggerFactoryInternal::hungering_cold_pvp;
         creators["deathchill kill window"] = &DeathKnightTriggerFactoryInternal::deathchill_kill_window;
         creators["anti magic zone on party"] = &DeathKnightTriggerFactoryInternal::anti_magic_zone_on_party;
+        creators["pvp mind freeze"] = &DeathKnightTriggerFactoryInternal::pvp_mind_freeze;
+        creators["pvp death grip interrupt"] = &DeathKnightTriggerFactoryInternal::pvp_death_grip_interrupt;
+        creators["pvp death coil kited"] = &DeathKnightTriggerFactoryInternal::pvp_death_coil_kited;
     }
 
 private:
@@ -171,6 +174,9 @@ private:
     static Trigger* hungering_cold_pvp(PlayerbotAI* botAI) { return new HungeringColdPvpTrigger(botAI); }
     static Trigger* deathchill_kill_window(PlayerbotAI* botAI) { return new DeathchillKillWindowTrigger(botAI); }
     static Trigger* anti_magic_zone_on_party(PlayerbotAI* botAI) { return new AntiMagicZoneOnPartyTrigger(botAI); }
+    static Trigger* pvp_mind_freeze(PlayerbotAI* botAI) { return new MindFreezePvpTrigger(botAI); }
+    static Trigger* pvp_death_grip_interrupt(PlayerbotAI* botAI) { return new DeathGripInterruptPvpTrigger(botAI); }
+    static Trigger* pvp_death_coil_kited(PlayerbotAI* botAI) { return new DeathCoilKitedPvpTrigger(botAI); }
 };
 
 class DeathKnightAiObjectContextInternal : public NamedObjectContext<Action>
@@ -238,6 +244,7 @@ public:
         creators["mind freeze on enemy healer"] = &DeathKnightAiObjectContextInternal::mind_freeze_on_enemy_healer;
         creators["deathchill burst"] = &DeathKnightAiObjectContextInternal::deathchill_burst;
         creators["anti magic zone on party"] = &DeathKnightAiObjectContextInternal::anti_magic_zone_on_party;
+        creators["death grip interrupt"] = &DeathKnightAiObjectContextInternal::death_grip_interrupt;
     }
 
 private:
@@ -307,6 +314,7 @@ private:
     }
     static Action* deathchill_burst(PlayerbotAI* botAI) { return new CastDeathchillBurstAction(botAI); }
     static Action* anti_magic_zone_on_party(PlayerbotAI* botAI) { return new CastAntiMagicZoneOnPartyAction(botAI); }
+    static Action* death_grip_interrupt(PlayerbotAI* botAI) { return new CastDeathGripInterruptAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> DKAiObjectContext::sharedStrategyContexts;

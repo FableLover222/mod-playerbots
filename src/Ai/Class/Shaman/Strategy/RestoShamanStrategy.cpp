@@ -61,6 +61,8 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("pvp earth shield", { NextAction("earth shield on pvp target", ACTION_HIGH + 7) }));
     // Kite a melee on the bot: above the medium-health heals (16.x), below the low-health heals (19.x).
     triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 17.5f) }));
+    // PvP round 2: Earthbind Totem under a melee on the shaman (Frost Shock stays for the next one).
+    triggers.push_back(new TriggerNode("pvp earthbind totem", { NextAction("earthbind totem", 18.0f) }));
 }
 
 void ShamanHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

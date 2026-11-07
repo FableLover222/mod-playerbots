@@ -40,6 +40,8 @@ void DestructionWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
             }
         )
     );
+    // PvP only: Corruption next to Immolate on the kill target, so a dispel may take it instead of Immolate.
+    triggers.push_back(new TriggerNode("pvp destro corruption", { NextAction("corruption", 19.6f) }));
     triggers.push_back(
         new TriggerNode(
             "conflagrate",

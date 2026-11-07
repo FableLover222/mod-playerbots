@@ -15,6 +15,8 @@ Unit* CastDispelMagicOnEnemyAction::GetTarget() { return FindPvpOffensiveDispelT
 
 Unit* CastPsychicHorrorOnMeleeAction::GetTarget() { return FindPvpPsychicHorrorTarget(botAI); }
 
+Unit* CastPowerInfusionOnPvpPartnerAction::GetTarget() { return FindPvpPowerInfusionTarget(botAI); }
+
 Unit* CastMassDispelOnImmuneAction::GetTarget() { return FindPvpMassDispelTarget(botAI); }
 
 bool CastMassDispelOnImmuneAction::isUseful() { return GetTarget() != nullptr; }

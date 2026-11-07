@@ -11,6 +11,7 @@
 #include "SharedDefines.h"
 #include "UseItemAction.h"
 #include "GenericBuffUtils.h"
+#include "MageTriggers.h"
 #include "PvpUtils.h"
 #include "SpellMgr.h"
 #include <cmath>
@@ -216,3 +217,31 @@ bool CastBlinkBackAction::isPossible()
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
     return spellId && !ai::spell::HasSpellOrCategoryCooldown(bot, spellId);
 }
+
+// ---- PvP round 2 ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float EVOCATION_SAFE_RANGE = 15.0f;  // no enemy player this close while channeling
+}  // namespace
+
+bool CastEvocationAction::isUseful()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return CastSpellAction::isUseful();
+
+    // Anything auto-attacking the mage (players, pets) or any enemy player aiming at it breaks the channel.
+    if (!bot->getAttackers().empty())
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    if (ai::pvp::CountEnemiesTargeting(bot, bot, enemies))
+        return false;
+
+    if (ai::pvp::FindEnemyPlayerInRange(bot, enemies, EVOCATION_SAFE_RANGE, [](Player*) { return true; }))
+        return false;
+
+    return CastSpellAction::isUseful();
+}
+
+Unit* CastSlowOnPvpChaserAction::GetTarget() { return FindMageSlowTarget(botAI); }

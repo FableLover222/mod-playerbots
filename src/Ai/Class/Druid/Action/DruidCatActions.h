@@ -186,4 +186,14 @@ public:
     }
 };
 
+// Feral PvP round 2: Berserk clears and blocks Fear (usable while feared, Spell.dbc attribute), so it is cast through
+// the controlled-cast path; the stock "berserk" action stays the damage cooldown.
+class CastBerserkBreakFearAction : public CastBuffUsableWhileControlledAction
+{
+public:
+    CastBerserkBreakFearAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "berserk") {}
+
+    std::string const getName() override { return "berserk break fear"; }
+};
+
 #endif

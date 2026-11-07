@@ -501,4 +501,61 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2, Balance / Restoration (every finder checks ai::pvp::IsInPvpCombat) ----
+
+// Barkskin in PvP is worth its 60 s cooldown only under pressure: an enemy player in melee on / aiming at the druid
+// below 70% health, or the druid stunned / feared / incapacitated below 85% (Barkskin is usable while controlled).
+bool DruidPvpBarkskinNeeded(PlayerbotAI* botAI);
+
+class PvpBarkskinTrigger : public Trigger
+{
+public:
+    PvpBarkskinTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp barkskin") {}
+
+    bool IsActive() override { return DruidPvpBarkskinNeeded(botAI); }
+};
+
+// Enemy weapon-melee player hitting the druid, not slowed / rooted / controlled, no damage-over-time on it (it would
+// break the root), root DR at full or half, no Nature's Grasp waiting on the druid -> Entangling Roots, then the
+// existing "enemy too close for spell" -> flee walks out (Icy Veins Resto: control melee with Roots).
+Unit* FindDruidPvpRootTarget(PlayerbotAI* botAI);
+
+class PvpRootMeleeTrigger : public Trigger
+{
+public:
+    PvpRootMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp roots melee") {}
+
+    bool IsActive() override { return FindDruidPvpRootTarget(botAI) != nullptr; }
+};
+
+// ---- Feral PvP round 2 (all gated by ai::pvp::IsInPvpCombat) --------------------------------------------------------
+
+// Prowling next to an unstunned player target (opener-stun DR permitting): Pounce instead of Ravage / Shred.
+class PvpPounceTrigger : public Trigger
+{
+public:
+    PvpPounceTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pounce") {}
+
+    bool IsActive() override;
+};
+
+// Feared in Cat / Bear Form with Berserk ready: Berserk clears the fear.
+class PvpBerserkFearTrigger : public Trigger
+{
+public:
+    PvpBerserkFearTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp berserk fear") {}
+
+    bool IsActive() override;
+};
+
+// Player target that restealths (rogue, druid) without Faerie Fire: Faerie Fire (Feral) keeps it out of stealth.
+class PvpFaerieFireStealtherTrigger : public Trigger
+{
+public:
+    PvpFaerieFireStealtherTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp faerie fire stealther") {}
+
+    bool IsActive() override;
+};
+// ---- end Feral PvP round 2 ------------------------------------------------------------------------------------------
+
 #endif

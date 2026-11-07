@@ -93,6 +93,13 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                                                              NextAction("disengage from melee", 37.5f) }));
     triggers.push_back(new TriggerNode("hunter kite melee", { NextAction("hunter kite", 36.0f) }));
     triggers.push_back(new TriggerNode("pvp viper sting", { NextAction("viper sting on healer", 17.8f) }));
+
+    // PvP round 2: Feign Death as a polymorph / fear / cyclone / hex lands on the hunter; Scare Beast on a feral
+    // druid beating on us (not the kill target); Aimed Shot when the player kill target carries no healing reduction
+    // (below Kill Shot, 18, above the stings).
+    triggers.push_back(new TriggerNode("pvp feign death", { NextAction("feign death", 70.0f) }));
+    triggers.push_back(new TriggerNode("pvp scare beast", { NextAction("scare beast on feral", 37.8f) }));
+    triggers.push_back(new TriggerNode("pvp aimed shot", { NextAction("aimed shot", 17.9f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

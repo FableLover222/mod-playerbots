@@ -278,6 +278,19 @@ class CastBarkskinAction : public CastBuffUsableWhileControlledAction
 {
 public:
     CastBarkskinAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "barkskin") {}
+
+    // PvP Balance / Restoration: only under pressure (DruidPvpBarkskinNeeded), not whenever off cooldown.
+    bool isUseful() override;
+};
+
+// PvP: Entangling Roots on the enemy melee hitting a Balance / Restoration druid (FindDruidPvpRootTarget).
+class CastEntanglingRootsOnPvpMeleeAction : public CastSpellAction
+{
+public:
+    CastEntanglingRootsOnPvpMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "entangling roots") {}
+
+    std::string const getName() override { return "entangling roots on pvp melee"; }
+    Unit* GetTarget() override;
 };
 
 class CastInnervateAction : public CastSpellAction

@@ -82,6 +82,14 @@ void GenericDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // PvP: keep a kiting player kill target slowed (closer than Death Grip range, or Death Grip on cooldown).
     triggers.push_back(
         new TriggerNode("chains of ice kill target", { NextAction("chains of ice", ACTION_HIGH + 2) }));
+    // PvP round 2: Mind Freeze on the casting player kill target at interrupt priority; out of melee (or Mind Freeze
+    // spent) Death Grip pulls it out of the cast, Strangulate as the fallback; Death Coil while kited (above
+    // "reach melee", ACTION_HIGH + 1: instant, the chase goes on).
+    triggers.push_back(new TriggerNode("pvp mind freeze", { NextAction("mind freeze", ACTION_INTERRUPT + 2) }));
+    triggers.push_back(new TriggerNode("pvp death grip interrupt",
+                                       { NextAction("death grip interrupt", ACTION_INTERRUPT + 1),
+                                         NextAction("strangulate", ACTION_INTERRUPT + 0.5f) }));
+    triggers.push_back(new TriggerNode("pvp death coil kited", { NextAction("death coil", ACTION_HIGH + 1.5f) }));
     triggers.push_back(
         new TriggerNode("medium aoe", { NextAction("death and decay", ACTION_HIGH + 9),
                                                         NextAction("pestilence", ACTION_NORMAL + 4),

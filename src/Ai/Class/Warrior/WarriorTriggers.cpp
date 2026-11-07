@@ -235,3 +235,102 @@ bool PvpDisarmTrigger::IsActive()
 
     return victim->GetHealthPct() < DISARM_PRESSURE_HEALTH;
 }
+
+// ---- PvP round 2 ----------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float INTIMIDATING_SHOUT_RANGE = 8.0f;
+constexpr float PEEL_HEALER_HEALTH = 80.0f;
+constexpr float PEEL_PARTNER_HEALTH = 60.0f;
+constexpr float PIERCING_HOWL_RADIUS = 9.0f;  // 10 yd spell radius, a little margin for movement
+constexpr uint8 PIERCING_HOWL_MIN_PLAYERS = 2;
+constexpr int32 SPELL_REFLECTION_LANDING_MS = 1000;
+
+// Known, off cooldown and affordable (rage); nullptr otherwise. Stance is not checked.
+SpellInfo const* ReadyWarriorSpell(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    if (!spellId || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
+        return nullptr;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    return ai::pvp::HasPowerForSpell(bot, info) ? info : nullptr;
+}
+}  // namespace
+
+Unit* FindIntimidatingShoutPeelTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    Group* group = bot->GetGroup();
+    if (!group || !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return nullptr;
+
+    SpellInfo const* shout = ReadyWarriorSpell(botAI, "intimidating shout");
+    if (!shout)
+        return nullptr;
+
+    // The kill target is excluded: the bot keeps hitting it and would break the fear at once.
+    Unit* killTarget = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+            continue;
+
+        float const threshold = PlayerbotAI::IsHeal(member) ? PEEL_HEALER_HEALTH : PEEL_PARTNER_HEALTH;
+        if (member->GetHealthPct() >= threshold)
+            continue;
+
+        Unit* enemy = ai::pvp::FindEnemyPlayerMeleeing(bot, member, INTIMIDATING_SHOUT_RANGE, killTarget);
+        if (enemy && ai::pvp::DrAllows(enemy, DIMINISHING_FEAR) && !enemy->IsImmunedToSpell(shout) &&
+            bot->IsWithinLOSInMap(enemy))
+            return enemy;
+    }
+
+    return nullptr;
+}
+
+bool PvpPiercingHowlTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !ReadyWarriorSpell(botAI, "piercing howl"))
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    return ai::pvp::CountEnemyPlayersNear(bot, enemies, PIERCING_HOWL_RADIUS, true) >= PIERCING_HOWL_MIN_PLAYERS;
+}
+
+bool PvpSpellReflectionTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        botAI->HasAura("spell reflection", bot))
+        return false;
+
+    // Spell Reflection needs a shield and Battle or Defensive Stance (a two-hander Arms warrior never gets here).
+    Item* offhand = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
+    if (!offhand || offhand->GetTemplate()->InventoryType != INVTYPE_SHIELD)
+        return false;
+
+    if (!botAI->HasAura("battle stance", bot) && !botAI->HasAura("defensive stance", bot))
+        return false;
+
+    if (!ReadyWarriorSpell(botAI, "spell reflection"))
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = botAI->GetUnit(guid);
+        if (!enemy || !enemy->IsAlive())
+            continue;
+
+        Spell* spell = ai::pvp::GetHarmfulCastAt(enemy, bot);
+        if (spell && (spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) &&
+            spell->GetCastTimeRemaining() <= SPELL_REFLECTION_LANDING_MS)
+            return true;
+    }
+
+    return false;
+}

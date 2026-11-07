@@ -252,3 +252,42 @@ bool BlinkStunnedTrigger::IsActive()
 
     return false;
 }
+
+// ---- PvP round 2 ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float MAGE_SLOW_RANGE = 30.0f;
+}  // namespace
+
+Unit* FindMageSlowTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasSpell("slow"))
+        return nullptr;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::FindEnemyPlayerInRange(bot, enemies, MAGE_SLOW_RANGE,
+                                           [botAI, bot](Player* enemy)
+                                           {
+                                               return PlayerbotAI::IsMelee(enemy, true) &&
+                                                      ai::pvp::IsTargeting(enemy, bot) &&
+                                                      !ai::pvp::IsMovementImpaired(enemy) &&
+                                                      !enemy->IsImmunedToDamage(SPELL_SCHOOL_MASK_ARCANE) &&
+                                                      !botAI->HasAura("slow", enemy);
+                                           });
+}
+
+bool ArcanePresenceOfMindPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasAura("arcane power", bot) ||
+        botAI->HasAura("presence of mind", bot))
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "presence of mind");
+    if (!spellId || bot->HasSpellCooldown(spellId))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->IsAlive() && target->IsPlayer();
+}

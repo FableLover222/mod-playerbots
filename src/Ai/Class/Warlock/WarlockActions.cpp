@@ -56,6 +56,21 @@ Unit* CastFearOnMeleeAction::GetTarget() { return FindWarlockFearMeleeTarget(bot
 
 Unit* CastCurseOfExhaustionOnMeleeAction::GetTarget() { return FindCurseOfExhaustionTarget(botAI); }
 
+Unit* CastCurseOfTonguesOnPvpCasterAction::GetTarget() { return FindWarlockTonguesTarget(botAI); }
+
+bool WarlockPvpSummonPetAction::isUseful()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasAura("fel domination", bot))
+        return false;
+
+    Pet* pet = bot->GetPet();
+    return !pet || !pet->IsAlive();
+}
+
+bool WarlockPvpSummonPetAction::isPossible() { return botAI->CanCastSpell(WarlockPreferredSummon(botAI), bot); }
+
+bool WarlockPvpSummonPetAction::Execute(Event /*event*/) { return botAI->CastSpell(WarlockPreferredSummon(botAI), bot); }
+
 namespace
 {
 constexpr float WARLOCK_KITE_RANGE = 10.0f;

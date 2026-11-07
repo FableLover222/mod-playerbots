@@ -418,4 +418,14 @@ public:
     std::string const getName() override { return "anti magic zone on party"; }
 };
 
+// PvP round 2: Death Grip as an interrupt. Own name so the "death grip" node (Icy Touch alternative) does not step in
+// ahead of the Strangulate fallback when Death Grip is on cooldown.
+class CastDeathGripInterruptAction : public CastSpellAction
+{
+public:
+    CastDeathGripInterruptAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "death grip") {}
+
+    std::string const getName() override { return "death grip interrupt"; }
+};
+
 #endif

@@ -70,6 +70,18 @@ public:
     std::string const GetTargetName() override { return "self target"; }
 };
 
+// PvP round 2: Scare Beast on a druid in beast form attacking us (FindPvpScareBeastTarget).
+class CastScareBeastPvpAction : public CastSpellAction
+{
+public:
+    CastScareBeastPvpAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "scare beast") {}
+
+    std::string const getName() override { return "scare beast on feral"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
 // PvP: run away from a rooted / snared / controlled enemy player near the hunter.
 class HunterKiteAction : public MovementAction
 {

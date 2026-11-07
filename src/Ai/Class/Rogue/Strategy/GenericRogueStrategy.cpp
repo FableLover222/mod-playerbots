@@ -139,6 +139,15 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Above Garrote / Ambush (ACTION_HIGH + 7 / + 6): a player is opened on with the stun.
     triggers.push_back(new TriggerNode("pvp opener", { NextAction("cheap shot", ACTION_HIGH + 8) }));
     triggers.push_back(new TriggerNode("pvp preparation", { NextAction("preparation", ACTION_HIGH + 1) }));
+
+    // PvP round 2. Subtlety (knows Hemorrhage) builds with Hemorrhage over Mutilate/Backstab (ACTION_NORMAL + 3);
+    // Premeditation then Cheap Shot (pvp opener, + 8), Ambush once the player is stunned in Shadow Dance; Rupture a
+    // restealther / healthy target above Cold Blood + Envenom/Eviscerate (+ 6 / + 5); defensive Vanish below Cloak.
+    triggers.push_back(new TriggerNode("pvp vanish", { NextAction("vanish", ACTION_EMERGENCY - 1) }));
+    triggers.push_back(new TriggerNode("pvp ambush", { NextAction("ambush", ACTION_HIGH + 8.4f) }));
+    triggers.push_back(new TriggerNode("pvp premeditation", { NextAction("premeditation", ACTION_HIGH + 8.2f) }));
+    triggers.push_back(new TriggerNode("pvp rupture", { NextAction("rupture", ACTION_HIGH + 6.5f) }));
+    triggers.push_back(new TriggerNode("pvp hemorrhage", { NextAction("hemorrhage", ACTION_NORMAL + 4) }));
 }
 
 class StealthedRogueStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>

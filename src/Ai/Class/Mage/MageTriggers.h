@@ -229,6 +229,30 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// Enemy melee player within Slow range aiming at the mage, not yet slowed / rooted / controlled (nullptr = none).
+Unit* FindMageSlowTarget(PlayerbotAI* botAI);
+
+// Arcane: Slow on the melee chasing the mage, so the kite ("mage kite melee") can gain distance.
+class MageSlowPvpTrigger : public Trigger
+{
+public:
+    MageSlowPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp slow chaser") {}
+
+    bool IsActive() override { return FindMageSlowTarget(botAI) != nullptr; }
+};
+
+// Arcane: Arcane Power is running on a player target -> Presence of Mind now, so the burst window gets an extra
+// instant Arcane Blast (Icy Veins Arcane PvP: AP + IV + PoM together).
+class ArcanePresenceOfMindPvpTrigger : public Trigger
+{
+public:
+    ArcanePresenceOfMindPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp arcane presence of mind") {}
+
+    bool IsActive() override;
+};
+
 class CounterspellEnemyHealerTrigger : public InterruptEnemyHealerTrigger
 {
 public:

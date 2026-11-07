@@ -99,6 +99,8 @@ public:
         creators["mage kite melee"] = &MageTriggerFactoryInternal::mage_kite_melee;
         creators["pvp ice lance frozen"] = &MageTriggerFactoryInternal::pvp_ice_lance_frozen;
         creators["pvp ice barrier"] = &MageTriggerFactoryInternal::pvp_ice_barrier;
+        creators["pvp slow chaser"] = &MageTriggerFactoryInternal::pvp_slow_chaser;
+        creators["pvp arcane presence of mind"] = &MageTriggerFactoryInternal::pvp_arcane_presence_of_mind;
         creators["polymorph"] = &MageTriggerFactoryInternal::polymorph;
         creators["spellsteal"] = &MageTriggerFactoryInternal::spellsteal;
         creators["hot streak"] = &MageTriggerFactoryInternal::hot_streak;
@@ -158,6 +160,8 @@ private:
     static Trigger* mage_kite_melee(PlayerbotAI* botAI) { return new MageKiteTrigger(botAI); }
     static Trigger* pvp_ice_lance_frozen(PlayerbotAI* botAI) { return new IceLanceFrozenPvpTrigger(botAI); }
     static Trigger* pvp_ice_barrier(PlayerbotAI* botAI) { return new IceBarrierPvpTrigger(botAI); }
+    static Trigger* pvp_slow_chaser(PlayerbotAI* botAI) { return new MageSlowPvpTrigger(botAI); }
+    static Trigger* pvp_arcane_presence_of_mind(PlayerbotAI* botAI) { return new ArcanePresenceOfMindPvpTrigger(botAI); }
     static Trigger* polymorph(PlayerbotAI* botAI) { return new PolymorphTrigger(botAI); }
     static Trigger* spellsteal(PlayerbotAI* botAI) { return new SpellstealTrigger(botAI); }
     static Trigger* living_bomb(PlayerbotAI* botAI) { return new LivingBombTrigger(botAI); }
@@ -202,6 +206,7 @@ public:
         creators["frost nova"] = &MageAiObjectContextInternal::frost_nova;
         creators["frost nova peel"] = &MageAiObjectContextInternal::frost_nova_peel;
         creators["mage kite"] = &MageAiObjectContextInternal::mage_kite;
+        creators["slow on pvp chaser"] = &MageAiObjectContextInternal::slow_on_pvp_chaser;
         creators["arcane intellect"] = &MageAiObjectContextInternal::arcane_intellect;
         creators["arcane intellect on party"] = &MageAiObjectContextInternal::arcane_intellect_on_party;
         creators["conjure water"] = &MageAiObjectContextInternal::conjure_water;
@@ -268,6 +273,7 @@ private:
     static Action* frost_nova(PlayerbotAI* botAI) { return new CastFrostNovaAction(botAI); }
     static Action* frost_nova_peel(PlayerbotAI* botAI) { return new CastFrostNovaPeelAction(botAI); }
     static Action* mage_kite(PlayerbotAI* botAI) { return new MageKiteAction(botAI); }
+    static Action* slow_on_pvp_chaser(PlayerbotAI* botAI) { return new CastSlowOnPvpChaserAction(botAI); }
     static Action* arcane_intellect(PlayerbotAI* botAI) { return new CastArcaneIntellectAction(botAI); }
     static Action* arcane_intellect_on_party(PlayerbotAI* botAI) { return new CastArcaneIntellectOnPartyAction(botAI); }
     static Action* conjure_water(PlayerbotAI* botAI) { return new CastConjureWaterAction(botAI); }

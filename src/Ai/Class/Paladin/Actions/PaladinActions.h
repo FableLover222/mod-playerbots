@@ -350,6 +350,19 @@ class CastDivinePleaAction : public CastBuffSpellAction
 {
 public:
     CastDivinePleaAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "divine plea") {}
+
+    // PvP Holy: not while a group member is low or a melee is on the paladin (HolyPvpDivinePleaSafe).
+    bool isUseful() override;
+};
+
+// PvP Holy: Hammer of Justice on the enemy player beating on a hurt group member (FindHolyHojPeelTarget).
+class CastHammerOfJusticePeelAction : public CastSpellAction
+{
+public:
+    CastHammerOfJusticePeelAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hammer of justice") {}
+
+    std::string const getName() override { return "hammer of justice on pvp peel"; }
+    Unit* GetTarget() override;
 };
 
 class ShieldOfRighteousnessAction : public CastMeleeSpellAction

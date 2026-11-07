@@ -26,7 +26,8 @@ CURE_TRIGGER(CureDiseaseTrigger, "cure disease", DISPEL_DISEASE);
 CURE_PARTY_TRIGGER(PartyMemberCureDiseaseTrigger, "cure disease", DISPEL_DISEASE);
 BUFF_TRIGGER_A(InnerFireTrigger, "inner fire");
 BUFF_TRIGGER_A(ShadowformTrigger, "shadowform");
-BOOST_TRIGGER(PowerInfusionTrigger, "power infusion");
+// PvP healer: only while a group member is below half health (a bursting partner gets "pvp power infusion").
+BOOST_TRIGGER_A(PowerInfusionTrigger, "power infusion");
 BUFF_TRIGGER(InnerFocusTrigger, "inner focus");
 CC_TRIGGER(ShackleUndeadTrigger, "shackle undead");
 INTERRUPT_TRIGGER(SilenceTrigger, "silence");
@@ -170,6 +171,40 @@ class PvpDispersionControlledTrigger : public Trigger
 {
 public:
     PvpDispersionControlledTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp dispersion controlled") {}
+
+    bool IsActive() override;
+};
+
+// ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// Ranged caster partner (not a healer) within 30 yd whose target is an enemy player below 60% health, without
+// Power Infusion / Heroism / Bloodlust / Arcane Power -> Power Infusion on it (Disc: offensive PI in the kill window).
+Unit* FindPvpPowerInfusionTarget(PlayerbotAI* botAI);
+
+class PvpPowerInfusionTrigger : public Trigger
+{
+public:
+    PvpPowerInfusionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp power infusion") {}
+
+    bool IsActive() override { return FindPvpPowerInfusionTarget(botAI) != nullptr; }
+};
+
+// Healer: the most hurt group member is below 35% and Inner Focus is ready -> Inner Focus before the emergency heal
+// (free cast, +25% crit with Improved Inner Focus / Brilliance).
+class PvpInnerFocusEmergencyTrigger : public Trigger
+{
+public:
+    PvpInnerFocusEmergencyTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp inner focus emergency") {}
+
+    bool IsActive() override;
+};
+
+// The priest below 45% with an enemy player attacking or aiming at it -> Desperate Prayer (instant self heal) before
+// the generic critical-health threshold.
+class PvpDesperatePrayerTrigger : public Trigger
+{
+public:
+    PvpDesperatePrayerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp desperate prayer") {}
 
     bool IsActive() override;
 };

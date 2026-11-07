@@ -236,4 +236,29 @@ public:
     std::string const getName() override { return "pvp hamstring"; }
 };
 
+// ---- PvP round 2 ----
+
+// Intimidating Shout on the enemy player peeled off a partner (FindIntimidatingShoutPeelTarget), not the kill target.
+class CastIntimidatingShoutPeelAction : public CastSpellAction
+{
+public:
+    CastIntimidatingShoutPeelAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "intimidating shout") {}
+
+    std::string const getName() override { return "intimidating shout on peel"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Piercing Howl is a self-centred area slow: cast on the bot, whoever the current target is or wherever it stands.
+class CastPvpPiercingHowlAction : public CastSpellAction
+{
+public:
+    CastPvpPiercingHowlAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "piercing howl") {}
+
+    std::string const getName() override { return "pvp piercing howl"; }
+    std::string const GetTargetName() override { return "self target"; }
+    ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
+};
+
 #endif

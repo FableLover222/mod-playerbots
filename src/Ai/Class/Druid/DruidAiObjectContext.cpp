@@ -136,6 +136,13 @@ public:
         creators["aquatic form"] = &DruidTriggerFactoryInternal::aquatic_form;
         creators["pvp powershift"] = &DruidTriggerFactoryInternal::pvp_powershift;
         creators["pvp lifebloom"] = &DruidTriggerFactoryInternal::pvp_lifebloom;
+        creators["pvp barkskin"] = &DruidTriggerFactoryInternal::pvp_barkskin;
+        creators["pvp roots melee"] = &DruidTriggerFactoryInternal::pvp_roots_melee;
+
+        // ---- Feral PvP round 2 ----
+        creators["pvp pounce"] = &DruidTriggerFactoryInternal::pvp_pounce;
+        creators["pvp berserk fear"] = &DruidTriggerFactoryInternal::pvp_berserk_fear;
+        creators["pvp faerie fire stealther"] = &DruidTriggerFactoryInternal::pvp_faerie_fire_stealther;
     }
 
 private:
@@ -191,6 +198,8 @@ private:
     static Trigger* prowl_trigger(PlayerbotAI* botAI) { return new ProwlTrigger(botAI); }
     static Trigger* pvp_powershift(PlayerbotAI* botAI) { return new PvpPowershiftTrigger(botAI); }
     static Trigger* pvp_lifebloom(PlayerbotAI* botAI) { return new PvpLifebloomTrigger(botAI); }
+    static Trigger* pvp_barkskin(PlayerbotAI* botAI) { return new PvpBarkskinTrigger(botAI); }
+    static Trigger* pvp_roots_melee(PlayerbotAI* botAI) { return new PvpRootMeleeTrigger(botAI); }
     static Trigger* rejuvenation_blanket(PlayerbotAI* botAI)
     {
         return new BlanketHotTrigger(botAI, "rejuvenation blanket", "rejuvenation");
@@ -204,6 +213,11 @@ private:
         return new HealerShouldAttackAndNotBlanketingTrigger(botAI);
     }
     static Trigger* aquatic_form(PlayerbotAI* botAI) { return new AquaticFormTrigger(botAI); }
+
+    // ---- Feral PvP round 2 ----
+    static Trigger* pvp_pounce(PlayerbotAI* botAI) { return new PvpPounceTrigger(botAI); }
+    static Trigger* pvp_berserk_fear(PlayerbotAI* botAI) { return new PvpBerserkFearTrigger(botAI); }
+    static Trigger* pvp_faerie_fire_stealther(PlayerbotAI* botAI) { return new PvpFaerieFireStealtherTrigger(botAI); }
 };
 
 class DruidAiObjectContextInternal : public NamedObjectContext<Action>
@@ -263,6 +277,7 @@ public:
         creators["thorns on main tank"] = &DruidAiObjectContextInternal::thorns_on_main_tank;
         creators["lifebloom on main tank"] = &DruidAiObjectContextInternal::lifebloom_on_main_tank;
         creators["lifebloom on pvp focus"] = &DruidAiObjectContextInternal::lifebloom_on_pvp_focus;
+        creators["entangling roots on pvp melee"] = &DruidAiObjectContextInternal::entangling_roots_on_pvp_melee;
         creators["powershift cat"] = &DruidAiObjectContextInternal::powershift_cat;
         creators["cure poison"] = &DruidAiObjectContextInternal::cure_poison;
         creators["cure poison on party"] = &DruidAiObjectContextInternal::cure_poison_on_party;
@@ -306,6 +321,9 @@ public:
         creators["typhoon"] = &DruidAiObjectContextInternal::typhoon;
         creators["rejuvenation blanket"] = &DruidAiObjectContextInternal::rejuvenation_blanket;
         creators["wild growth blanket"] = &DruidAiObjectContextInternal::wild_growth_blanket;
+
+        // ---- Feral PvP round 2 ----
+        creators["berserk break fear"] = &DruidAiObjectContextInternal::berserk_break_fear;
     }
 
 private:
@@ -363,6 +381,10 @@ private:
     static Action* thorns_on_main_tank(PlayerbotAI* botAI) { return new CastThornsOnMainTankAction(botAI); }
     static Action* lifebloom_on_main_tank(PlayerbotAI* botAI) { return new CastLifebloomOnMainTankAction(botAI); }
     static Action* lifebloom_on_pvp_focus(PlayerbotAI* botAI) { return new CastLifebloomOnPvpFocusAction(botAI); }
+    static Action* entangling_roots_on_pvp_melee(PlayerbotAI* botAI)
+    {
+        return new CastEntanglingRootsOnPvpMeleeAction(botAI);
+    }
     static Action* powershift_cat(PlayerbotAI* botAI) { return new CastPowershiftCatAction(botAI); }
     static Action* cure_poison(PlayerbotAI* botAI) { return new CastCurePoisonAction(botAI); }
     static Action* cure_poison_on_party(PlayerbotAI* botAI) { return new CastCurePoisonOnPartyAction(botAI); }
@@ -404,6 +426,9 @@ private:
     static Action* typhoon(PlayerbotAI* botAI) { return new CastTyphoonAction(botAI); }
     static Action* rejuvenation_blanket(PlayerbotAI* botAI) { return new CastRejuvenationBlanketAction(botAI); }
     static Action* wild_growth_blanket(PlayerbotAI* botAI) { return new CastWildGrowthBlanketAction(botAI); }
+
+    // ---- Feral PvP round 2 ----
+    static Action* berserk_break_fear(PlayerbotAI* botAI) { return new CastBerserkBreakFearAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> DruidAiObjectContext::sharedStrategyContexts;

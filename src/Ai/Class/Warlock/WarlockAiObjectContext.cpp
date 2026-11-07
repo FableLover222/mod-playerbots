@@ -171,6 +171,10 @@ public:
         creators["pvp drain life"] = &WarlockTriggerFactoryInternal::pvp_drain_life;
         creators["pvp drain life filler"] = &WarlockTriggerFactoryInternal::pvp_drain_life_filler;
         creators["pvp warlock armor"] = &WarlockTriggerFactoryInternal::pvp_warlock_armor;
+        creators["pvp curse of tongues"] = &WarlockTriggerFactoryInternal::pvp_curse_of_tongues;
+        creators["pvp destro corruption"] = &WarlockTriggerFactoryInternal::pvp_destro_corruption;
+        creators["pvp warlock pet dead"] = &WarlockTriggerFactoryInternal::pvp_warlock_pet_dead;
+        creators["pvp soul link"] = &WarlockTriggerFactoryInternal::pvp_soul_link;
         creators["devour magic purge"] = &WarlockTriggerFactoryInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockTriggerFactoryInternal::devour_magic_cleanse;
         creators["backlash"] = &WarlockTriggerFactoryInternal::backlash;
@@ -233,6 +237,10 @@ private:
         return new DrainLifePvpTrigger(botAI, "pvp drain life filler", 101.0f);
     }
     static Trigger* pvp_warlock_armor(PlayerbotAI* botAI) { return new WarlockArmorPvpTrigger(botAI); }
+    static Trigger* pvp_curse_of_tongues(PlayerbotAI* botAI) { return new WarlockTonguesPvpTrigger(botAI); }
+    static Trigger* pvp_destro_corruption(PlayerbotAI* botAI) { return new DestroCorruptionPvpTrigger(botAI); }
+    static Trigger* pvp_warlock_pet_dead(PlayerbotAI* botAI) { return new WarlockPetDeadPvpTrigger(botAI); }
+    static Trigger* pvp_soul_link(PlayerbotAI* botAI) { return new SoulLinkPvpTrigger(botAI); }
     static Trigger* devour_magic_purge(PlayerbotAI* botAI) { return new DevourMagicPurgeTrigger(botAI); }
     static Trigger* devour_magic_cleanse(PlayerbotAI* botAI) { return new DevourMagicCleanseTrigger(botAI); }
     static Trigger* backlash(PlayerbotAI* botAI) { return new BacklashTrigger(botAI); }
@@ -308,6 +316,8 @@ public:
         creators["fear on melee"] = &WarlockAiObjectContextInternal::fear_on_melee;
         creators["curse of exhaustion on melee"] = &WarlockAiObjectContextInternal::curse_of_exhaustion_on_melee;
         creators["warlock kite"] = &WarlockAiObjectContextInternal::warlock_kite;
+        creators["curse of tongues on pvp caster"] = &WarlockAiObjectContextInternal::curse_of_tongues_on_pvp_caster;
+        creators["pvp summon pet"] = &WarlockAiObjectContextInternal::pvp_summon_pet;
         creators["devour magic purge"] = &WarlockAiObjectContextInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockAiObjectContextInternal::devour_magic_cleanse;
         creators["seed of corruption"] = &WarlockAiObjectContextInternal::seed_of_corruption;
@@ -388,6 +398,11 @@ private:
     static Action* fear_on_melee(PlayerbotAI* botAI) { return new CastFearOnMeleeAction(botAI); }
     static Action* curse_of_exhaustion_on_melee(PlayerbotAI* botAI) { return new CastCurseOfExhaustionOnMeleeAction(botAI); }
     static Action* warlock_kite(PlayerbotAI* botAI) { return new WarlockKiteAction(botAI); }
+    static Action* curse_of_tongues_on_pvp_caster(PlayerbotAI* botAI)
+    {
+        return new CastCurseOfTonguesOnPvpCasterAction(botAI);
+    }
+    static Action* pvp_summon_pet(PlayerbotAI* botAI) { return new WarlockPvpSummonPetAction(botAI); }
     static Action* devour_magic_purge(PlayerbotAI* botAI) { return new CastDevourMagicPurgeAction(botAI); }
     static Action* devour_magic_cleanse(PlayerbotAI* botAI) { return new CastDevourMagicCleanseAction(botAI); }
     static Action* seed_of_corruption(PlayerbotAI* botAI) { return new CastSeedOfCorruptionAction(botAI); }

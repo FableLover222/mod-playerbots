@@ -6,6 +6,7 @@
 
 #include "WarlockTriggers.h"
 #include "GenericTriggers.h"
+#include "Pet.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
@@ -397,4 +398,113 @@ bool WarlockArmorPvpTrigger::IsActive()
 
     return !botAI->HasAura("fel armor", bot) && !botAI->HasAura("demon armor", bot) &&
            !botAI->HasAura("demon skin", bot);
+}
+
+// ---- PvP round 2 ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float WARLOCK_CURSE_RANGE = 30.0f;
+constexpr float WARLOCK_PET_SAFE_RANGE = 8.0f;
+
+char const* const WARLOCK_CURSES[] = {"curse of agony",   "curse of the elements", "curse of tongues",
+                                      "curse of exhaustion", "curse of weakness",  "curse of doom"};
+
+bool HasOwnCurse(PlayerbotAI* botAI, Unit* unit)
+{
+    for (char const* curse : WARLOCK_CURSES)
+        if (botAI->HasAura(curse, unit, false, true))
+            return true;
+
+    return false;
+}
+}  // namespace
+
+Unit* FindWarlockTonguesTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat() || !botAI->HasSpell("curse of tongues"))
+        return nullptr;
+
+    Unit* killTarget = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+
+    // Healers first (longer casts, the cast-time increase hurts most), then the other casters.
+    for (bool healersOnly : {true, false})
+    {
+        Player* target = ai::pvp::FindEnemyPlayerInRange(
+            bot, enemies, WARLOCK_CURSE_RANGE,
+            [botAI, killTarget, healersOnly](Player* enemy)
+            {
+                if (enemy == killTarget || enemy->IsImmunedToDamage(SPELL_SCHOOL_MASK_SHADOW))
+                    return false;
+
+                bool const healer = PlayerbotAI::IsHeal(enemy, true);
+                if (healersOnly ? !healer : (healer || !PlayerbotAI::IsCaster(enemy, true)))
+                    return false;
+
+                return !HasOwnCurse(botAI, enemy) && !botAI->HasAura("curse of tongues", enemy);
+            });
+
+        if (target)
+            return target;
+    }
+
+    return nullptr;
+}
+
+bool DestroCorruptionPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasSpell("corruption") || !botAI->HasSpell("incinerate"))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || !target->IsPlayer() || bot->GetDistance(target) > WARLOCK_CURSE_RANGE + 6.0f ||
+        !bot->IsWithinLOSInMap(target) || target->IsImmunedToDamage(SPELL_SCHOOL_MASK_SHADOW))
+        return false;
+
+    return botAI->HasAura("immolate", target, false, true) && !botAI->HasAura("corruption", target, false, true) &&
+           !botAI->HasAura("seed of corruption", target, false, true);
+}
+
+std::string WarlockPreferredSummon(PlayerbotAI* botAI)
+{
+    for (char const* pet : {"felhunter", "felguard", "succubus", "voidwalker", "imp"})
+    {
+        std::string const summon = std::string("summon ") + pet;
+        if (botAI->HasStrategy(pet, BOT_STATE_NON_COMBAT) && botAI->HasSpell(summon))
+            return summon;
+    }
+
+    return botAI->HasSpell("summon felhunter") ? "summon felhunter" : "summon imp";
+}
+
+bool WarlockPetDeadPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat() || !botAI->HasSpell("fel domination"))
+        return false;
+
+    Pet* pet = bot->GetPet();
+    if (pet && pet->IsAlive())
+        return false;
+
+    // Fel Domination is what makes the summon short enough to risk mid-fight; without it keep casting.
+    uint32 const felDomination = AI_VALUE2(uint32, "spell id", "fel domination");
+    if (!botAI->HasAura("fel domination", bot) && (!felDomination || bot->HasSpellCooldown(felDomination)))
+        return false;
+
+    if (ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_PET_SAFE_RANGE))
+        return false;
+
+    std::string const summon = WarlockPreferredSummon(botAI);
+    return summon == "summon imp" || AI_VALUE2(uint32, "item count", "soul shard") > 0;
+}
+
+bool SoulLinkPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasSpell("soul link"))
+        return false;
+
+    Pet* pet = bot->GetPet();
+    return pet && pet->IsAlive() && !botAI->HasAura("soul link", bot);
 }

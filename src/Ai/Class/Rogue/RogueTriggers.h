@@ -198,4 +198,51 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (all gated by ai::pvp::IsInPvpCombat) ----
+
+// Subtlety (knows Hemorrhage): Hemorrhage is the combo builder on a player in melee, out of stealth.
+class PvpHemorrhageTrigger : public Trigger
+{
+public:
+    PvpHemorrhageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hemorrhage") {}
+
+    bool IsActive() override;
+};
+
+// 4+ combo points on a player without our Rupture: Rupture a rogue / druid (no restealth) or a still healthy target.
+class PvpRuptureTrigger : public Trigger
+{
+public:
+    PvpRuptureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp rupture") {}
+
+    bool IsActive() override;
+};
+
+// Stealthed or in Shadow Dance, no combo points on the player target yet: Premeditation before the opener.
+class PvpPremeditationTrigger : public Trigger
+{
+public:
+    PvpPremeditationTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp premeditation") {}
+
+    bool IsActive() override;
+};
+
+// Shadow Dance with the player target stunned (our Cheap Shot): Ambush.
+class PvpAmbushTrigger : public Trigger
+{
+public:
+    PvpAmbushTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp ambush") {}
+
+    bool IsActive() override;
+};
+
+// Defensive Vanish: low and hit by players, or a control cast about to land with Cloak of Shadows on cooldown.
+class PvpVanishTrigger : public Trigger
+{
+public:
+    PvpVanishTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp vanish") {}
+
+    bool IsActive() override;
+};
+
 #endif

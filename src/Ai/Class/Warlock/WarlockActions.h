@@ -260,6 +260,27 @@ public:
     bool isUseful() override;
 };
 
+// PvP: Curse of Tongues on the enemy healer / caster from FindWarlockTonguesTarget (not the kill target).
+class CastCurseOfTonguesOnPvpCasterAction : public CastSpellAction
+{
+public:
+    CastCurseOfTonguesOnPvpCasterAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "curse of tongues") {}
+
+    std::string const getName() override { return "curse of tongues on pvp caster"; }
+    Unit* GetTarget() override;
+};
+
+// PvP: summon the spec's pet while Fel Domination is up (never a full-length summon mid-fight).
+class WarlockPvpSummonPetAction : public Action
+{
+public:
+    WarlockPvpSummonPetAction(PlayerbotAI* botAI) : Action(botAI, "pvp summon pet") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+    bool isPossible() override;
+};
+
 class CastDevourMagicPurgeAction : public CastSpellAction
 {
 public:

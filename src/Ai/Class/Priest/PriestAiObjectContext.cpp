@@ -112,6 +112,9 @@ public:
         creators["pvp mass dispel immunity"] = &PriestTriggerFactoryInternal::pvp_mass_dispel_immunity;
         creators["pvp psychic horror"] = &PriestTriggerFactoryInternal::pvp_psychic_horror;
         creators["pvp dispersion controlled"] = &PriestTriggerFactoryInternal::pvp_dispersion_controlled;
+        creators["pvp power infusion"] = &PriestTriggerFactoryInternal::pvp_power_infusion;
+        creators["pvp inner focus emergency"] = &PriestTriggerFactoryInternal::pvp_inner_focus_emergency;
+        creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
         creators["shadowfiend"] = &PriestTriggerFactoryInternal::shadowfiend;
         creators["mind sear channel check"] = &PriestTriggerFactoryInternal::mind_sear_channel_check;
     }
@@ -159,6 +162,9 @@ private:
     static Trigger* pvp_mass_dispel_immunity(PlayerbotAI* botAI) { return new PvpMassDispelImmunityTrigger(botAI); }
     static Trigger* pvp_psychic_horror(PlayerbotAI* botAI) { return new PvpPsychicHorrorTrigger(botAI); }
     static Trigger* pvp_dispersion_controlled(PlayerbotAI* botAI) { return new PvpDispersionControlledTrigger(botAI); }
+    static Trigger* pvp_power_infusion(PlayerbotAI* botAI) { return new PvpPowerInfusionTrigger(botAI); }
+    static Trigger* pvp_inner_focus_emergency(PlayerbotAI* botAI) { return new PvpInnerFocusEmergencyTrigger(botAI); }
+    static Trigger* pvp_desperate_prayer(PlayerbotAI* botAI) { return new PvpDesperatePrayerTrigger(botAI); }
     static Trigger* silence(PlayerbotAI* botAI) { return new SilenceTrigger(botAI); }
     static Trigger* chastise(PlayerbotAI* botAI) { return new ChastiseTrigger(botAI); }
     static Trigger* binding_heal(PlayerbotAI* botAI) { return new BindingHealTrigger(botAI); }
@@ -257,6 +263,7 @@ public:
         creators["dispel magic on enemy"] = &PriestAiObjectContextInternal::dispel_magic_on_enemy;
         creators["mass dispel on immune"] = &PriestAiObjectContextInternal::mass_dispel_on_immune;
         creators["psychic horror on melee"] = &PriestAiObjectContextInternal::psychic_horror_on_melee;
+        creators["power infusion on pvp partner"] = &PriestAiObjectContextInternal::power_infusion_on_pvp_partner;
     }
 
 private:
@@ -354,6 +361,10 @@ private:
     static Action* dispel_magic_on_enemy(PlayerbotAI* botAI) { return new CastDispelMagicOnEnemyAction(botAI); }
     static Action* mass_dispel_on_immune(PlayerbotAI* botAI) { return new CastMassDispelOnImmuneAction(botAI); }
     static Action* psychic_horror_on_melee(PlayerbotAI* botAI) { return new CastPsychicHorrorOnMeleeAction(botAI); }
+    static Action* power_infusion_on_pvp_partner(PlayerbotAI* botAI)
+    {
+        return new CastPowerInfusionOnPvpPartnerAction(botAI);
+    }
     static Action* shadowfiend(PlayerbotAI* botAI) { return new CastShadowfiendAction(botAI); }
     static Action* shadow_word_death(PlayerbotAI* botAI) { return new CastShadowWordDeathAction(botAI); }
     static Action* chastise(PlayerbotAI* botAI) { return new CastChastiseAction(botAI); }

@@ -256,3 +256,80 @@ bool MindSearChannelCheckTrigger::IsActive()
     // Not channeling Mind Sear
     return false;
 }
+
+// ---- PvP round 2 ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float POWER_INFUSION_RANGE = 30.0f;
+constexpr float POWER_INFUSION_KILL_HEALTH = 60.0f;
+constexpr float POWER_INFUSION_SELF_HEALTH = 50.0f;
+constexpr float PRIEST_HEAL_RANGE = 40.0f;
+constexpr float INNER_FOCUS_EMERGENCY_HEALTH = 35.0f;
+constexpr float DESPERATE_PRAYER_PVP_HEALTH = 45.0f;
+}  // namespace
+
+bool PowerInfusionTrigger::IsActive()
+{
+    if (!BoostTrigger::IsActive())
+        return false;
+
+    // PvE and Shadow keep the stock boost behaviour.
+    if (!ai::pvp::IsInPvpCombat(bot) || !PlayerbotAI::IsHeal(bot))
+        return true;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, PRIEST_HEAL_RANGE, true))
+        if (member->GetHealthPct() < POWER_INFUSION_SELF_HEALTH)
+            return true;
+
+    return false;
+}
+
+Unit* FindPvpPowerInfusionTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "power infusion"))
+        return nullptr;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, POWER_INFUSION_RANGE, false))
+    {
+        if (!member->IsInCombat() || !PlayerbotAI::IsCaster(member, true) || PlayerbotAI::IsHeal(member, true) ||
+            !bot->IsWithinLOSInMap(member))
+            continue;
+
+        if (botAI->HasAnyAuraOf(member, "power infusion", "heroism", "bloodlust", "arcane power", nullptr))
+            continue;
+
+        Unit* target = ObjectAccessor::GetUnit(*member, member->GetTarget());
+        if (target && target->IsAlive() && target->IsPlayer() && target->IsHostileTo(member) &&
+            target->GetHealthPct() < POWER_INFUSION_KILL_HEALTH)
+            return member;
+    }
+
+    return nullptr;
+}
+
+bool PvpInnerFocusEmergencyTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->HasAura("inner focus", bot) || !KnowsReadySpell(botAI, "inner focus"))
+        return false;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, PRIEST_HEAL_RANGE, true))
+        if (member->GetHealthPct() < INNER_FOCUS_EMERGENCY_HEALTH && (member == bot || bot->IsWithinLOSInMap(member)))
+            return true;
+
+    return false;
+}
+
+bool PvpDesperatePrayerTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= DESPERATE_PRAYER_PVP_HEALTH ||
+        !KnowsReadySpell(botAI, "desperate prayer"))
+        return false;
+
+    if (ai::pvp::CountPlayerMeleeOn(bot))
+        return true;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    return ai::pvp::CountEnemiesTargeting(bot, bot, enemies) > 0;
+}

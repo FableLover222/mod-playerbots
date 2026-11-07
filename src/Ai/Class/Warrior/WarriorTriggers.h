@@ -134,6 +134,38 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (all gated by ai::pvp::IsInPvpCombat) ----
+
+// Peel: the enemy player meleeing our healer or a hurt partner within Intimidating Shout reach of the bot (not the
+// bot's own kill target, which it keeps hitting), fear DR permitting. nullptr when there is nothing to peel.
+Unit* FindIntimidatingShoutPeelTarget(PlayerbotAI* botAI);
+
+class PvpIntimidatingShoutPeelTrigger : public Trigger
+{
+public:
+    PvpIntimidatingShoutPeelTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp intimidating shout peel") {}
+
+    bool IsActive() override { return FindIntimidatingShoutPeelTarget(botAI) != nullptr; }
+};
+
+// Two or more unslowed enemy players around the bot: Piercing Howl slows them all.
+class PvpPiercingHowlTrigger : public Trigger
+{
+public:
+    PvpPiercingHowlTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp piercing howl") {}
+
+    bool IsActive() override;
+};
+
+// Shield equipped (Battle/Defensive Stance) and an enemy magic cast at the bot about to land: Spell Reflection.
+class PvpSpellReflectionTrigger : public Trigger
+{
+public:
+    PvpSpellReflectionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp spell reflection") {}
+
+    bool IsActive() override;
+};
+
 // class SlamTrigger : public HasAuraTrigger
 // {
 // public:

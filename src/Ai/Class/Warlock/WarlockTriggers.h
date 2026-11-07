@@ -240,6 +240,52 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// Enemy healer (else caster) player in curse range that is not the kill target and carries none of this warlock's
+// curses -> Curse of Tongues (Icy Veins Affliction priority: Tongues on the healer / casters).
+Unit* FindWarlockTonguesTarget(PlayerbotAI* botAI);
+
+class WarlockTonguesPvpTrigger : public Trigger
+{
+public:
+    WarlockTonguesPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp curse of tongues", 2) {}
+
+    bool IsActive() override { return FindWarlockTonguesTarget(botAI) != nullptr; }
+};
+
+// Destruction: this warlock's Immolate is on the player kill target but its Corruption is not -> Corruption, the
+// instant DoT that soaks dispels meant for Immolate (Icy Veins Destruction guide).
+class DestroCorruptionPvpTrigger : public Trigger
+{
+public:
+    DestroCorruptionPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp destro corruption") {}
+
+    bool IsActive() override;
+};
+
+// Pet dead mid-fight, Fel Domination ready (or already up), shard for the summon and no melee on the warlock
+// -> Fel Domination, then the fast summon of the spec's pet ("pvp summon pet").
+class WarlockPetDeadPvpTrigger : public Trigger
+{
+public:
+    WarlockPetDeadPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp warlock pet dead") {}
+
+    bool IsActive() override;
+};
+
+// Pet alive, Soul Link talented but not active (it drops with the pet) -> Soul Link in combat.
+class SoulLinkPvpTrigger : public Trigger
+{
+public:
+    SoulLinkPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp soul link", 2) {}
+
+    bool IsActive() override;
+};
+
+// The summon spell of the pet the bot's non-combat pet strategy asks for ("summon felhunter" by default).
+std::string WarlockPreferredSummon(PlayerbotAI* botAI);
+
 class DevourMagicPurgeTrigger : public TargetAuraDispelTrigger
 {
 public:

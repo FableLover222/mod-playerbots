@@ -322,4 +322,35 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (all gated by ai::pvp::IsInPvpCombat) ----
+
+// The player kill target in melee casts something interruptible and Mind Freeze is up (the stock "mind freeze"
+// trigger sits at ACTION_HIGH + 1, below the rotation).
+class MindFreezePvpTrigger : public Trigger
+{
+public:
+    MindFreezePvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp mind freeze") {}
+
+    bool IsActive() override;
+};
+
+// The player kill target casts something interruptible within 30 yd and Mind Freeze cannot answer (out of melee or
+// on cooldown): Death Grip (the pull interrupts), else Strangulate.
+class DeathGripInterruptPvpTrigger : public Trigger
+{
+public:
+    DeathGripInterruptPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp death grip interrupt") {}
+
+    bool IsActive() override;
+};
+
+// Kited: the player kill target is out of melee but within 30 yd, 40+ runic power and no Gargoyle to save it for.
+class DeathCoilKitedPvpTrigger : public Trigger
+{
+public:
+    DeathCoilKitedPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp death coil kited") {}
+
+    bool IsActive() override;
+};
+
 #endif

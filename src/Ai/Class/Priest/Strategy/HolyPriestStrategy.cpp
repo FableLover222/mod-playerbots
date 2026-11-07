@@ -118,6 +118,8 @@ void HolyHealPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // PvP only: shield whoever the enemy players are hitting before the damage lands (Weakened Soul aware).
     triggers.push_back(new TriggerNode("pvp shield pressured member",
                                        { NextAction("power word: shield on pressured", ACTION_MEDIUM_HEAL + 6) }));
+    // PvP round 2: Inner Focus right before the emergency heal on a member below 35% (free, higher crit).
+    triggers.push_back(new TriggerNode("pvp inner focus emergency", { NextAction("inner focus", ACTION_CRITICAL_HEAL + 9) }));
 
     triggers.push_back(
         new TriggerNode(

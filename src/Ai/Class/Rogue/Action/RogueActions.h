@@ -207,4 +207,18 @@ public:
     CastPreparationAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "preparation") {}
 };
 
+// PvP round 2 (the triggers gate on ai::pvp::IsInPvpCombat)
+class CastHemorrhageAction : public CastMeleeSpellAction
+{
+public:
+    CastHemorrhageAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "hemorrhage") {}
+};
+
+// Two combo points on the current target from stealth / Shadow Dance (20 yd, no melee range needed).
+class CastPremeditationAction : public CastSpellAction
+{
+public:
+    CastPremeditationAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "premeditation") {}
+};
+
 #endif

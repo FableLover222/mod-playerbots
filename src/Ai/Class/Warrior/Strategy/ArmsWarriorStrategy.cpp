@@ -270,4 +270,12 @@ void ArmsWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp disarm", { NextAction("pvp disarm", ACTION_HIGH + 11) }));
     // Above Rend (ACTION_HIGH + 8): a kiting target escapes before the bleed matters.
     triggers.push_back(new TriggerNode("pvp hamstring", { NextAction("pvp hamstring", ACTION_HIGH + 8.5f) }));
+
+    // PvP round 2: fear the enemy player training our healer / a hurt partner (never the kill target), slow a pack
+    // of players around us, reflect a spell about to land when a shield is equipped.
+    triggers.push_back(new TriggerNode("pvp intimidating shout peel",
+                                       { NextAction("intimidating shout on peel", ACTION_INTERRUPT + 3) }));
+    triggers.push_back(new TriggerNode("pvp piercing howl", { NextAction("pvp piercing howl", ACTION_HIGH + 8.6f) }));
+    triggers.push_back(
+        new TriggerNode("pvp spell reflection", { NextAction("spell reflection", ACTION_EMERGENCY + 2) }));
 }

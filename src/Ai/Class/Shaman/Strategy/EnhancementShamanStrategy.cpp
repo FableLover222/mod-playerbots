@@ -130,4 +130,9 @@ void EnhancementShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers
             }
         )
     );
+
+    // PvP only: Shamanistic Rage as the defensive under player melee; 5 Maelstrom stacks go into an instant Healing
+    // Wave (above the Lightning Bolt at 20) while the shaman or a partner is below 45%.
+    triggers.push_back(new TriggerNode("pvp shamanistic rage", { NextAction("shamanistic rage", 23.5f) }));
+    triggers.push_back(new TriggerNode("pvp maelstrom heal", { NextAction("healing wave on party", 20.5f) }));
 }

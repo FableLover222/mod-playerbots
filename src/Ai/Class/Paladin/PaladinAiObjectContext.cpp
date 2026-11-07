@@ -163,8 +163,13 @@ public:
         creators["repentance on enemy healer pvp"] = &PaladinTriggerFactoryInternal::repentance_on_enemy_healer_pvp;
         creators["cleanse cc on party"] = &PaladinTriggerFactoryInternal::cleanse_cc_on_party;
         creators["divine favor emergency"] = &PaladinTriggerFactoryInternal::divine_favor_emergency;
+        creators["pvp hammer of justice peel"] = &PaladinTriggerFactoryInternal::pvp_hammer_of_justice_peel;
         creators["seal of righteousness pvp"] = &PaladinTriggerFactoryInternal::seal_of_righteousness_pvp;
         creators["holy shock pvp"] = &PaladinTriggerFactoryInternal::holy_shock_pvp;
+        // Retribution PvP round 2
+        creators["ret avenging wrath"] = &PaladinTriggerFactoryInternal::ret_avenging_wrath;
+        creators["pvp hammer of wrath"] = &PaladinTriggerFactoryInternal::pvp_hammer_of_wrath;
+        creators["pvp art of war exorcism"] = &PaladinTriggerFactoryInternal::pvp_art_of_war_exorcism;
     }
 
 private:
@@ -248,8 +253,13 @@ private:
     }
     static Trigger* cleanse_cc_on_party(PlayerbotAI* botAI) { return new CleanseControlOnPartyTrigger(botAI); }
     static Trigger* divine_favor_emergency(PlayerbotAI* botAI) { return new DivineFavorEmergencyTrigger(botAI); }
+    static Trigger* pvp_hammer_of_justice_peel(PlayerbotAI* botAI) { return new HolyHojPeelPvpTrigger(botAI); }
     static Trigger* seal_of_righteousness_pvp(PlayerbotAI* botAI) { return new SealOfRighteousnessPvpTrigger(botAI); }
     static Trigger* holy_shock_pvp(PlayerbotAI* botAI) { return new HolyShockPvpTrigger(botAI); }
+    // Retribution PvP round 2
+    static Trigger* ret_avenging_wrath(PlayerbotAI* botAI) { return new RetAvengingWrathTrigger(botAI); }
+    static Trigger* pvp_hammer_of_wrath(PlayerbotAI* botAI) { return new HammerOfWrathPvpTrigger(botAI); }
+    static Trigger* pvp_art_of_war_exorcism(PlayerbotAI* botAI) { return new ArtOfWarExorcismPvpTrigger(botAI); }
     static Trigger* blessing_needed(PlayerbotAI* botAI)
     {
         return new BlessingNeededTrigger(botAI);
@@ -341,6 +351,7 @@ public:
         creators["hand of freedom on party"] = &PaladinAiObjectContextInternal::hand_of_freedom_on_party;
         creators["cast blessing"] = &PaladinAiObjectContextInternal::cast_blessing;
         creators["cleanse cc on party"] = &PaladinAiObjectContextInternal::cleanse_cc_on_party;
+        creators["hammer of justice on pvp peel"] = &PaladinAiObjectContextInternal::hammer_of_justice_on_pvp_peel;
         creators["sacred shield on self"] = &PaladinAiObjectContextInternal::sacred_shield_on_self;
     }
 
@@ -355,6 +366,7 @@ private:
     }
     static Action* aura_mastery(PlayerbotAI* botAI) { return new CastAuraMasteryAction(botAI); }
     static Action* cleanse_cc_on_party(PlayerbotAI* botAI) { return new CastCleanseControlOnPartyAction(botAI); }
+    static Action* hammer_of_justice_on_pvp_peel(PlayerbotAI* botAI) { return new CastHammerOfJusticePeelAction(botAI); }
     static Action* sacred_shield_on_self(PlayerbotAI* botAI) { return new CastSacredShieldOnSelfAction(botAI); }
     static Action* beacon_of_light_on_pvp_partner(PlayerbotAI* botAI)
     {

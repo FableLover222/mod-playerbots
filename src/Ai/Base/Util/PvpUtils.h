@@ -317,4 +317,185 @@ inline Aura* FindHighValueMagicBuff(Unit* target, bool stealable, int32 minDurat
 }  // namespace ai::pvp
 // ---- end Mage / Warlock / Priest / Hunter PvP helpers -----------------------------------------------------------
 
+// ---- round 2 casters: Mage / Warlock / Priest / Shaman / Druid / Holy Paladin PvP helpers -------------------------
+#include "Group.h"
+#include "ObjectAccessor.h"
+#include "SpellMgr.h"
+#include <vector>
+
+namespace ai::pvp
+{
+// First living enemy player from `enemies` ("nearest enemy players") on the bot's map, within `range` yards and in
+// line of sight, that `accept(Player*)` takes, or nullptr.
+template <typename Accept>
+inline Player* FindEnemyPlayerInRange(Player* bot, GuidVector const& enemies, float range, Accept accept)
+{
+    if (!bot)
+        return nullptr;
+
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsInWorld() || enemy->GetMapId() != bot->GetMapId() ||
+            !enemy->IsHostileTo(bot) || bot->GetDistance(enemy) > range || !bot->IsWithinLOSInMap(enemy))
+            continue;
+
+        if (accept(enemy))
+            return enemy;
+    }
+
+    return nullptr;
+}
+
+// The control `info` applies lands on `target` at full or half duration (core DR group; no DR group = always).
+inline bool DrAllowsSpell(Unit* target, SpellInfo const* info)
+{
+    if (!target || !info)
+        return false;
+
+    DiminishingGroup const group = GetDiminishingReturnsGroupForSpell(info, false);
+    return group == DIMINISHING_NONE || DrAllows(target, group);
+}
+
+// Living enemy players auto-attacking `unit` (its melee victim is `unit`).
+inline uint8 CountPlayerMeleeOn(Unit* unit)
+{
+    if (!unit)
+        return 0;
+
+    uint8 count = 0;
+    for (Unit* attacker : unit->getAttackers())
+        if (attacker && attacker->IsAlive() && attacker->IsPlayer() && attacker->GetVictim() == unit)
+            ++count;
+
+    return count;
+}
+
+// The bot (when `includeSelf`) and living group members on its map within `range` yards, in group order.
+inline std::vector<Player*> GroupMembersInRange(Player* bot, float range, bool includeSelf)
+{
+    std::vector<Player*> members;
+    if (!bot)
+        return members;
+
+    if (includeSelf && bot->IsAlive())
+        members.push_back(bot);
+
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInWorld() || !member->IsInMap(bot) ||
+                bot->GetDistance(member) > range)
+                continue;
+
+            members.push_back(member);
+        }
+    }
+
+    return members;
+}
+}  // namespace ai::pvp
+// ---- end round 2 casters PvP helpers ------------------------------------------------------------------------------
+
+// ---- round 2 melee PvP helpers (Warrior / Rogue / Hunter / Death Knight / Retribution / Feral) --------------------
+#include "ObjectAccessor.h"
+
+namespace ai::pvp
+{
+// `bot` has the rage / energy / runic power / mana / focus for `info` (PlayerbotAI::CanCastSpell skips power).
+inline bool HasPowerForSpell(Player* bot, SpellInfo const* info)
+{
+    return bot && info &&
+           int32(bot->GetPower(Powers(info->PowerType))) >= info->CalcPowerCost(bot, info->GetSchoolMask());
+}
+
+// A healing-reduction debuff (Mortal Strike, Aimed Shot, Wound Poison, Furious Attacks...) is on `unit`.
+inline bool HasHealingReduction(Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    for (AuraEffect const* effect : unit->GetAuraEffectsByType(SPELL_AURA_MOD_HEALING_PCT))
+        if (effect->GetAmount() < 0)
+            return true;
+
+    return false;
+}
+
+// Closest living, uncontrolled enemy player auto-attacking `victim`, within `range` yards of `bot`; `exclude` (e.g.
+// the bot's own kill target) is skipped. nullptr when none.
+inline Unit* FindEnemyPlayerMeleeing(Player* bot, Unit* victim, float range, Unit* exclude = nullptr)
+{
+    if (!bot || !victim)
+        return nullptr;
+
+    Unit* closest = nullptr;
+    float closestDistance = range;
+    for (Unit* attacker : victim->getAttackers())
+    {
+        if (!attacker || attacker == exclude || !attacker->IsAlive() || !attacker->IsPlayer() ||
+            attacker->GetVictim() != victim || !attacker->IsInWorld() || attacker->GetMapId() != bot->GetMapId() ||
+            IsHardControlled(attacker))
+            continue;
+
+        float const distance = bot->GetDistance(attacker);
+        if (distance > closestDistance)
+            continue;
+
+        closest = attacker;
+        closestDistance = distance;
+    }
+
+    return closest;
+}
+
+// Living enemy players among `enemies` within `range` yards of `bot`; `unimpairedOnly`: only those not yet rooted,
+// snared or controlled.
+inline uint8 CountEnemyPlayersNear(Player* bot, GuidVector const& enemies, float range, bool unimpairedOnly)
+{
+    uint8 count = 0;
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsPlayer() || !enemy->IsHostileTo(bot) ||
+            bot->GetDistance(enemy) > range)
+            continue;
+
+        if (unimpairedOnly && IsMovementImpaired(enemy))
+            continue;
+
+        ++count;
+    }
+
+    return count;
+}
+
+// An enemy among `enemies` is casting a loss-of-control spell (polymorph, fear, cyclone, hex...) at `unit` that lands
+// within `maxRemainingMs`.
+inline bool IsControlCastLanding(Player* bot, Unit* unit, GuidVector const& enemies, int32 maxRemainingMs)
+{
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+        if (!enemy || !enemy->IsAlive())
+            continue;
+
+        Spell* spell = GetHarmfulCastAt(enemy, unit);
+        if (!spell || !IsLossOfControlSpell(spell->m_spellInfo))
+            continue;
+
+        if (spell->GetCastTimeRemaining() <= maxRemainingMs)
+            return true;
+    }
+
+    return false;
+}
+
+// `unit` is stealthed (Stealth, Prowl, Vanish). Shadow Dance is not a stealth aura and does not count.
+inline bool IsStealthed(Unit* unit) { return unit && unit->HasAuraType(SPELL_AURA_MOD_STEALTH); }
+}  // namespace ai::pvp
+// ---- end round 2 melee PvP helpers --------------------------------------------------------------------------------
+
 #endif

@@ -74,6 +74,12 @@ void GenericDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     {
         triggers.push_back(new TriggerNode("combat party member dead",
                                            { NextAction("rebirth", 29.0f) }));
+
+        // PvP round 2 (Balance / Restoration; the finders check ai::pvp::IsInPvpCombat): Barkskin when pressured or
+        // controlled (the "almost full health" Barkskin above is held back in PvP), Entangling Roots on the melee
+        // hitting the druid before "enemy too close for spell" -> flee (39) walks out.
+        triggers.push_back(new TriggerNode("pvp barkskin", { NextAction("barkskin", 41.0f) }));
+        triggers.push_back(new TriggerNode("pvp roots melee", { NextAction("entangling roots on pvp melee", 39.5f) }));
     }
 
     triggers.push_back(new TriggerNode("being attacked",

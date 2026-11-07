@@ -79,6 +79,13 @@ void GenericWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("curse of exhaustion on melee", { NextAction("curse of exhaustion on melee", 20.5f) }));
     // Armor dispelled mid-fight (the non-combat strategy only rebuffs out of combat).
     triggers.push_back(new TriggerNode("pvp warlock armor", { NextAction("fel armor", 25.0f) }));
+    // PvP round 2. Pet died: Fel Domination, then the fast resummon (the non-combat "no pet" summon is a 6-10 s cast
+    // the warlock never finishes mid-fight); Soul Link back on the new pet.
+    triggers.push_back(new TriggerNode("pvp warlock pet dead",
+                                       { NextAction("fel domination", 27.0f), NextAction("pvp summon pet", 26.9f) }));
+    triggers.push_back(new TriggerNode("pvp soul link", { NextAction("soul link", 26.5f) }));
+    // Curse of Tongues on the enemy healer / casters that are not the kill target, after the kill-target DoTs.
+    triggers.push_back(new TriggerNode("pvp curse of tongues", { NextAction("curse of tongues on pvp caster", 17.2f) }));
     triggers.push_back(
         new TriggerNode(
             "no soul shard",

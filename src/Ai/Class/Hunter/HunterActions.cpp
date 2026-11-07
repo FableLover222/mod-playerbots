@@ -175,3 +175,7 @@ std::vector<NextAction> CastWingClipAction::getPrerequisites()
 {
     return {};
 }
+
+Unit* CastScareBeastPvpAction::GetTarget() { return FindPvpScareBeastTarget(botAI); }
+
+bool CastScareBeastPvpAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

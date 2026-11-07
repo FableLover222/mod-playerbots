@@ -214,4 +214,10 @@ void FuryWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // "berserker stance" trigger (ACTION_HIGH + 9) so the swap is followed by the Disarm before the bot swaps back.
     triggers.push_back(new TriggerNode("pvp disarm", { NextAction("pvp disarm", ACTION_HIGH + 11) }));
     triggers.push_back(new TriggerNode("pvp hamstring", { NextAction("pvp hamstring", ACTION_HIGH + 8.5f) }));
+
+    // PvP round 2: fear the enemy player training our healer / a hurt partner (never the kill target), slow a pack
+    // of players around us.
+    triggers.push_back(new TriggerNode("pvp intimidating shout peel",
+                                       { NextAction("intimidating shout on peel", ACTION_INTERRUPT + 3) }));
+    triggers.push_back(new TriggerNode("pvp piercing howl", { NextAction("pvp piercing howl", ACTION_HIGH + 8.6f) }));
 }

@@ -93,6 +93,8 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp melee on mage", { NextAction("frost nova peel", 50.0f),
                                                               NextAction("cone of cold", 45.0f) }));
     triggers.push_back(new TriggerNode("mage kite melee", { NextAction("mage kite", 36.0f) }));
+    // PvP round 2: Slow (Arcane talent) on the melee chasing the mage, before the kite so the kite gains ground.
+    triggers.push_back(new TriggerNode("pvp slow chaser", { NextAction("slow on pvp chaser", 37.0f) }));
 
     // Mana Threshold Triggers
     Player* bot = botAI->GetBot();

@@ -315,3 +315,80 @@ bool AntiMagicZoneOnPartyTrigger::IsActive()
 
     return false;
 }
+
+// ---- PvP round 2 ----------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float DK_PULL_RANGE = 30.0f;  // Death Grip and Strangulate
+constexpr float DEATH_COIL_RANGE = 30.0f;
+constexpr uint32 DEATH_COIL_KITED_RUNIC_POWER = 400;  // stored x10
+
+// Known, off cooldown and affordable (runic power; runes are left to the core's cast check).
+bool IsDkSpellReady(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    if (!spellId || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
+        return false;
+
+    return ai::pvp::HasPowerForSpell(bot, sSpellMgr->GetSpellInfo(spellId));
+}
+
+// The player kill target is casting something an interrupt stops.
+bool IsCastingInterruptible(Unit* target)
+{
+    for (CurrentSpellTypes type : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
+    {
+        Spell* spell = target->GetCurrentSpell(type);
+        if (spell && (spell->m_spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_INTERRUPT) &&
+            spell->m_spellInfo->PreventionType == SPELL_PREVENTION_TYPE_SILENCE)
+            return true;
+    }
+
+    return false;
+}
+}  // namespace
+
+bool MindFreezePvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    Unit* target = GetPlayerKillTarget(botAI);
+    return target && bot->IsWithinMeleeRange(target) && botAI->IsInterruptableSpellCasting(target, "mind freeze") &&
+           IsDkSpellReady(botAI, "mind freeze");
+}
+
+bool DeathGripInterruptPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    Unit* target = GetPlayerKillTarget(botAI);
+    if (!target || !IsCastingInterruptible(target) || bot->GetDistance(target) > DK_PULL_RANGE ||
+        !bot->IsWithinLOSInMap(target))
+        return false;
+
+    // Mind Freeze first when it can reach and is up.
+    if (bot->IsWithinMeleeRange(target) && IsDkSpellReady(botAI, "mind freeze"))
+        return false;
+
+    return IsDkSpellReady(botAI, "death grip") || IsDkSpellReady(botAI, "strangulate");
+}
+
+bool DeathCoilKitedPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetPower(POWER_RUNIC_POWER) < DEATH_COIL_KITED_RUNIC_POWER ||
+        botAI->HasAura("lichborne", bot))
+        return false;
+
+    // Runic power is pooled for the Gargoyle while it is ready.
+    uint32 gargoyleId = AI_VALUE2(uint32, "spell id", "summon gargoyle");
+    if (gargoyleId && bot->HasSpell(gargoyleId) && !bot->HasSpellCooldown(gargoyleId))
+        return false;
+
+    Unit* target = GetPlayerKillTarget(botAI);
+    return target && !bot->IsWithinMeleeRange(target) && bot->GetDistance(target) <= DEATH_COIL_RANGE &&
+           bot->IsWithinLOSInMap(target) && IsDkSpellReady(botAI, "death coil");
+}

@@ -123,6 +123,9 @@ void HealPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("divine favor emergency", { NextAction("divine favor", ACTION_CRITICAL_HEAL + 7) }));
     // PvP: Holy Shock nearly on cooldown, above the Holy Light for low health (ACTION_MEDIUM_HEAL + 5).
     triggers.push_back(new TriggerNode("holy shock pvp", { NextAction("holy shock on party", ACTION_MEDIUM_HEAL + 6) }));
+    // PvP round 2: Hammer of Justice on the melee beating a hurt member in range (critical heals at 30+ go first).
+    triggers.push_back(new TriggerNode("pvp hammer of justice peel",
+                                       { NextAction("hammer of justice on pvp peel", ACTION_MEDIUM_HEAL + 9) }));
     triggers.push_back(new TriggerNode("beacon of light on pvp partner",
                                        { NextAction("beacon of light on pvp partner", ACTION_MEDIUM_HEAL + 8) }));
     triggers.push_back(new TriggerNode("sacred shield on pvp target",

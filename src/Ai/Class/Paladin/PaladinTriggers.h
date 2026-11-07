@@ -327,6 +327,24 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2, Holy (every finder checks ai::pvp::IsInPvpCombat) ----
+
+// Holy: an enemy player in melee on a group member (or the paladin) below 60%, within Hammer of Justice range, not
+// controlled, stun DR at full or half -> Hammer of Justice as a peel (healer bots are not in the bt pvp stun chain).
+Unit* FindHolyHojPeelTarget(PlayerbotAI* botAI);
+
+class HolyHojPeelPvpTrigger : public Trigger
+{
+public:
+    HolyHojPeelPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hammer of justice peel") {}
+
+    bool IsActive() override { return FindHolyHojPeelTarget(botAI) != nullptr; }
+};
+
+// Holy in PvP: Divine Plea halves healing for 15 s, so only while nobody in range is below 60% and no enemy player
+// is in melee on the paladin.
+bool HolyPvpDivinePleaSafe(PlayerbotAI* botAI);
+
 class BlessingNeededTrigger : public Trigger
 {
 public:
@@ -336,5 +354,36 @@ public:
     bool IsBuffTrigger() override { return true; }
     bool IsActive() override { return true; }
 };
+
+// ---- Retribution PvP round 2 (all gated by ai::pvp::IsInPvpCombat) -------------------------------------------------
+
+// Ret Avenging Wrath: in PvP only with the player target in melee reach (20 s are not spent running after it).
+class RetAvengingWrathTrigger : public AvengingWrathTrigger
+{
+public:
+    RetAvengingWrathTrigger(PlayerbotAI* botAI) : AvengingWrathTrigger(botAI) {}
+
+    std::string const getName() override { return "ret avenging wrath"; }
+    bool IsActive() override;
+};
+
+// Player target below 20% within 30 yd: Hammer of Wrath (instant ranged execute) ahead of the melee rotation.
+class HammerOfWrathPvpTrigger : public Trigger
+{
+public:
+    HammerOfWrathPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hammer of wrath") {}
+
+    bool IsActive() override;
+};
+
+// Art of War proc with the player target within 30 yd: instant Exorcism, also while chasing (above "reach melee").
+class ArtOfWarExorcismPvpTrigger : public Trigger
+{
+public:
+    ArtOfWarExorcismPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp art of war exorcism") {}
+
+    bool IsActive() override;
+};
+// ---- end Retribution PvP round 2 ---------------------------------------------------------------------------------
 
 #endif

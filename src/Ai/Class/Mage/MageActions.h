@@ -162,6 +162,8 @@ class CastEvocationAction : public CastSpellAction
 public:
     CastEvocationAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "evocation") {}
     std::string const GetTargetName() override { return "self target"; }
+    // PvP: only while nobody attacks, targets or stands next to the mage (an 8 s channel is a free kill otherwise).
+    bool isUseful() override;
 };
 
 class CastConjureManaGemAction : public CastBuffSpellAction
@@ -266,6 +268,16 @@ public:
     std::string const getName() override { return "frost nova peel"; }
     std::string const GetTargetName() override { return "self target"; }
     bool isUseful() override;
+};
+
+// PvP: Slow on the enemy melee chasing the mage (FindMageSlowTarget).
+class CastSlowOnPvpChaserAction : public CastSpellAction
+{
+public:
+    CastSlowOnPvpChaserAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "slow") {}
+
+    std::string const getName() override { return "slow on pvp chaser"; }
+    Unit* GetTarget() override;
 };
 
 // PvP: run away from a rooted / snared / controlled enemy player in melee.

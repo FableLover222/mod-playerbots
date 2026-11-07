@@ -300,4 +300,35 @@ protected:
     static const std::set<uint32> VOLLEY_SPELL_IDS;
 };
 
+// ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// Player kill target in shooting range without any healing reduction: Aimed Shot (its 50% healing debuff).
+class AimedShotPvpTrigger : public Trigger
+{
+public:
+    AimedShotPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp aimed shot") {}
+
+    bool IsActive() override;
+};
+
+// Druid in a beast form (Cat / Bear) on the hunter or a partner, not the kill target: Scare Beast it.
+Unit* FindPvpScareBeastTarget(PlayerbotAI* botAI);
+
+class ScareBeastPvpTrigger : public Trigger
+{
+public:
+    ScareBeastPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp scare beast") {}
+
+    bool IsActive() override;
+};
+
+// A polymorph / fear / cyclone / hex cast at the hunter about to land: Feign Death drops it.
+class FeignDeathPvpTrigger : public Trigger
+{
+public:
+    FeignDeathPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp feign death") {}
+
+    bool IsActive() override;
+};
+
 #endif

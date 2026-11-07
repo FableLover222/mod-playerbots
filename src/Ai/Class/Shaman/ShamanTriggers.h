@@ -535,4 +535,36 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// Elemental / Restoration: an enemy weapon-melee player in melee on the shaman, not yet slowed / rooted / controlled,
+// no Earthbind out and no Tremor Totem to keep -> Earthbind Totem (Icy Veins: keep melee off with Earthbind).
+class PvpEarthbindTotemTrigger : public Trigger
+{
+public:
+    PvpEarthbindTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp earthbind totem") {}
+
+    bool IsActive() override;
+};
+
+// Enhancement: 5 Maelstrom Weapon stacks while the shaman or a group member in range is below 45% -> instant
+// Healing Wave instead of Lightning Bolt (Icy Veins Enhancement: heal with Maelstrom Weapon to keep the team alive).
+class PvpMaelstromHealTrigger : public Trigger
+{
+public:
+    PvpMaelstromHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp maelstrom heal") {}
+
+    bool IsActive() override;
+};
+
+// Enhancement: enemy player melee on the shaman and health below 75% -> Shamanistic Rage as the defensive (30% less
+// damage taken), not only at low health / medium mana.
+class PvpShamanisticRageTrigger : public Trigger
+{
+public:
+    PvpShamanisticRageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shamanistic rage") {}
+
+    bool IsActive() override;
+};
+
 #endif

@@ -5,6 +5,7 @@
  */
 
 #include "DruidTriggers.h"
+#include "AiFactory.h"
 #include "DynamicObject.h"
 #include "Player.h"
 #include "Playerbots.h"
@@ -185,3 +186,136 @@ Unit* FindPvpLifebloomTarget(PlayerbotAI* botAI)
 }
 
 bool PvpLifebloomTrigger::IsActive() { return FindPvpLifebloomTarget(botAI) != nullptr; }
+
+// ---- PvP round 2 (Balance / Restoration) ---------------------------------------------------------------------------
+
+namespace
+{
+constexpr float BARKSKIN_PRESSURE_HEALTH = 70.0f;
+constexpr float BARKSKIN_CONTROLLED_HEALTH = 85.0f;
+constexpr float ROOTS_MELEE_RANGE = 10.0f;
+constexpr float ROOTS_MIN_HEALTH = 35.0f;  // below this mod-bot-tactics "bt peel self" owns the escape CC
+
+bool IsWeaponMeleeEnemy(Unit* unit)
+{
+    Player* player = unit ? unit->ToPlayer() : nullptr;
+    return player && PlayerbotAI::IsMelee(player, true);
+}
+}  // namespace
+
+bool DruidPvpBarkskinNeeded(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || AiFactory::GetPlayerSpecTab(bot) == DRUID_TAB_FERAL ||
+        botAI->HasAura("barkskin", bot))
+        return false;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "barkskin")->Get();
+    if (!spellId || bot->HasSpellCooldown(spellId))
+        return false;
+
+    float const health = bot->GetHealthPct();
+    bool const controlled = bot->HasAuraType(SPELL_AURA_MOD_STUN) || bot->HasAuraType(SPELL_AURA_MOD_FEAR) ||
+                            bot->HasAuraType(SPELL_AURA_MOD_CONFUSE);
+    if (controlled && health < BARKSKIN_CONTROLLED_HEALTH)
+        return true;
+
+    if (health >= BARKSKIN_PRESSURE_HEALTH)
+        return false;
+
+    if (ai::pvp::CountPlayerMeleeOn(bot))
+        return true;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::CountEnemiesTargeting(bot, bot, enemies) > 0;
+}
+
+Unit* FindDruidPvpRootTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || AiFactory::GetPlayerSpecTab(bot) == DRUID_TAB_FERAL ||
+        bot->GetHealthPct() < ROOTS_MIN_HEALTH || !botAI->HasSpell("entangling roots") ||
+        botAI->HasAura("nature's grasp", bot))
+        return nullptr;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "entangling roots")->Get();
+    SpellInfo const* roots = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!roots)
+        return nullptr;
+
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (!attacker || !attacker->IsAlive() || attacker->GetVictim() != bot || !IsWeaponMeleeEnemy(attacker) ||
+            bot->GetDistance(attacker) > ROOTS_MELEE_RANGE || !bot->IsWithinLOSInMap(attacker))
+            continue;
+
+        if (ai::pvp::IsMovementImpaired(attacker) || attacker->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE) ||
+            attacker->IsImmunedToDamage(SPELL_SCHOOL_MASK_NATURE) || !ai::pvp::DrAllowsSpell(attacker, roots))
+            continue;
+
+        return attacker;
+    }
+
+    return nullptr;
+}
+
+// ---- Feral PvP round 2 ----------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float FAERIE_FIRE_FERAL_RANGE = 30.0f;
+
+// Known, off cooldown and affordable (energy / rage in form).
+bool IsFeralSpellReady(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId) &&
+           ai::pvp::HasPowerForSpell(bot, sSpellMgr->GetSpellInfo(spellId));
+}
+}  // namespace
+
+bool PvpPounceTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetShapeshiftForm() != FORM_CAT || !botAI->HasAura("prowl", bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsPlayer() || !target->IsAlive() || !bot->IsWithinMeleeRange(target) ||
+        target->HasAuraType(SPELL_AURA_MOD_STUN) || !ai::pvp::DrAllows(target, DIMINISHING_OPENING_STUN))
+        return false;
+
+    return IsFeralSpellReady(botAI, "pounce");
+}
+
+bool PvpBerserkFearTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->HasAuraType(SPELL_AURA_MOD_FEAR))
+        return false;
+
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    if (form != FORM_CAT && form != FORM_BEAR && form != FORM_DIREBEAR)
+        return false;
+
+    uint32 berserkId = AI_VALUE2(uint32, "spell id", "berserk");
+    return berserkId && bot->HasSpell(berserkId) && !bot->HasSpellCooldown(berserkId);
+}
+
+bool PvpFaerieFireStealtherTrigger::IsActive()
+{
+    // Not from Prowl: the opener comes first.
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->HasAura("prowl", bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    Player* player = target ? target->ToPlayer() : nullptr;
+    if (!player || !player->IsAlive() || (player->getClass() != CLASS_ROGUE && player->getClass() != CLASS_DRUID))
+        return false;
+
+    if (botAI->HasAura("faerie fire (feral)", target) || botAI->HasAura("faerie fire", target) ||
+        bot->GetDistance(target) > FAERIE_FIRE_FERAL_RANGE || !bot->IsWithinLOSInMap(target))
+        return false;
+
+    return IsFeralSpellReady(botAI, "faerie fire (feral)");
+}
+// ---- end Feral PvP round 2 ------------------------------------------------------------------------------------------

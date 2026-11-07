@@ -279,6 +279,13 @@ void CatDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // PvP only (the trigger checks ai::pvp::IsInPvpCombat): rooted/snared away from the target, shift out of and
     // back into Cat Form; above Feral Charge (29), which a root blocks anyway.
     triggers.push_back(new TriggerNode("pvp powershift", { NextAction("powershift cat", 30.0f) }));
+
+    // PvP round 2: Berserk out of a fear (above everything in form); Pounce opener from Prowl on a player (above Prowl,
+    // 29.5, and Ravage / Pounce at 5.6 / 5.5); Faerie Fire (Feral) on a rogue / druid so it cannot restealth (above
+    // Mangle, 22).
+    triggers.push_back(new TriggerNode("pvp berserk fear", { NextAction("berserk break fear", 31.0f) }));
+    triggers.push_back(new TriggerNode("pvp pounce", { NextAction("pounce", 29.7f) }));
+    triggers.push_back(new TriggerNode("pvp faerie fire stealther", { NextAction("faerie fire (feral)", 22.8f) }));
 }
 
 // ============================================================

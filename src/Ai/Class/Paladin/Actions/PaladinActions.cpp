@@ -123,3 +123,9 @@ bool CastCancelDivineSacrificeAction::isUseful()
 Unit* CastCleanseControlOnPartyAction::GetTarget() { return FindCleanseControlTarget(botAI); }
 
 bool CastCleanseControlOnPartyAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+// ---- PvP round 2 (Holy) --------------------------------------------------------------------------------------------
+
+bool CastDivinePleaAction::isUseful() { return HolyPvpDivinePleaSafe(botAI) && CastBuffSpellAction::isUseful(); }
+
+Unit* CastHammerOfJusticePeelAction::GetTarget() { return FindHolyHojPeelTarget(botAI); }
