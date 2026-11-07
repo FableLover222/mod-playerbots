@@ -173,38 +173,27 @@ Unit* HealerLowMana::Calculate()
 
 Unit* PartyMemberToProtect::Calculate()
 {
-    return nullptr;
+    // Local change (2026-11-07): upstream disabled this value with an early "return nullptr;", so
+    // "protect party member" never fired (Disc priests never used Pain Suppression on the party, paladins
+    // never used Blessing of Protection). Re-enabled on group members' own health.
     Group* group = bot->GetGroup();
     if (!group)
         return nullptr;
 
+    bool const isPaladin = bot->getClass() == CLASS_PALADIN;  // BoP on a tank drops its threat: never pick tanks
     std::vector<Unit*> needProtect;
-
-    GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
-    for (GuidVector::iterator i = attackers.begin(); i != attackers.end(); ++i)
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
-        Unit* unit = botAI->GetUnit(*i);
-        if (!unit)
+        Player* m = ref->GetSource();
+        if (!m || m == bot || !m->IsAlive() || !m->IsInWorld() || m->GetMapId() != bot->GetMapId() ||
+            !m->IsInCombat() || ServerFacade::instance().GetDistance2d(bot, m) > 40.0f)
             continue;
-
-        Unit* pVictim = unit->GetVictim();
-        if (!pVictim || !pVictim->IsPlayer())
+        bool const tank = PlayerbotAI::IsTank(m);
+        if (tank && isPaladin)
             continue;
-
-        if (pVictim == bot)
+        if (m->GetHealthPct() > (tank ? 25.0f : 30.0f))
             continue;
-
-        float attackDistance = 30.0f;
-        if (ServerFacade::instance().GetDistance2d(pVictim, unit) > attackDistance)
-            continue;
-
-        if (PlayerbotAI::IsTank((Player*)pVictim) && pVictim->GetHealthPct() > 10)
-            continue;
-        else if (pVictim->GetHealthPct() > 30)
-            continue;
-
-        if (find(needProtect.begin(), needProtect.end(), pVictim) == needProtect.end())
-            needProtect.push_back(pVictim);
+        needProtect.push_back(m);
     }
 
     if (needProtect.empty())
