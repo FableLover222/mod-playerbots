@@ -570,6 +570,9 @@ public:
     bool HasPlayerNearby(WorldPosition* pos, float range = sPlayerbotAIConfig.ReactDistance);
     bool HasPlayerNearby(float range = sPlayerbotAIConfig.ReactDistance);
     bool AllowActive(ActivityType activityType);
+    // Local hook (mod-bot-tactics war-bands): bots for which it returns true are always active, wherever they are.
+    // Called from map threads: the implementation must be thread-safe.
+    static bool (*forceActiveHook)(Player* bot);
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
     bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);

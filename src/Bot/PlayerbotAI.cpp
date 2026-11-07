@@ -4757,6 +4757,8 @@ bool PlayerbotAI::HasPlayerNearby(float range)
     return HasPlayerNearby(&botPos, range);
 };
 
+bool (*PlayerbotAI::forceActiveHook)(Player* bot) = nullptr;
+
 bool PlayerbotAI::AllowActive(ActivityType activityType)
 {
     // bot is in an invalid state, not safe to process
@@ -4778,6 +4780,10 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
         if (bot->IsInCombat())
             return true;
     }
+
+    // local: externally forced (war-band members must keep moving while far from real players)
+    if (forceActiveHook && forceActiveHook(bot))
+        return true;
 
     // bot is inside a BG, dungeon, or raid — always active
     if (!WorldPosition(bot).isOverworld())
