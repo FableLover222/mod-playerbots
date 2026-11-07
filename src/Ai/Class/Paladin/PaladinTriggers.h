@@ -386,4 +386,25 @@ public:
 };
 // ---- end Retribution PvP round 2 ---------------------------------------------------------------------------------
 
+// ---- PvP round 3 (arena telemetry v24; every finder checks ai::pvp::IsInPvpCombat) --------------------------------
+
+// Lay on Hands target in PvP: the paladin itself below 30% when Divine Shield cannot save it (cooldown, Forbearance)
+// and its own Lay on Hands is not locked out (Forbearance / Avenging Wrath marker / immune shield marker), else the
+// lowest group member in range below 25%. The generic "critical health" Lay on Hands never fired in 64 bench
+// matches: Divine Protection / Divine Shield at 45% / 25% put Forbearance on the paladin first.
+Unit* FindPvpLayOnHandsTarget(PlayerbotAI* botAI);
+
+// PvP: Divine Shield or the paladin's own Lay on Hands can still be used. Divine Protection's Forbearance would lock
+// both out for 2 min, so it waits until neither is available.
+bool PaladinPvpStrongerSaveReady(PlayerbotAI* botAI);
+
+class PvpLayOnHandsTrigger : public Trigger
+{
+public:
+    PvpLayOnHandsTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp lay on hands") {}
+
+    bool IsActive() override { return FindPvpLayOnHandsTarget(botAI) != nullptr; }
+};
+// ---- end PvP round 3 ---------------------------------------------------------------------------------------------
+
 #endif

@@ -40,6 +40,11 @@ void GenericPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("cleanse cc on party", { NextAction("cleanse cc on party", ACTION_DISPEL + 3) }));
     triggers.push_back(new TriggerNode("hand of freedom on party",
         { NextAction("hand of freedom on party", ACTION_HIGH + 4) }));
+    // PvP round 3: Lay on Hands before any Forbearance (Divine Protection / Divine Shield) locks it out; the paladin
+    // itself only when Divine Shield cannot save it. Above the critical-health Divine Shield (ACTION_EMERGENCY),
+    // below "divine shield stunned" (+ 4).
+    triggers.push_back(new TriggerNode("pvp lay on hands",
+        { NextAction("lay on hands on pvp target", ACTION_EMERGENCY + 3) }));
 }
 
 void PaladinCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

@@ -400,3 +400,70 @@ bool ArtOfWarExorcismPvpTrigger::IsActive()
     return GetRetPvpTarget(botAI, RET_PVP_RANGED_REACH) && IsPaladinSpellReady(botAI, "exorcism");
 }
 // ---- end Retribution PvP round 2 ---------------------------------------------------------------------------------
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float LAY_ON_HANDS_SELF_HEALTH = 30.0f;
+constexpr float LAY_ON_HANDS_SELF_LAST_HEALTH = 20.0f;
+constexpr float LAY_ON_HANDS_PARTY_HEALTH = 25.0f;
+constexpr float LAY_ON_HANDS_RANGE = 40.0f;
+constexpr uint32 SPELL_IMMUNE_SHIELD_MARKER = 61988;
+
+// spell_pal_lay_on_hands::CheckCast refuses a self-cast under any of these.
+bool HasSelfLayOnHandsLockout(Player* bot)
+{
+    return ai::paladin::HasImmunityLockout(bot) || bot->HasAura(SPELL_IMMUNE_SHIELD_MARKER);
+}
+
+bool KnowsReadyPaladinSpell(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+}
+
+bool DivineShieldReady(PlayerbotAI* botAI)
+{
+    return KnowsReadyPaladinSpell(botAI, "divine shield") && !ai::paladin::HasImmunityLockout(botAI->GetBot());
+}
+}  // namespace
+
+Unit* FindPvpLayOnHandsTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !KnowsReadyPaladinSpell(botAI, "lay on hands"))
+        return nullptr;
+
+    // Divine Shield keeps the paladin alive 12 s to heal itself: it goes first while ready ("critical health", 25%).
+    // Still below 20% and unshielded means it did not come: Lay on Hands anyway.
+    float const health = bot->GetHealthPct();
+    if (health < LAY_ON_HANDS_SELF_HEALTH && !HasSelfLayOnHandsLockout(bot) &&
+        (!DivineShieldReady(botAI) || health < LAY_ON_HANDS_SELF_LAST_HEALTH))
+        return bot;
+
+    Player* lowest = nullptr;
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, LAY_ON_HANDS_RANGE, false))
+    {
+        if (member->GetHealthPct() >= LAY_ON_HANDS_PARTY_HEALTH || !bot->IsWithinLOSInMap(member))
+            continue;
+
+        if (!lowest || member->GetHealthPct() < lowest->GetHealthPct())
+            lowest = member;
+    }
+
+    return lowest;
+}
+
+bool PaladinPvpStrongerSaveReady(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    return DivineShieldReady(botAI) ||
+           (KnowsReadyPaladinSpell(botAI, "lay on hands") && !HasSelfLayOnHandsLockout(bot));
+}
+// ---- end PvP round 3 ---------------------------------------------------------------------------------------------

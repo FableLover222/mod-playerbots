@@ -130,10 +130,19 @@ private:
     {
         return new ShadowWordPainOnAttackerTrigger(botAI);
     }
-    static Trigger* dispel_magic(PlayerbotAI* botAI) { return new DispelMagicTrigger(botAI); }
-    static Trigger* dispel_magic_party_member(PlayerbotAI* botAI) { return new DispelMagicPartyMemberTrigger(botAI); }
-    static Trigger* cure_disease(PlayerbotAI* botAI) { return new CureDiseaseTrigger(botAI); }
-    static Trigger* party_member_cure_disease(PlayerbotAI* botAI) { return new PartyMemberCureDiseaseTrigger(botAI); }
+    static Trigger* dispel_magic(PlayerbotAI* botAI) { return new ai::pvp::PvpHeldCure<DispelMagicTrigger>(botAI); }
+    static Trigger* dispel_magic_party_member(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<DispelMagicPartyMemberTrigger>(botAI);
+    }
+    static Trigger* cure_disease(PlayerbotAI* botAI)
+    {
+        return new AbolishDiseaseAwareTrigger<CureDiseaseTrigger>(botAI);
+    }
+    static Trigger* party_member_cure_disease(PlayerbotAI* botAI)
+    {
+        return new AbolishDiseaseAwareTrigger<PartyMemberCureDiseaseTrigger>(botAI);
+    }
     static Trigger* power_word_fortitude(PlayerbotAI* botAI) { return new PowerWordFortitudeTrigger(botAI); }
     static Trigger* power_word_fortitude_on_party(PlayerbotAI* botAI)
     {

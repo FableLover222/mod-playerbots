@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RogueTriggers.h"
 
 namespace
 {
@@ -48,6 +49,8 @@ bool UnstealthAction::Execute(Event /*event*/)
 
     return true;
 }
+
+bool UnstealthAction::isUseful() { return botAI->HasAura("stealth", bot) && !RogueKeepsStealthForPvp(botAI); }
 
 bool CheckStealthAction::Execute(Event /*event*/)
 {

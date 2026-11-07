@@ -245,4 +245,12 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 3 (arena telemetry v24) -------------------------------------------------------------------------
+
+// Keep Stealth: inside an arena, or in a battleground / PvP combat with an enemy player within 40 yd. The "unstealth"
+// trigger (stealthed, moving, no attackers) and the non-combat "often -> unstealth" node otherwise dropped Stealth
+// while the rogue walked in, so the "pvp opener" (Cheap Shot from stealth) never fired in 64 bench matches.
+bool RogueKeepsStealthForPvp(PlayerbotAI* botAI);
+// ---- end PvP round 3 ---------------------------------------------------------------------------------------------
+
 #endif

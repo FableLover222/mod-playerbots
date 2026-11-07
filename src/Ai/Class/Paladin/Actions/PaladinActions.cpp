@@ -129,3 +129,14 @@ bool CastCleanseControlOnPartyAction::isUseful() { return GetTarget() && CastSpe
 bool CastDivinePleaAction::isUseful() { return HolyPvpDivinePleaSafe(botAI) && CastBuffSpellAction::isUseful(); }
 
 Unit* CastHammerOfJusticePeelAction::GetTarget() { return FindHolyHojPeelTarget(botAI); }
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+bool CastDivineProtectionAction::isUseful()
+{
+    return CastBuffSpellAction::isUseful() && !PaladinPvpStrongerSaveReady(botAI);
+}
+
+Unit* CastLayOnHandsOnPvpTargetAction::GetTarget() { return FindPvpLayOnHandsTarget(botAI); }
+
+bool CastLayOnHandsOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

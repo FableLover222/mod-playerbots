@@ -601,21 +601,18 @@ Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI)
     if (!ai::pvp::IsInPvpCombat(bot) || !IsSpellReady(botAI, "earth shield") || GroupHasTank(bot))
         return nullptr;
 
+    // Round 3: never the shaman itself. Earth Shield and Water Shield are both elemental shields (one per target), so
+    // a self Earth Shield removed Water Shield, the "water shield" trigger put it back and removed Earth Shield, and
+    // the v24 bench Resto shaman spent every global cooldown on that loop (ES, WS, ES, WS... ~1/s) until it died.
     GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
-    Unit* desired = ai::pvp::FindMostTargetedMember(bot, enemies, EARTH_SHIELD_RANGE, true);
+    Unit* desired = ai::pvp::FindMostTargetedMember(bot, enemies, EARTH_SHIELD_RANGE, false);
     if (!desired)
-        desired = FindLowestPartner(bot, EARTH_SHIELD_RANGE);
-    if (!desired)
-        desired = bot;
-
-    // Self-cast only where the core allows it (target check of the real spell); otherwise shield the partner.
-    if (desired == bot && !botAI->CanCastSpell("earth shield", bot))
         desired = FindLowestPartner(bot, EARTH_SHIELD_RANGE);
     if (!desired)
         return nullptr;
 
     Unit* holder = FindEarthShieldHolder(botAI, EARTH_SHIELD_RANGE);
-    if (!holder)
+    if (!holder || holder == bot)
         return desired;
 
     if (holder != desired && holder->GetHealthPct() > EARTH_SHIELD_KEEP_HEALTH &&
@@ -789,4 +786,21 @@ bool PvpShamanisticRageTrigger::IsActive()
         return false;
 
     return ai::pvp::CountPlayerMeleeOn(bot) > 0;
+}
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+bool WaterShieldTrigger::IsActive()
+{
+    if (!BuffTrigger::IsActive())
+        return false;
+
+    if (!ai::pvp::IsInPvpCombat(bot) || AI_VALUE2(uint8, "mana", "self target") < sPlayerbotAIConfig.LowMana)
+        return true;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, ai::pvp::CURE_HOLD_RANGE, true))
+        if (member->GetHealthPct() < sPlayerbotAIConfig.LowHealth)
+            return false;
+
+    return true;
 }

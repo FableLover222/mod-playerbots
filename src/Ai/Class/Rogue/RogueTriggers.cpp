@@ -23,7 +23,7 @@ constexpr uint32 SPELL_SPRINT_RANK_1 = 2983;
 
 bool UnstealthTrigger::IsActive()
 {
-    if (!botAI->HasAura("stealth", bot))
+    if (!botAI->HasAura("stealth", bot) || RogueKeepsStealthForPvp(botAI))
         return false;
 
     if (!AI_VALUE2(bool, "moving", "self target"))
@@ -418,4 +418,24 @@ bool PvpVanishTrigger::IsActive()
             return true;
 
     return false;
+}
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float STEALTH_KEEP_ENEMY_RANGE = 40.0f;
+}
+
+bool RogueKeepsStealthForPvp(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (bot->InArena())
+        return true;
+
+    if (!bot->InBattleground() && !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::CountEnemyPlayersNear(bot, enemies, STEALTH_KEEP_ENEMY_RANGE, false) > 0;
 }

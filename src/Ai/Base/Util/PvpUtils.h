@@ -498,4 +498,105 @@ inline bool IsStealthed(Unit* unit) { return unit && unit->HasAuraType(SPELL_AUR
 }  // namespace ai::pvp
 // ---- end round 2 melee PvP helpers --------------------------------------------------------------------------------
 
+// ---- round 3 PvP helpers (arena telemetry v24) --------------------------------------------------------------------
+#include "DBCStores.h"
+
+namespace ai::pvp
+{
+constexpr float CURE_HOLD_RANGE = 40.0f;   // healing range of every healer
+constexpr float CURE_HOLD_HEALTH = 60.0f;  // a member below this gets the global cooldown instead of a cure
+
+// PvP: a cure of `dispelType` on `target` would only cost a global cooldown that healing needs. Cures sit at
+// ACTION_DISPEL (50), above every heal (ACTION_CRITICAL_HEAL = 30), and the telemetry showed healers dying while
+// re-cleansing Deadly Poison / Frost Fever / Blood Plague on themselves every 1-2 s. Held while:
+//  - a group member in range (the bot included) is below CURE_HOLD_HEALTH, or
+//  - it is a disease / poison and an enemy player is meleeing `target` (the next strike reapplies it).
+// Never held when the cure frees `target` from loss of control (polymorph, fear, Hammer of Justice, Frost Nova,
+// silence, Wyvern Sting...). Outside PvP nothing is held.
+inline bool ShouldHoldCure(Player* bot, Unit* target, uint32 dispelType)
+{
+    if (!bot || !target || !IsInPvpCombat(bot) || dispelType >= DISPEL_MAX)
+        return false;
+
+    if (HasDispellableControl(target, SpellInfo::GetDispelMask(DispelType(dispelType))))
+        return false;
+
+    for (Player* member : GroupMembersInRange(bot, CURE_HOLD_RANGE, true))
+        if (member->GetHealthPct() < CURE_HOLD_HEALTH)
+            return true;
+
+    return (dispelType == DISPEL_DISEASE || dispelType == DISPEL_POISON) && CountPlayerMeleeOn(target) > 0;
+}
+
+// A NeedCureTrigger / PartyMemberNeedCureTrigger (or a class subclass of one) that stands down per ShouldHoldCure.
+// Used by the class AiObjectContexts: `new ai::pvp::PvpHeldCure<CleanseCureDiseaseTrigger>(botAI)`.
+template <class CureTrigger>
+class PvpHeldCure : public CureTrigger
+{
+public:
+    using CureTrigger::CureTrigger;
+
+    bool IsActive() override
+    {
+        return CureTrigger::IsActive() && !ShouldHoldCure(this->bot, this->GetTarget(), this->dispelType);
+    }
+};
+
+// The death knight has the ready runes `info` costs (death runes cover a missing blood / frost / unholy rune). Mirrors
+// Spell::CheckRuneCost without spell mods; PlayerbotAI::CanCastSpell skips every power check, runes included.
+inline bool HasRunesFor(Player* bot, SpellInfo const* info)
+{
+    if (!bot || !info)
+        return false;
+
+    if (info->PowerType != POWER_RUNE || !info->RuneCostID)
+        return true;
+
+    SpellRuneCostEntry const* src = sSpellRuneCostStore.LookupEntry(info->RuneCostID);
+    if (!src || src->NoRuneCost())
+        return true;
+
+    // Indexed by RuneType (blood, unholy, frost) like Spell::CheckRuneCost.
+    int32 cost[RUNE_DEATH] = {int32(src->RuneCost[0]), int32(src->RuneCost[1]), int32(src->RuneCost[2])};
+    int32 readyDeath = 0;
+    for (uint8 i = 0; i < MAX_RUNES; ++i)
+    {
+        if (bot->GetRuneCooldown(i))
+            continue;
+
+        RuneType const rune = bot->GetCurrentRune(i);
+        if (rune == RUNE_DEATH)
+            ++readyDeath;
+        else if (cost[rune] > 0)
+            --cost[rune];
+    }
+
+    int32 missing = 0;
+    for (int32 left : cost)
+        if (left > 0)
+            missing += left;
+
+    return missing <= readyDeath;
+}
+
+// Living hostile players among `enemies` within `radius` yards of `center` (`center` itself counts when it is one).
+inline uint8 CountEnemyPlayersAround(Player* bot, Unit* center, GuidVector const& enemies, float radius)
+{
+    if (!bot || !center)
+        return 0;
+
+    uint8 count = 0;
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsPlayer() && enemy->IsHostileTo(bot) && enemy->IsInMap(center) &&
+            center->GetExactDist2d(enemy) <= radius)
+            ++count;
+    }
+
+    return count;
+}
+}  // namespace ai::pvp
+// ---- end round 3 PvP helpers --------------------------------------------------------------------------------------
+
 #endif

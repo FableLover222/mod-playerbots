@@ -126,6 +126,9 @@ class CastDivineProtectionAction : public CastBuffSpellAction
 {
 public:
     CastDivineProtectionAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "divine protection") {}
+
+    // PvP round 3: not while Divine Shield or the paladin's own Lay on Hands is ready (PaladinPvpStrongerSaveReady).
+    bool isUseful() override;
 };
 
 class CastDivineProtectionOnPartyAction : public HealPartyMemberAction
@@ -430,6 +433,19 @@ public:
     CastSacredShieldOnSelfAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "sacred shield") {}
 
     std::string const getName() override { return "sacred shield on self"; }
+};
+
+// PvP round 3: Lay on Hands on FindPvpLayOnHandsTarget (the paladin when Divine Shield cannot save it, else the lowest
+// member in range below 25%).
+class CastLayOnHandsOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastLayOnHandsOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "lay on hands") {}
+
+    std::string const getName() override { return "lay on hands on pvp target"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 
 #endif

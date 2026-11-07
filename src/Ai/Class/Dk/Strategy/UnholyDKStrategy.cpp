@@ -95,6 +95,9 @@ void UnholyDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("new pet", { NextAction("set pet stance", 60.0f) }));
     triggers.push_back(new TriggerNode("gnaw", { NextAction("gnaw", ACTION_INTERRUPT + 1) }));
+    // PvP round 3: Scourge Strike on a diseased player target above the rune dumps ("high frost / blood / unholy rune",
+    // ACTION_NORMAL + 3 / + 2 / + 1).
+    triggers.push_back(new TriggerNode("pvp scourge strike", { NextAction("scourge strike", ACTION_NORMAL + 4) }));
     // PvP: Anti-Magic Zone over a low partner standing next to the DK under magic burst.
     triggers.push_back(new TriggerNode("anti magic zone on party", { NextAction("anti magic zone on party", ACTION_EMERGENCY) }));
 

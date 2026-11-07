@@ -218,7 +218,12 @@ bool DeathAndDecayCooldownTrigger::IsActive()
     if (!spellId)
         return true;
 
-    return bot->GetSpellCooldownDelay(spellId) >= 2000;
+    if (bot->GetSpellCooldownDelay(spellId) >= 2000)
+        return true;
+
+    // PvP round 3: a Death and Decay held back (DeathAndDecayWorthIt) counts as on cooldown, or the Unholy rotation
+    // gated on "death and decay cooldown" (Scourge Strike, disease refresh) would never run.
+    return !DeathAndDecayWorthIt(botAI);
 }
 
 namespace
@@ -391,4 +396,47 @@ bool DeathCoilKitedPvpTrigger::IsActive()
     Unit* target = GetPlayerKillTarget(botAI);
     return target && !bot->IsWithinMeleeRange(target) && bot->GetDistance(target) <= DEATH_COIL_RANGE &&
            bot->IsWithinLOSInMap(target) && IsDkSpellReady(botAI, "death coil");
+}
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float DEATH_AND_DECAY_PVP_RADIUS = 10.0f;
+constexpr uint8 DEATH_AND_DECAY_PVP_MIN_PLAYERS = 2;
+}  // namespace
+
+bool DeathAndDecayWorthIt(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsAlive())
+        return false;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::CountEnemyPlayersAround(bot, target, enemies, DEATH_AND_DECAY_PVP_RADIUS) >=
+           DEATH_AND_DECAY_PVP_MIN_PLAYERS;
+}
+
+bool PvpScourgeStrikeTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsPlayer() || !target->IsAlive() || !bot->IsWithinMeleeRange(target))
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "scourge strike");
+    if (!spellId || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
+        return false;
+
+    // Diseases first: "dd cd and icy touch / plague strike 3s" (ACTION_HIGH + 1 / + 2) keep them up.
+    if (!botAI->HasAura("frost fever", target, false, true) || !botAI->HasAura("blood plague", target, false, true))
+        return false;
+
+    return ai::pvp::HasRunesFor(bot, sSpellMgr->GetSpellInfo(spellId));
 }

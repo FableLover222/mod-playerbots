@@ -27,7 +27,15 @@ bool CastGnawAction::Execute(Event /*event*/)
     if (!target || !pet)
         return false;
 
-    return pet->CastSpell(target, SPELL_GHOUL_GNAW, false) == SPELL_CAST_OK;
+    if (pet->CastSpell(target, SPELL_GHOUL_GNAW, false) != SPELL_CAST_OK)
+        return false;
+
+    // Round 3 bug fix: a direct Unit::CastSpell by a creature starts no cooldown (Spell::SendSpellCooldown leaves that
+    // to PetAI / the pet-cast opcode handler), so FindGnawTarget's HasSpellCooldown never saw one and the ghoul
+    // stunned every few seconds (8.25 Gnaws per 2v2 match on the v24 bench, 1 min cooldown). Start it like
+    // WorldSession::HandlePetCastSpellOpcode does.
+    pet->AddSpellCooldown(SPELL_GHOUL_GNAW, 0, 0);
+    return true;
 }
 
 std::vector<NextAction> CastDeathchillAction::getPrerequisites()
@@ -119,3 +127,7 @@ Unit* CastHysteriaAction::GetTarget()
 
     return nullptr;
 }
+
+// ---- PvP round 3 -------------------------------------------------------------------------------------------------
+
+bool CastDeathAndDecayAction::isUseful() { return CastSpellAction::isUseful() && DeathAndDecayWorthIt(botAI); }

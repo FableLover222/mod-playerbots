@@ -56,6 +56,9 @@ public:
     UnstealthAction(PlayerbotAI* botAI) : Action(botAI, "unstealth") {}
 
     bool Execute(Event event) override;
+    // Round 3: only with Stealth up (the non-combat "often" node ran it every tick), and never while
+    // RogueKeepsStealthForPvp (arena, or an enemy player near in a battleground / PvP).
+    bool isUseful() override;
 };
 
 class CheckStealthAction : public Action

@@ -353,4 +353,23 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 3 (arena telemetry v24) -------------------------------------------------------------------------
+
+// Death and Decay is worth its blood + frost + unholy rune: always outside PvP; in PvP only with two or more enemy
+// players within 10 yd of the current target (the v24 bench Unholy DK put it down 4 times per 2v2 match while
+// casting Scourge Strike only 71 times in 64 matches).
+bool DeathAndDecayWorthIt(PlayerbotAI* botAI);
+
+// PvP Unholy: the player target in melee carries the bot's Frost Fever and Blood Plague and the runes for Scourge
+// Strike are ready -> Scourge Strike above the rune dumps (Icy Touch / Blood Strike / Plague Strike on "high X rune",
+// ACTION_NORMAL + 1..3), which otherwise ate every frost and unholy rune.
+class PvpScourgeStrikeTrigger : public Trigger
+{
+public:
+    PvpScourgeStrikeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp scourge strike") {}
+
+    bool IsActive() override;
+};
+// ---- end PvP round 3 ---------------------------------------------------------------------------------------------
+
 #endif

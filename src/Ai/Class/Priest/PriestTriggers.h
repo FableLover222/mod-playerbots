@@ -8,6 +8,7 @@
 #define PLAYERBOTS_PRIESTTRIGGERS_H
 
 #include "CureTriggers.h"
+#include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "Trigger.h"
 #include <set>
@@ -221,5 +222,25 @@ protected:
     uint32 minEnemies;
     static const std::set<uint32> MIND_SEAR_SPELL_IDS;
 };
+
+// ---- PvP round 3 (arena telemetry v24) -------------------------------------------------------------------------
+
+// "cure disease" / "party member cure disease" (Abolish Disease) that also stands down while Abolish Disease already
+// ticks on the target: it removes a disease every 3 s for 12 s, and the bench priest recast it up to 4 times in 5 s on
+// one target. That part is a plain bug fix; the ai::pvp::PvpHeldCure part only acts in PvP.
+template <class CureTrigger>
+class AbolishDiseaseAwareTrigger : public ai::pvp::PvpHeldCure<CureTrigger>
+{
+public:
+    explicit AbolishDiseaseAwareTrigger(PlayerbotAI* botAI) : ai::pvp::PvpHeldCure<CureTrigger>(botAI) {}
+
+    bool IsActive() override
+    {
+        Unit* target = this->GetTarget();
+        return target && !this->botAI->HasAura("abolish disease", target) &&
+               ai::pvp::PvpHeldCure<CureTrigger>::IsActive();
+    }
+};
+// ---- end PvP round 3 ---------------------------------------------------------------------------------------------
 
 #endif

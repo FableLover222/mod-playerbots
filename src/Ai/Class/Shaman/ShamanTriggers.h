@@ -57,6 +57,10 @@ class WaterShieldTrigger : public BuffTrigger
 {
 public:
     WaterShieldTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "water shield") {}
+
+    // PvP round 3: melee hits strip the 3 charges in seconds; its 19.5 sits above the low-health heals (19.x), so
+    // while a group member in range is below 45% and mana is not low, healing goes first.
+    bool IsActive() override;
 };
 
 class LightningShieldTrigger : public BuffTrigger
@@ -479,9 +483,9 @@ public:
 // ---- PvP: every trigger / target finder below is gated by ai::pvp::IsInPvpCombat, PvE is unchanged ----
 
 // Restoration: Earth Shield holder for PvP (no tank in arena, so "earth shield on main tank" never fires): the
-// group member the enemy focuses (the bot included), else the lowest-health partner. Keeps a single shield, moves
-// it only when its holder is healthy and the focus is hurt, refreshes it when its charges run low. nullptr when
-// there is nothing to do or a tank in the group owns the shield.
+// partner the enemy focuses, else the lowest-health partner; never the shaman itself (Earth Shield and Water Shield
+// are exclusive on one target). Keeps a single shield, moves it only when its holder is healthy and the focus is
+// hurt, refreshes it when its charges run low. nullptr when there is nothing to do or a tank in the group owns it.
 Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI);
 
 // Enemy player in range carrying a high-value purgeable buff (Power Word: Shield, Ice Barrier, Hand of

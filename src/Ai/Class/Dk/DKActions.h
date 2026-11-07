@@ -238,6 +238,8 @@ class CastDeathAndDecayAction : public CastSpellAction
 {
 public:
     CastDeathAndDecayAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "death and decay") {}
+    // PvP round 3: only with two or more enemy players at the target (DeathAndDecayWorthIt).
+    bool isUseful() override;
     // ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
 };
 

@@ -552,6 +552,12 @@ bool UseTrinketAction::UseTrinket(Item* item)
             item->GetTemplate()->Spells[i].SpellTrigger == ITEM_SPELLTRIGGER_ON_USE)
         {
             spellId = item->GetTemplate()->Spells[i].SpellId;
+            // Local fix (bench telemetry 2026-11-08): the PvP medallion (42292, shares its cooldown with
+            // Every Man for Himself / Will of the Forsaken) was burned as a "boost" trinket at the arena gates
+            // (476 of 513 uses in the first 15 s, none while CC'd). It is a CC breaker: only the dedicated
+            // PvP-trinket / cc-break actions may use it.
+            if (spellId == 42292)
+                return false;
             itemSpellCooldown = item->GetTemplate()->Spells[i].SpellCooldown;
             itemSpellCategory = item->GetTemplate()->Spells[i].SpellCategory;
             itemSpellCategoryCooldown = item->GetTemplate()->Spells[i].SpellCategoryCooldown;

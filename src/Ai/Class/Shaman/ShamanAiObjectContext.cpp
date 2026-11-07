@@ -10,6 +10,7 @@
 #include "GenericShamanStrategy.h"
 #include "NamedObjectContext.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "RestoShamanStrategy.h"
 #include "ShamanActions.h"
 #include "ShamanNonCombatStrategy.h"
@@ -214,12 +215,30 @@ private:
     static Trigger* heroism(PlayerbotAI* botAI) { return new HeroismTrigger(botAI); }
     static Trigger* bloodlust(PlayerbotAI* botAI) { return new BloodlustTrigger(botAI); }
     static Trigger* elemental_mastery(PlayerbotAI* botAI) { return new ElementalMasteryTrigger(botAI); }
-    static Trigger* party_member_cleanse_disease(PlayerbotAI* botAI) { return new PartyMemberCleanseSpiritDiseaseTrigger(botAI); }
-    static Trigger* party_member_cleanse_curse(PlayerbotAI* botAI) { return new PartyMemberCleanseSpiritCurseTrigger(botAI); }
-    static Trigger* party_member_cleanse_poison(PlayerbotAI* botAI) { return new PartyMemberCleanseSpiritPoisonTrigger(botAI); }
-    static Trigger* cleanse_disease(PlayerbotAI* botAI) { return new CleanseSpiritDiseaseTrigger(botAI); }
-    static Trigger* cleanse_curse(PlayerbotAI* botAI) { return new CleanseSpiritCurseTrigger(botAI); }
-    static Trigger* cleanse_poison(PlayerbotAI* botAI) { return new CleanseSpiritPoisonTrigger(botAI); }
+    static Trigger* party_member_cleanse_disease(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<PartyMemberCleanseSpiritDiseaseTrigger>(botAI);
+    }
+    static Trigger* party_member_cleanse_curse(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<PartyMemberCleanseSpiritCurseTrigger>(botAI);
+    }
+    static Trigger* party_member_cleanse_poison(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<PartyMemberCleanseSpiritPoisonTrigger>(botAI);
+    }
+    static Trigger* cleanse_disease(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseSpiritDiseaseTrigger>(botAI);
+    }
+    static Trigger* cleanse_curse(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseSpiritCurseTrigger>(botAI);
+    }
+    static Trigger* cleanse_poison(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseSpiritPoisonTrigger>(botAI);
+    }
     static Trigger* water_breathing(PlayerbotAI* botAI) { return new WaterBreathingTrigger(botAI); }
     static Trigger* water_walking(PlayerbotAI* botAI) { return new WaterWalkingTrigger(botAI); }
     static Trigger* water_breathing_on_party(PlayerbotAI* botAI) { return new WaterBreathingOnPartyTrigger(botAI); }

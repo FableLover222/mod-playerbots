@@ -96,6 +96,7 @@ public:
         creators["lichborne low health"] = &DeathKnightTriggerFactoryInternal::lichborne_low_health;
         creators["lichborne heal"] = &DeathKnightTriggerFactoryInternal::lichborne_heal;
         creators["gnaw"] = &DeathKnightTriggerFactoryInternal::gnaw;
+        creators["pvp scourge strike"] = &DeathKnightTriggerFactoryInternal::pvp_scourge_strike;
         creators["death grip kill target"] = &DeathKnightTriggerFactoryInternal::death_grip_kill_target;
         creators["killing machine proc"] = &DeathKnightTriggerFactoryInternal::killing_machine_proc;
         creators["chains of ice kill target"] = &DeathKnightTriggerFactoryInternal::chains_of_ice_kill_target;
@@ -168,6 +169,7 @@ private:
     static Trigger* lichborne_low_health(PlayerbotAI* botAI) { return new LichborneLowHealthTrigger(botAI); }
     static Trigger* lichborne_heal(PlayerbotAI* botAI) { return new LichborneHealTrigger(botAI); }
     static Trigger* gnaw(PlayerbotAI* botAI) { return new GnawTrigger(botAI); }
+    static Trigger* pvp_scourge_strike(PlayerbotAI* botAI) { return new PvpScourgeStrikeTrigger(botAI); }
     static Trigger* death_grip_kill_target(PlayerbotAI* botAI) { return new DeathGripKillTargetTrigger(botAI); }
     static Trigger* killing_machine_proc(PlayerbotAI* botAI) { return new KillingMachineProcTrigger(botAI); }
     static Trigger* chains_of_ice_kill_target(PlayerbotAI* botAI) { return new ChainsOfIceKillTargetTrigger(botAI); }

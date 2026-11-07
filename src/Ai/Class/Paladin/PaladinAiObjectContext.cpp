@@ -16,6 +16,7 @@
 #include "PaladinPullStrategy.h"
 #include "PaladinTriggers.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "TankPaladinStrategy.h"
 
 class PaladinStrategyFactoryInternal : public NamedObjectContext<Strategy>
@@ -164,6 +165,7 @@ public:
         creators["cleanse cc on party"] = &PaladinTriggerFactoryInternal::cleanse_cc_on_party;
         creators["divine favor emergency"] = &PaladinTriggerFactoryInternal::divine_favor_emergency;
         creators["pvp hammer of justice peel"] = &PaladinTriggerFactoryInternal::pvp_hammer_of_justice_peel;
+        creators["pvp lay on hands"] = &PaladinTriggerFactoryInternal::pvp_lay_on_hands;
         creators["seal of righteousness pvp"] = &PaladinTriggerFactoryInternal::seal_of_righteousness_pvp;
         creators["holy shock pvp"] = &PaladinTriggerFactoryInternal::holy_shock_pvp;
         // Retribution PvP round 2
@@ -197,20 +199,29 @@ private:
     {
         return new HammerOfJusticeInterruptSpellTrigger(botAI);
     }
-    static Trigger* CleanseCureDisease(PlayerbotAI* botAI) { return new CleanseCureDiseaseTrigger(botAI); }
+    static Trigger* CleanseCureDisease(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseCureDiseaseTrigger>(botAI);
+    }
     static Trigger* CleanseCurePartyMemberDisease(PlayerbotAI* botAI)
     {
-        return new CleanseCurePartyMemberDiseaseTrigger(botAI);
+        return new ai::pvp::PvpHeldCure<CleanseCurePartyMemberDiseaseTrigger>(botAI);
     }
-    static Trigger* CleanseCurePoison(PlayerbotAI* botAI) { return new CleanseCurePoisonTrigger(botAI); }
+    static Trigger* CleanseCurePoison(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseCurePoisonTrigger>(botAI);
+    }
     static Trigger* CleanseCurePartyMemberPoison(PlayerbotAI* botAI)
     {
-        return new CleanseCurePartyMemberPoisonTrigger(botAI);
+        return new ai::pvp::PvpHeldCure<CleanseCurePartyMemberPoisonTrigger>(botAI);
     }
-    static Trigger* CleanseCureMagic(PlayerbotAI* botAI) { return new CleanseCureMagicTrigger(botAI); }
+    static Trigger* CleanseCureMagic(PlayerbotAI* botAI)
+    {
+        return new ai::pvp::PvpHeldCure<CleanseCureMagicTrigger>(botAI);
+    }
     static Trigger* CleanseCurePartyMemberMagic(PlayerbotAI* botAI)
     {
-        return new CleanseCurePartyMemberMagicTrigger(botAI);
+        return new ai::pvp::PvpHeldCure<CleanseCurePartyMemberMagicTrigger>(botAI);
     }
     static Trigger* hammer_of_justice_on_enemy_target(PlayerbotAI* botAI)
     {
@@ -254,6 +265,7 @@ private:
     static Trigger* cleanse_cc_on_party(PlayerbotAI* botAI) { return new CleanseControlOnPartyTrigger(botAI); }
     static Trigger* divine_favor_emergency(PlayerbotAI* botAI) { return new DivineFavorEmergencyTrigger(botAI); }
     static Trigger* pvp_hammer_of_justice_peel(PlayerbotAI* botAI) { return new HolyHojPeelPvpTrigger(botAI); }
+    static Trigger* pvp_lay_on_hands(PlayerbotAI* botAI) { return new PvpLayOnHandsTrigger(botAI); }
     static Trigger* seal_of_righteousness_pvp(PlayerbotAI* botAI) { return new SealOfRighteousnessPvpTrigger(botAI); }
     static Trigger* holy_shock_pvp(PlayerbotAI* botAI) { return new HolyShockPvpTrigger(botAI); }
     // Retribution PvP round 2
@@ -352,6 +364,7 @@ public:
         creators["cast blessing"] = &PaladinAiObjectContextInternal::cast_blessing;
         creators["cleanse cc on party"] = &PaladinAiObjectContextInternal::cleanse_cc_on_party;
         creators["hammer of justice on pvp peel"] = &PaladinAiObjectContextInternal::hammer_of_justice_on_pvp_peel;
+        creators["lay on hands on pvp target"] = &PaladinAiObjectContextInternal::lay_on_hands_on_pvp_target;
         creators["sacred shield on self"] = &PaladinAiObjectContextInternal::sacred_shield_on_self;
     }
 
@@ -367,6 +380,10 @@ private:
     static Action* aura_mastery(PlayerbotAI* botAI) { return new CastAuraMasteryAction(botAI); }
     static Action* cleanse_cc_on_party(PlayerbotAI* botAI) { return new CastCleanseControlOnPartyAction(botAI); }
     static Action* hammer_of_justice_on_pvp_peel(PlayerbotAI* botAI) { return new CastHammerOfJusticePeelAction(botAI); }
+    static Action* lay_on_hands_on_pvp_target(PlayerbotAI* botAI)
+    {
+        return new CastLayOnHandsOnPvpTargetAction(botAI);
+    }
     static Action* sacred_shield_on_self(PlayerbotAI* botAI) { return new CastSacredShieldOnSelfAction(botAI); }
     static Action* beacon_of_light_on_pvp_partner(PlayerbotAI* botAI)
     {
