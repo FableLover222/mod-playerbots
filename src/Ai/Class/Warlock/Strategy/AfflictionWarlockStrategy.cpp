@@ -71,6 +71,11 @@ void AfflictionWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers
         )
     );
 
+    // PvP only: below half health with DoTs ticking and no melee on the warlock, Drain Life before fillers.
+    triggers.push_back(new TriggerNode("pvp drain life", { NextAction("drain life", 16.8f) }));
+    // PvP filler once the DoTs are up (Icy Veins PvP priority: Drain Life, not Shadow Bolt; Soul Siphon / Nightfall).
+    triggers.push_back(new TriggerNode("pvp drain life filler", { NextAction("drain life", 5.25f) }));
+
     // Drain Soul as execute if target is low HP // Shadow Trance for free casts
     triggers.push_back(
         new TriggerNode(

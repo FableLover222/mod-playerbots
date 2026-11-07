@@ -154,4 +154,15 @@ void DpsPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (the triggers check IsInPvpCombat).
+    // Art of War proc spent on an instant Flash of Light when the paladin or a partner is low; else Exorcism above.
+    triggers.push_back(new TriggerNode("art of war heal", { NextAction("flash of light on party", ACTION_HIGH + 6) }));
+    triggers.push_back(new TriggerNode("sacred shield on self", { NextAction("sacred shield on self", ACTION_HIGH + 1) }));
+    // Above the "seal" trigger (Seal of Corruption, ACTION_HIGH), below "low mana" Seal of Wisdom (ACTION_HIGH + 5).
+    triggers.push_back(
+        new TriggerNode("seal of righteousness pvp", { NextAction("seal of righteousness", ACTION_HIGH + 2) }));
+    // Below Hammer of Justice on the healer (ACTION_INTERRUPT): Repentance when HoJ is on cooldown.
+    triggers.push_back(new TriggerNode("repentance on enemy healer pvp",
+                                       { NextAction("repentance on enemy healer", ACTION_INTERRUPT - 1) }));
 }

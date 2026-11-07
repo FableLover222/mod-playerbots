@@ -95,6 +95,8 @@ void UnholyDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("new pet", { NextAction("set pet stance", 60.0f) }));
     triggers.push_back(new TriggerNode("gnaw", { NextAction("gnaw", ACTION_INTERRUPT + 1) }));
+    // PvP: Anti-Magic Zone over a low partner standing next to the DK under magic burst.
+    triggers.push_back(new TriggerNode("anti magic zone on party", { NextAction("anti magic zone on party", ACTION_EMERGENCY) }));
 
     triggers.push_back(
         new TriggerNode(

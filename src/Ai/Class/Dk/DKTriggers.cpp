@@ -220,3 +220,98 @@ bool DeathAndDecayCooldownTrigger::IsActive()
 
     return bot->GetSpellCooldownDelay(spellId) >= 2000;
 }
+
+namespace
+{
+constexpr float CHAINS_OF_ICE_RANGE = 20.0f;
+constexpr float HUNGERING_COLD_RADIUS = 10.0f;
+constexpr uint8 HUNGERING_COLD_MIN_PLAYERS = 2;
+constexpr float DEATHCHILL_KILL_WINDOW_HEALTH = 40.0f;
+constexpr float ANTI_MAGIC_ZONE_RADIUS = 8.0f;  // the zone sits on the DK; keep the partner well inside it
+constexpr float ANTI_MAGIC_ZONE_PARTNER_HEALTH = 50.0f;
+constexpr uint8 ANTI_MAGIC_ZONE_MAGIC_DOTS = 2;
+
+// The current target when it is a living enemy player.
+Unit* GetPlayerKillTarget(PlayerbotAI* botAI)
+{
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    return target && target->IsPlayer() && target->IsAlive() ? target : nullptr;
+}
+}  // namespace
+
+bool KillingMachineProcTrigger::IsActive()
+{
+    return ai::pvp::IsInPvpCombat(bot) && botAI->HasAura("killing machine", bot, false, false, -1, true);
+}
+
+bool ChainsOfIceKillTargetTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = GetPlayerKillTarget(botAI);
+    if (!target || bot->IsWithinMeleeRange(target) || bot->GetDistance(target) > CHAINS_OF_ICE_RANGE)
+        return false;
+
+    // Only a moving target: a standing caster is simply walked up to.
+    return target->isMoving() && !botAI->IsMovementImpaired(target) && !target->HasAuraType(SPELL_AURA_MOD_STUN);
+}
+
+bool HungeringColdPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat())
+        return false;
+
+    uint8 players = 0;
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker && attacker->IsPlayer() && attacker->IsAlive() &&
+            bot->GetDistance(attacker) <= HUNGERING_COLD_RADIUS && !attacker->HasAuraType(SPELL_AURA_MOD_STUN))
+            ++players;
+    }
+
+    return players >= HUNGERING_COLD_MIN_PLAYERS;
+}
+
+bool DeathchillKillWindowTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->HasAura("deathchill", bot) ||
+        botAI->HasAura("killing machine", bot, false, false, -1, true))
+        return false;
+
+    Unit* target = GetPlayerKillTarget(botAI);
+    return target && target->GetHealthPct() < DEATHCHILL_KILL_WINDOW_HEALTH && bot->IsWithinMeleeRange(target);
+}
+
+bool AntiMagicZoneOnPartyTrigger::IsActive()
+{
+    Group* group = bot->GetGroup();
+    if (!group || !ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat())
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "possible targets");
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) ||
+            member->GetHealthPct() >= ANTI_MAGIC_ZONE_PARTNER_HEALTH ||
+            bot->GetExactDist2d(member) > ANTI_MAGIC_ZONE_RADIUS || botAI->HasAura("anti-magic zone", member))
+            continue;
+
+        if (ai::pvp::CountMagicPeriodicDamage(member) >= ANTI_MAGIC_ZONE_MAGIC_DOTS)
+            return true;
+
+        for (ObjectGuid const& guid : enemies)
+        {
+            Unit* enemy = botAI->GetUnit(guid);
+            if (!enemy || !enemy->IsAlive())
+                continue;
+
+            if (Spell* spell = ai::pvp::GetHarmfulCastAt(enemy, member))
+                if (spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC)
+                    return true;
+        }
+    }
+
+    return false;
+}

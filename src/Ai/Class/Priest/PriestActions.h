@@ -268,4 +268,63 @@ public:
     }
 };
 
+// ---- PvP actions (targets come from the PvP finders in PriestTriggers.h) ----
+
+// Power Word: Shield on the group member enemy players are attacking.
+class CastPowerWordShieldOnPressuredAction : public CastSpellAction
+{
+public:
+    CastPowerWordShieldOnPressuredAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "power word: shield") {}
+
+    std::string const getName() override { return "power word: shield on pressured"; }
+    Unit* GetTarget() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Psychic Scream around the priest (the stock "psychic scream" action needs a current target in range).
+class CastPsychicScreamPeelAction : public CastSpellAction
+{
+public:
+    CastPsychicScreamPeelAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "psychic scream") {}
+
+    std::string const getName() override { return "psychic scream peel"; }
+    std::string const GetTargetName() override { return "self target"; }
+};
+
+BUFF_ACTION(CastFearWardAction, "fear ward");
+
+// Dispel Magic on an enemy player carrying a high-value magic buff.
+class CastDispelMagicOnEnemyAction : public CastSpellAction
+{
+public:
+    CastDispelMagicOnEnemyAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "dispel magic") {}
+
+    std::string const getName() override { return "dispel magic on enemy"; }
+    Unit* GetTarget() override;
+};
+
+// Mass Dispel on the spot of an enemy player in Divine Shield / Ice Block. Cast at the position: the can-cast check
+// against the immune unit itself would always fail.
+class CastMassDispelOnImmuneAction : public CastSpellAction
+{
+public:
+    CastMassDispelOnImmuneAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "mass dispel") {}
+
+    std::string const getName() override { return "mass dispel on immune"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    bool isPossible() override;
+    bool Execute(Event event) override;
+};
+
+// Shadow: Psychic Horror on the enemy player in melee on the priest.
+class CastPsychicHorrorOnMeleeAction : public CastSpellAction
+{
+public:
+    CastPsychicHorrorOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "psychic horror") {}
+
+    std::string const getName() override { return "psychic horror on melee"; }
+    Unit* GetTarget() override;
+};
+
 #endif

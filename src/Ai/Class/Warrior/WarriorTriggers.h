@@ -87,6 +87,53 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP: every trigger below is gated by ai::pvp::IsInPvpCombat, PvE rotations are unchanged ----
+
+// Arms: interrupt the current target. Pummel needs Berserker Stance, the action dances there and back.
+class PvpPummelTrigger : public Trigger
+{
+public:
+    PvpPummelTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pummel") {}
+
+    bool IsActive() override;
+};
+
+// Arms: Pummel the enemy healer in melee reach while it casts a heal.
+class PvpPummelOnEnemyHealerTrigger : public Trigger
+{
+public:
+    PvpPummelOnEnemyHealerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pummel on enemy healer") {}
+
+    bool IsActive() override;
+};
+
+// Arms: Intercept a player target 8-25 yd away (Charge is out-of-combat only), leashed to our healer.
+class PvpInterceptTrigger : public Trigger
+{
+public:
+    PvpInterceptTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp intercept") {}
+
+    bool IsActive() override;
+};
+
+// Player target in melee reach without any movement slow: keep Hamstring on it.
+class PvpHamstringTrigger : public Trigger
+{
+public:
+    PvpHamstringTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hamstring") {}
+
+    bool IsActive() override;
+};
+
+// Weapon-melee player target hitting us or a hurt group member: Disarm it (Defensive Stance, the action dances).
+class PvpDisarmTrigger : public Trigger
+{
+public:
+    PvpDisarmTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp disarm") {}
+
+    bool IsActive() override;
+};
+
 // class SlamTrigger : public HasAuraTrigger
 // {
 // public:

@@ -134,6 +134,8 @@ public:
         creators["healer should attack and not blanketing"] =
             &DruidTriggerFactoryInternal::healer_should_attack_and_not_blanketing;
         creators["aquatic form"] = &DruidTriggerFactoryInternal::aquatic_form;
+        creators["pvp powershift"] = &DruidTriggerFactoryInternal::pvp_powershift;
+        creators["pvp lifebloom"] = &DruidTriggerFactoryInternal::pvp_lifebloom;
     }
 
 private:
@@ -187,6 +189,8 @@ private:
     static Trigger* predators_swiftness_and_combat_party_member_dead(PlayerbotAI* botAI) { return new TwoTriggers(botAI, "predator's swiftness", "combat party member dead"); }
     static Trigger* clearcasting_and_medium_aoe(PlayerbotAI* botAI) { return new TwoTriggers(botAI, "clearcasting", "medium aoe"); }
     static Trigger* prowl_trigger(PlayerbotAI* botAI) { return new ProwlTrigger(botAI); }
+    static Trigger* pvp_powershift(PlayerbotAI* botAI) { return new PvpPowershiftTrigger(botAI); }
+    static Trigger* pvp_lifebloom(PlayerbotAI* botAI) { return new PvpLifebloomTrigger(botAI); }
     static Trigger* rejuvenation_blanket(PlayerbotAI* botAI)
     {
         return new BlanketHotTrigger(botAI, "rejuvenation blanket", "rejuvenation");
@@ -258,6 +262,8 @@ public:
         creators["thorns on party"] = &DruidAiObjectContextInternal::thorns_on_party;
         creators["thorns on main tank"] = &DruidAiObjectContextInternal::thorns_on_main_tank;
         creators["lifebloom on main tank"] = &DruidAiObjectContextInternal::lifebloom_on_main_tank;
+        creators["lifebloom on pvp focus"] = &DruidAiObjectContextInternal::lifebloom_on_pvp_focus;
+        creators["powershift cat"] = &DruidAiObjectContextInternal::powershift_cat;
         creators["cure poison"] = &DruidAiObjectContextInternal::cure_poison;
         creators["cure poison on party"] = &DruidAiObjectContextInternal::cure_poison_on_party;
         creators["abolish poison"] = &DruidAiObjectContextInternal::abolish_poison;
@@ -356,6 +362,8 @@ private:
     static Action* thorns_on_party(PlayerbotAI* botAI) { return new CastThornsOnPartyAction(botAI); }
     static Action* thorns_on_main_tank(PlayerbotAI* botAI) { return new CastThornsOnMainTankAction(botAI); }
     static Action* lifebloom_on_main_tank(PlayerbotAI* botAI) { return new CastLifebloomOnMainTankAction(botAI); }
+    static Action* lifebloom_on_pvp_focus(PlayerbotAI* botAI) { return new CastLifebloomOnPvpFocusAction(botAI); }
+    static Action* powershift_cat(PlayerbotAI* botAI) { return new CastPowershiftCatAction(botAI); }
     static Action* cure_poison(PlayerbotAI* botAI) { return new CastCurePoisonAction(botAI); }
     static Action* cure_poison_on_party(PlayerbotAI* botAI) { return new CastCurePoisonOnPartyAction(botAI); }
     static Action* abolish_poison(PlayerbotAI* botAI) { return new CastAbolishPoisonAction(botAI); }

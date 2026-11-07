@@ -161,6 +161,11 @@ public:
         creators["elemental mastery"] = &ShamanATriggerFactoryInternal::elemental_mastery;
         creators["wind shear on enemy healer"] = &ShamanATriggerFactoryInternal::wind_shear_on_enemy_healer;
         creators["earth shield on main tank"] = &ShamanATriggerFactoryInternal::earth_shield_on_main_tank;
+        creators["pvp earth shield"] = &ShamanATriggerFactoryInternal::pvp_earth_shield;
+        creators["pvp purge"] = &ShamanATriggerFactoryInternal::pvp_purge;
+        creators["pvp frost shock"] = &ShamanATriggerFactoryInternal::pvp_frost_shock;
+        creators["pvp grounding totem"] = &ShamanATriggerFactoryInternal::pvp_grounding_totem;
+        creators["pvp tremor totem"] = &ShamanATriggerFactoryInternal::pvp_tremor_totem;
         creators["maelstrom weapon 3"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_3;
         creators["maelstrom weapon 4"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_4;
         creators["maelstrom weapon 5"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_5;
@@ -226,6 +231,11 @@ private:
     static Trigger* frost_shock_snare(PlayerbotAI* botAI) { return new FrostShockSnareTrigger(botAI); }
     static Trigger* wind_shear_on_enemy_healer(PlayerbotAI* botAI) { return new WindShearInterruptEnemyHealerSpellTrigger(botAI); }
     static Trigger* earth_shield_on_main_tank(PlayerbotAI* botAI) { return new EarthShieldOnMainTankTrigger(botAI); }
+    static Trigger* pvp_earth_shield(PlayerbotAI* botAI) { return new PvpEarthShieldTrigger(botAI); }
+    static Trigger* pvp_purge(PlayerbotAI* botAI) { return new PvpPurgeTrigger(botAI); }
+    static Trigger* pvp_frost_shock(PlayerbotAI* botAI) { return new PvpFrostShockTrigger(botAI); }
+    static Trigger* pvp_grounding_totem(PlayerbotAI* botAI) { return new PvpGroundingTotemTrigger(botAI); }
+    static Trigger* pvp_tremor_totem(PlayerbotAI* botAI) { return new PvpTremorTotemTrigger(botAI); }
     static Trigger* flame_shock(PlayerbotAI* botAI) { return new FlameShockTrigger(botAI); }
     static Trigger* fire_elemental_totem(PlayerbotAI* botAI) { return new FireElementalTotemTrigger(botAI); }
     static Trigger* earth_shock_execute(PlayerbotAI* botAI) { return new EarthShockExecuteTrigger(botAI); }
@@ -312,6 +322,9 @@ public:
         creators["cure toxins disease on party"] = &ShamanAiObjectContextInternal::cure_toxins_disease_on_party;
         creators["lava burst"] = &ShamanAiObjectContextInternal::lava_burst;
         creators["earth shield on main tank"] = &ShamanAiObjectContextInternal::earth_shield_on_main_tank;
+        creators["earth shield on pvp target"] = &ShamanAiObjectContextInternal::earth_shield_on_pvp_target;
+        creators["purge on pvp target"] = &ShamanAiObjectContextInternal::purge_on_pvp_target;
+        creators["frost shock on pvp melee"] = &ShamanAiObjectContextInternal::frost_shock_on_pvp_melee;
         creators["shamanistic rage"] = &ShamanAiObjectContextInternal::shamanistic_rage;
         creators["feral spirit"] = &ShamanAiObjectContextInternal::feral_spirit;
         creators["spirit walk"] = &ShamanAiObjectContextInternal::spirit_walk;
@@ -406,6 +419,12 @@ private:
     static Action* cure_toxins_disease_on_party(PlayerbotAI* botAI) { return new CastCureToxinsDiseaseOnPartyActionSham(botAI); }
     static Action* lava_burst(PlayerbotAI* botAI) { return new CastLavaBurstAction(botAI); }
     static Action* earth_shield_on_main_tank(PlayerbotAI* botAI) { return new CastEarthShieldOnMainTankAction(botAI); }
+    static Action* earth_shield_on_pvp_target(PlayerbotAI* botAI)
+    {
+        return new CastEarthShieldOnPvpTargetAction(botAI);
+    }
+    static Action* purge_on_pvp_target(PlayerbotAI* botAI) { return new CastPurgeOnPvpTargetAction(botAI); }
+    static Action* frost_shock_on_pvp_melee(PlayerbotAI* botAI) { return new CastFrostShockOnPvpMeleeAction(botAI); }
     static Action* shamanistic_rage(PlayerbotAI* botAI) { return new CastShamanisticRageAction(botAI); }
     static Action* feral_spirit(PlayerbotAI* botAI) { return new CastFeralSpiritAction(botAI); }
     static Action* spirit_walk(PlayerbotAI* botAI) { return new CastSpiritWalkAction(botAI); }

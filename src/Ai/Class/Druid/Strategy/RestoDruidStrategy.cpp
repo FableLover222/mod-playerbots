@@ -83,6 +83,10 @@ void RestoDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("enemy too close for spell",
                                        { NextAction("flee", 39.0f) }));
+
+    // PvP only (FindPvpLifebloomTarget checks ai::pvp::IsInPvpCombat): rolling Lifebloom on whoever the enemy
+    // focuses, below the medium-health heals (20.x) and above the almost-full top-ups (10.x).
+    triggers.push_back(new TriggerNode("pvp lifebloom", { NextAction("lifebloom on pvp focus", 18.0f) }));
 }
 
 void DruidTranquilityStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

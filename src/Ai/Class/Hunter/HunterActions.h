@@ -10,10 +10,75 @@
 #include "AiObject.h"
 #include "Event.h"
 #include "GenericSpellActions.h"
+#include "MovementActions.h"
 #include "Unit.h"
 
 class PlayerbotAI;
 class Unit;
+
+// ---- PvP actions (targets come from the PvP finders in HunterTriggers.h) ----
+
+// Freezing Arrow on the spot of the enemy player our Scatter Shot disoriented.
+class CastFreezingArrowOnScatteredAction : public CastSpellAction
+{
+public:
+    CastFreezingArrowOnScatteredAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "freezing arrow") {}
+
+    std::string const getName() override { return "freezing arrow on scattered"; }
+    Unit* GetTarget() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Viper Sting on an enemy healer that is not the current target.
+class CastViperStingOnHealerAction : public CastSpellAction
+{
+public:
+    CastViperStingOnHealerAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "viper sting") {}
+
+    std::string const getName() override { return "viper sting on healer"; }
+    Unit* GetTarget() override;
+};
+
+// Wing Clip on the enemy player in melee on the hunter (the current target may be someone else).
+class CastWingClipOnMeleeAction : public CastSpellAction
+{
+public:
+    CastWingClipOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "wing clip") {}
+
+    std::string const getName() override { return "wing clip on melee"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
+// Disengage away from a slowed / controlled enemy player in melee (leaps away from what the hunter faces).
+class CastDisengageFromMeleeAction : public CastSpellAction
+{
+public:
+    CastDisengageFromMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "disengage") {}
+
+    std::string const getName() override { return "disengage from melee"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
+class CastMastersCallAction : public CastSpellAction
+{
+public:
+    CastMastersCallAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "master's call") {}
+
+    std::string const GetTargetName() override { return "self target"; }
+};
+
+// PvP: run away from a rooted / snared / controlled enemy player near the hunter.
+class HunterKiteAction : public MovementAction
+{
+public:
+    HunterKiteAction(PlayerbotAI* botAI) : MovementAction(botAI, "hunter kite") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
 
 // Buff and Out of Combat Spells
 

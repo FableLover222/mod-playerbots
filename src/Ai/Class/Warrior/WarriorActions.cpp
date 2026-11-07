@@ -7,6 +7,8 @@
 #include "WarriorActions.h"
 #include "AiFactory.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
+#include "WarriorPvpHelper.h"
 
 namespace
 {
@@ -60,6 +62,11 @@ bool CastBerserkerRageAction::isUseful()
 
 bool CastSunderArmorAction::isUseful()
 {
+    // PvP: 15 rage for an armor debuff on a target that is swapped or healed through; the rage belongs to
+    // Mortal Strike / Overpower (an arena group has no warrior tank, so the stack used to be built every fight).
+    if (ai::pvp::IsInPvpCombat(bot))
+        return false;
+
     Group* group = bot->GetGroup();
     if (!group)
         return false;
@@ -240,4 +247,30 @@ bool CastShatteringThrowAction::isPossible()
 
     // If the minimal checks above pass, simply return true.
     return true;
+}
+
+bool CastPvpStanceSpellAction::isUseful()
+{
+    return ai::pvp::IsInPvpCombat(bot) && CastSpellAction::isUseful();
+}
+
+bool CastPvpStanceSpellAction::isPossible()
+{
+    if (botAI->IsInVehicle() && !botAI->IsInVehicle(false, false, true))
+        return false;
+
+    return ai::warrior::CanUseIgnoringStance(botAI, spell, GetTarget(), minRange, maxRange);
+}
+
+std::vector<NextAction> CastPvpStanceSpellAction::getPrerequisites()
+{
+    if (botAI->HasAura(stance, bot))
+        return {};
+
+    return { NextAction(stance) };
+}
+
+Value<Unit*>* CastPvpPummelOnEnemyHealerAction::GetTargetValue()
+{
+    return context->GetValue<Unit*>("enemy healer target", spell);
 }

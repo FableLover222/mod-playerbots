@@ -55,6 +55,12 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("enemy too close for spell", { NextAction("flee", ACTION_MOVE + 9) }));
     triggers.push_back(new TriggerNode("party member to heal out of spell range", { NextAction("reach party member to heal", ACTION_CRITICAL_HEAL + 1) }));
     triggers.push_back(new TriggerNode("water shield", { NextAction("water shield", 19.5f) }));
+
+    // PvP only (the finders check ai::pvp::IsInPvpCombat). No tank in arena: Earth Shield follows the enemy focus.
+    triggers.push_back(
+        new TriggerNode("pvp earth shield", { NextAction("earth shield on pvp target", ACTION_HIGH + 7) }));
+    // Kite a melee on the bot: above the medium-health heals (16.x), below the low-health heals (19.x).
+    triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 17.5f) }));
 }
 
 void ShamanHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

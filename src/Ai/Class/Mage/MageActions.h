@@ -8,6 +8,7 @@
 #define PLAYERBOTS_MAGEACTIONS_H
 
 #include "GenericSpellActions.h"
+#include "MovementActions.h"
 #include "SharedDefines.h"
 #include "UseItemAction.h"
 
@@ -253,6 +254,27 @@ class CastFrostNovaAction : public CastSpellAction
 {
 public:
     CastFrostNovaAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "frost nova") {}
+    bool isUseful() override;
+};
+
+// PvP: Frost Nova around the mage when an enemy player is in melee on it (the current target may be someone else).
+class CastFrostNovaPeelAction : public CastSpellAction
+{
+public:
+    CastFrostNovaPeelAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "frost nova") {}
+
+    std::string const getName() override { return "frost nova peel"; }
+    std::string const GetTargetName() override { return "self target"; }
+    bool isUseful() override;
+};
+
+// PvP: run away from a rooted / snared / controlled enemy player in melee.
+class MageKiteAction : public MovementAction
+{
+public:
+    MageKiteAction(PlayerbotAI* botAI) : MovementAction(botAI, "mage kite") {}
+
+    bool Execute(Event event) override;
     bool isUseful() override;
 };
 

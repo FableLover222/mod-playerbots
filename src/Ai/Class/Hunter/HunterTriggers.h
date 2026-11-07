@@ -208,10 +208,63 @@ public:
     TargetRemoveEnrageTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "tranquilizing shot", DISPEL_ENRAGE) {}
 };
 
+// PvE: any magic buff on the target. PvP: only a high-value one (ai::pvp::IsHighValueBuff), not every raid buff.
 class TargetRemoveMagicTrigger : public TargetAuraDispelTrigger
 {
 public:
     TargetRemoveMagicTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "tranquilizing shot", DISPEL_MAGIC) {}
+
+    bool IsActive() override;
+};
+
+// ---- PvP (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// PvP targets shared by the triggers and actions below (nullptr = nothing to do).
+Unit* FindScatteredForFreezingArrow(PlayerbotAI* botAI);  // enemy player disoriented by our Scatter Shot
+Unit* FindPvpViperStingTarget(PlayerbotAI* botAI);         // enemy healer / caster with mana, no Viper Sting
+
+// Our Scatter Shot on an enemy player -> follow up with Freezing Arrow on its spot (Scatter has its own DR).
+class ScatterFreezingArrowTrigger : public Trigger
+{
+public:
+    ScatterFreezingArrowTrigger(PlayerbotAI* botAI) : Trigger(botAI, "scatter freezing arrow") {}
+
+    bool IsActive() override;
+};
+
+// An enemy player in melee on the hunter, not controlled -> Wing Clip / Disengage.
+class HunterPvpMeleeTrigger : public Trigger
+{
+public:
+    HunterPvpMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "hunter pvp melee") {}
+
+    bool IsActive() override;
+};
+
+// An enemy player near the hunter is rooted / snared / controlled -> run out of its reach.
+class HunterKiteTrigger : public Trigger
+{
+public:
+    HunterKiteTrigger(PlayerbotAI* botAI) : Trigger(botAI, "hunter kite melee") {}
+
+    bool IsActive() override;
+};
+
+// Rooted or snared with an enemy player on the hunter and the pet up -> Master's Call.
+class MastersCallPvpTrigger : public Trigger
+{
+public:
+    MastersCallPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp master's call") {}
+
+    bool IsActive() override;
+};
+
+class ViperStingPvpTrigger : public Trigger
+{
+public:
+    ViperStingPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp viper sting") {}
+
+    bool IsActive() override;
 };
 
 class ImmolationTrapNoCdTrigger : public SpellNoCooldownTrigger

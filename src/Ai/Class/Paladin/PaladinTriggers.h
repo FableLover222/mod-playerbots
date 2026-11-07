@@ -253,6 +253,78 @@ class AvengingWrathTrigger : public BoostTrigger
 {
 public:
     AvengingWrathTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "avenging wrath") {}
+
+    // PvP: Avenging Wrath locks out Divine Shield for 30s, so a hurt paladin keeps the bubble instead.
+    bool IsActive() override;
+};
+
+// ---- PvP (all gated by ai::pvp::IsInPvpCombat) ----
+
+// Art of War proc (instant Flash of Light) while the paladin or a party member is low: heal instead of Exorcism.
+class ArtOfWarHealTrigger : public Trigger
+{
+public:
+    ArtOfWarHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "art of war heal") {}
+
+    bool IsActive() override;
+};
+
+// Ret keeps its own Sacred Shield on itself when it has none out on the group.
+class SacredShieldOnSelfTrigger : public Trigger
+{
+public:
+    SacredShieldOnSelfTrigger(PlayerbotAI* botAI) : Trigger(botAI, "sacred shield on self", 2) {}
+
+    bool IsActive() override;
+};
+
+// Repentance on an enemy healer casting a heal; Hammer of Justice (higher relevance) goes first when ready.
+class RepentanceOnHealerPvpTrigger : public InterruptEnemyHealerTrigger
+{
+public:
+    RepentanceOnHealerPvpTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "repentance") {}
+
+    std::string const getName() override { return "repentance on enemy healer pvp"; }
+    bool IsActive() override;
+};
+
+// Party member (not the paladin) in Cleanse range under magic/poison loss of control (poly, fear, HoJ, root...).
+Unit* FindCleanseControlTarget(PlayerbotAI* botAI);
+
+class CleanseControlOnPartyTrigger : public Trigger
+{
+public:
+    CleanseControlOnPartyTrigger(PlayerbotAI* botAI) : Trigger(botAI, "cleanse cc on party") {}
+
+    bool IsActive() override { return FindCleanseControlTarget(botAI) != nullptr; }
+};
+
+// Holy: someone is about to die, Divine Favor makes the next Holy Shock / Holy Light a guaranteed crit.
+// Ret: Seal of Righteousness is the PvP seal (burst with short cooldowns, no stack ramp on target swaps). Not below
+// low mana, where the "low mana" trigger keeps Seal of Wisdom.
+class SealOfRighteousnessPvpTrigger : public Trigger
+{
+public:
+    SealOfRighteousnessPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "seal of righteousness pvp") {}
+
+    bool IsActive() override;
+};
+
+// Holy: Holy Shock nearly on cooldown in PvP, already for a partner below 70%.
+class HolyShockPvpTrigger : public Trigger
+{
+public:
+    HolyShockPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "holy shock pvp") {}
+
+    bool IsActive() override;
+};
+
+class DivineFavorEmergencyTrigger : public Trigger
+{
+public:
+    DivineFavorEmergencyTrigger(PlayerbotAI* botAI) : Trigger(botAI, "divine favor emergency") {}
+
+    bool IsActive() override;
 };
 
 class BlessingNeededTrigger : public Trigger

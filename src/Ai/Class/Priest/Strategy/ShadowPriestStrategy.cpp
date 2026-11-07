@@ -67,6 +67,10 @@ void ShadowPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only: Psychic Horror the melee beating on the priest; Dispersion when stunned/feared and hurt.
+    triggers.push_back(new TriggerNode("pvp psychic horror", { NextAction("psychic horror on melee", ACTION_HIGH + 6) }));
+    triggers.push_back(new TriggerNode("pvp dispersion controlled", { NextAction("dispersion", ACTION_EMERGENCY - 5) }));
 }
 
 void ShadowPriestAoeStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

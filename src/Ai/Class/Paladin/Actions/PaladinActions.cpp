@@ -67,7 +67,7 @@ bool CastHandOfFreedomOnPartyAction::isUseful()
 bool CastHandOfProtectionOnPartyAction::isUseful()
 {
     Unit* target = GetTarget();
-    if (!target || !CastProtectSpellAction::isUseful() || botAI->HasAura("forbearance", target))
+    if (!target || !CastProtectSpellAction::isUseful() || ai::paladin::HasImmunityLockout(target))
         return false;
 
     if (!ai::pvp::IsInPvpCombat(bot))
@@ -119,3 +119,7 @@ bool CastCancelDivineSacrificeAction::isUseful()
 {
     return botAI->HasAura("divine sacrifice", GetTarget(), false, true, -1, true);
 }
+
+Unit* CastCleanseControlOnPartyAction::GetTarget() { return FindCleanseControlTarget(botAI); }
+
+bool CastCleanseControlOnPartyAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

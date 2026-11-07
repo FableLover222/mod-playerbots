@@ -8,6 +8,7 @@
 #include "DynamicObject.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "ServerFacade.h"
 #include "TargetValue.h"
 
@@ -130,3 +131,57 @@ bool HurricaneChannelCheckTrigger::IsActive()
 
     return false;
 }
+
+namespace
+{
+constexpr float LIFEBLOOM_RANGE = 40.0f;
+constexpr uint8 LIFEBLOOM_MIN_MANA = 25;
+constexpr uint8 LIFEBLOOM_MAX_STACKS = 3;
+constexpr int32 LIFEBLOOM_REFRESH_MS = 2000;
+constexpr float POWERSHIFT_MAX_TARGET_RANGE = 30.0f;
+}  // namespace
+
+bool PvpPowershiftTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetShapeshiftForm() != FORM_CAT)
+        return false;
+
+    if (!bot->HasAuraType(SPELL_AURA_MOD_ROOT) && !bot->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || bot->IsWithinMeleeRange(target) ||
+        bot->GetDistance(target) > POWERSHIFT_MAX_TARGET_RANGE)
+        return false;
+
+    uint32 catFormId = AI_VALUE2(uint32, "spell id", "cat form");
+    SpellInfo const* catForm = catFormId ? sSpellMgr->GetSpellInfo(catFormId) : nullptr;
+    if (!catForm || bot->HasSpellCooldown(catFormId))
+        return false;
+
+    // Keep enough mana to shift back into Cat Form after a later heal.
+    return int32(bot->GetPower(POWER_MANA)) >= 2 * catForm->CalcPowerCost(bot, catForm->GetSchoolMask());
+}
+
+Unit* FindPvpLifebloomTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) ||
+        botAI->GetAiObjectContext()->GetValue<uint8>("mana", "self target")->Get() < LIFEBLOOM_MIN_MANA)
+        return nullptr;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    Player* target = ai::pvp::FindMostTargetedMember(bot, enemies, LIFEBLOOM_RANGE, true);
+    if (!target)
+        return nullptr;
+
+    Aura* lifebloom = botAI->GetAura("lifebloom", target, true, true);
+    if (lifebloom && lifebloom->GetStackAmount() >= LIFEBLOOM_MAX_STACKS &&
+        lifebloom->GetDuration() >= LIFEBLOOM_REFRESH_MS)
+        return nullptr;
+
+    return target;
+}
+
+bool PvpLifebloomTrigger::IsActive() { return FindPvpLifebloomTarget(botAI) != nullptr; }

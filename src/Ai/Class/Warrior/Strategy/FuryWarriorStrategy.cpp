@@ -209,4 +209,9 @@ void FuryWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (the triggers check ai::pvp::IsInPvpCombat). Disarm dances to Defensive Stance and sits above the
+    // "berserker stance" trigger (ACTION_HIGH + 9) so the swap is followed by the Disarm before the bot swaps back.
+    triggers.push_back(new TriggerNode("pvp disarm", { NextAction("pvp disarm", ACTION_HIGH + 11) }));
+    triggers.push_back(new TriggerNode("pvp hamstring", { NextAction("pvp hamstring", ACTION_HIGH + 8.5f) }));
 }

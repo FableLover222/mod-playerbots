@@ -397,4 +397,26 @@ public:
     bool isUseful() override;
 };
 
+
+// PvP: Cleanse on the party member held by a magic or poison loss of control (FindCleanseControlTarget).
+class CastCleanseControlOnPartyAction : public CastSpellAction
+{
+public:
+    CastCleanseControlOnPartyAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "cleanse") {}
+
+    Unit* GetTarget() override;
+    std::string const getName() override { return "cleanse cc on party"; }
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// PvP Ret: Sacred Shield kept on the paladin itself.
+class CastSacredShieldOnSelfAction : public CastBuffSpellAction
+{
+public:
+    CastSacredShieldOnSelfAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "sacred shield") {}
+
+    std::string const getName() override { return "sacred shield on self"; }
+};
+
 #endif

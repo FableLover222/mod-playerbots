@@ -274,4 +274,52 @@ public:
     HysteriaNoCooldownTrigger(PlayerbotAI* botAI) : SpellNoCooldownTrigger(botAI, "hysteria") {}
 };
 
+
+// ---- PvP (all gated by ai::pvp::IsInPvpCombat) ----
+
+// Killing Machine proc (51124, not the passive talent): the next Frost Strike / Icy Touch / Howling Blast crits.
+class KillingMachineProcTrigger : public Trigger
+{
+public:
+    KillingMachineProcTrigger(PlayerbotAI* botAI) : Trigger(botAI, "killing machine proc") {}
+
+    bool IsActive() override;
+};
+
+// The player kill target moves out of melee reach (within Chains of Ice range) and is not slowed yet.
+class ChainsOfIceKillTargetTrigger : public Trigger
+{
+public:
+    ChainsOfIceKillTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "chains of ice kill target") {}
+
+    bool IsActive() override;
+};
+
+// Two or more enemy players beating on the DK within Hungering Cold's radius.
+class HungeringColdPvpTrigger : public Trigger
+{
+public:
+    HungeringColdPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "hungering cold pvp") {}
+
+    bool IsActive() override;
+};
+
+// Kill window on a player in melee: Deathchill for a guaranteed Obliterate / Frost Strike crit.
+class DeathchillKillWindowTrigger : public Trigger
+{
+public:
+    DeathchillKillWindowTrigger(PlayerbotAI* botAI) : Trigger(botAI, "deathchill kill window") {}
+
+    bool IsActive() override;
+};
+
+// A low group member next to the DK is taking magic burst (magic DoTs or a harmful magic cast at them).
+class AntiMagicZoneOnPartyTrigger : public Trigger
+{
+public:
+    AntiMagicZoneOnPartyTrigger(PlayerbotAI* botAI) : Trigger(botAI, "anti magic zone on party") {}
+
+    bool IsActive() override;
+};
+
 #endif

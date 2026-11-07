@@ -39,6 +39,16 @@ inline bool HasAnyPaladinHandFromCaster(Unit* target, Unit* caster)
         { SPELL_HAND_OF_PROTECTION, SPELL_HAND_OF_SALVATION, SPELL_HAND_OF_FREEDOM, SPELL_HAND_OF_SACRIFICE });
 }
 
+static constexpr uint32 SPELL_FORBEARANCE = 25771;
+static constexpr uint32 SPELL_AVENGING_WRATH_MARKER = 61987;
+
+// Divine Shield, Divine Protection and Hand of Protection are refused under Forbearance or the Avenging Wrath
+// marker (spell_pal_immunities); the marker comes from Avenging Wrath and from the immunities themselves.
+inline bool HasImmunityLockout(Unit* unit)
+{
+    return unit && (unit->HasAura(SPELL_FORBEARANCE) || unit->HasAura(SPELL_AVENGING_WRATH_MARKER));
+}
+
 static constexpr uint32 SPELL_BEACON_OF_LIGHT = 53563;
 static constexpr uint32 SPELL_SACRED_SHIELD = 53601;
 

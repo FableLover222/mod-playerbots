@@ -170,4 +170,70 @@ public:
     Unit* GetTarget() override;
 };
 
+// ---- PvP ----
+
+// A stance-locked ability used in PvP from any stance: castability is checked without the stance (the core's cast
+// check fails in the wrong stance, which kept a stance prerequisite from ever running), and the stance is the
+// prerequisite. Afterwards the spec's own stance trigger switches back (Battle for Arms, Berserker for Fury).
+class CastPvpStanceSpellAction : public CastSpellAction
+{
+public:
+    CastPvpStanceSpellAction(PlayerbotAI* botAI, std::string const spell, std::string const name,
+                             std::string const stance, float minRange = 0.0f, float maxRange = 0.0f)
+        : CastSpellAction(botAI, spell), actionName(name), stance(stance), minRange(minRange), maxRange(maxRange)
+    {
+    }
+
+    std::string const getName() override { return actionName; }
+    bool isUseful() override;
+    bool isPossible() override;
+    std::vector<NextAction> getPrerequisites() override;
+
+protected:
+    std::string actionName;
+    std::string stance;
+    float minRange;
+    float maxRange;
+};
+
+class CastPvpPummelAction : public CastPvpStanceSpellAction
+{
+public:
+    CastPvpPummelAction(PlayerbotAI* botAI)
+        : CastPvpStanceSpellAction(botAI, "pummel", "pvp pummel", "berserker stance") {}
+};
+
+class CastPvpPummelOnEnemyHealerAction : public CastPvpStanceSpellAction
+{
+public:
+    CastPvpPummelOnEnemyHealerAction(PlayerbotAI* botAI)
+        : CastPvpStanceSpellAction(botAI, "pummel", "pvp pummel on enemy healer", "berserker stance") {}
+
+    Value<Unit*>* GetTargetValue() override;
+};
+
+class CastPvpInterceptAction : public CastPvpStanceSpellAction
+{
+public:
+    CastPvpInterceptAction(PlayerbotAI* botAI)
+        : CastPvpStanceSpellAction(botAI, "intercept", "pvp intercept", "berserker stance", 8.0f, 25.0f) {}
+};
+
+class CastPvpDisarmAction : public CastPvpStanceSpellAction
+{
+public:
+    CastPvpDisarmAction(PlayerbotAI* botAI)
+        : CastPvpStanceSpellAction(botAI, "disarm", "pvp disarm", "defensive stance") {}
+};
+
+// Hamstring on the current player target (the stock "hamstring" node aims at the "snare target", which only finds
+// fleeing or chasing creatures, never a kiting player).
+class CastPvpHamstringAction : public CastMeleeSpellAction
+{
+public:
+    CastPvpHamstringAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "hamstring") {}
+
+    std::string const getName() override { return "pvp hamstring"; }
+};
+
 #endif

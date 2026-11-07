@@ -119,6 +119,12 @@ void GenericShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("wind shear on enemy healer", { NextAction("wind shear on enemy healer", 23.0f), }));
     triggers.push_back(new TriggerNode("purge", { NextAction("purge", ACTION_DISPEL), }));
     triggers.push_back(new TriggerNode("new pet", { NextAction("set pet stance", 65.0f), }));
+
+    // PvP only (the triggers check ai::pvp::IsInPvpCombat). Hex on the healer is mod-bot-tactics' "bt pvp".
+    // Grounding must land before the enemy cast finishes, so it outranks everything but nothing else is that urgent.
+    triggers.push_back(new TriggerNode("pvp grounding totem", { NextAction("grounding totem", ACTION_EMERGENCY) }));
+    triggers.push_back(new TriggerNode("pvp tremor totem", { NextAction("tremor totem", ACTION_INTERRUPT + 5) }));
+    triggers.push_back(new TriggerNode("pvp purge", { NextAction("purge on pvp target", ACTION_DISPEL + 1) }));
 }
 
 void ShamanCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

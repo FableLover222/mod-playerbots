@@ -8,6 +8,7 @@
 #include "Event.h"
 #include "Item.h"
 #include "ObjectGuid.h"
+#include "Pet.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
@@ -15,6 +16,7 @@
 #include "ServerFacade.h"
 #include "Timer.h"
 #include "Unit.h"
+#include "WarlockTriggers.h"
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -25,8 +27,54 @@ const int ITEM_SOUL_SHARD = 6265;
 // Checks if the bot has less than 26 soul shards, and if so, allows casting Drain Soul
 bool CastDrainSoulAction::isUseful() { return AI_VALUE2(uint32, "item count", "soul shard") < 26; }
 
-// Checks if the bot's health is above a certain threshold, and if so, allows casting Life Tap
-bool CastLifeTapAction::isUseful() { return AI_VALUE2(uint8, "health", "self target") > sPlayerbotAIConfig.LowHealth; }
+// Checks if the bot's health is above a certain threshold, and if so, allows casting Life Tap.
+// PvP: health is the resource the enemy is attacking, so only above medium health and never with a melee on the bot.
+bool CastLifeTapAction::isUseful()
+{
+    uint8 const health = AI_VALUE2(uint8, "health", "self target");
+    if (ai::pvp::IsInPvpCombat(bot))
+        return health > sPlayerbotAIConfig.MediumHealth && !ai::pvp::FindEnemyPlayerOnBot(bot, 8.0f);
+
+    return health > sPlayerbotAIConfig.LowHealth;
+}
+
+bool WarlockPetSpellReady(PlayerbotAI* botAI, std::string const& spell)
+{
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+    if (!spellId)
+        return false;
+
+    // The bot casts the pet spell itself (PlayerbotAI::CastSpell), so the cooldown lands on the bot; check both.
+    Player* bot = botAI->GetBot();
+    Pet* pet = bot->GetPet();
+    return !bot->HasSpellCooldown(spellId) && !(pet && pet->HasSpellCooldown(spellId));
+}
+
+Unit* CastDeathCoilOnMeleeAction::GetTarget() { return FindWarlockDeathCoilMeleeTarget(botAI); }
+
+Unit* CastFearOnMeleeAction::GetTarget() { return FindWarlockFearMeleeTarget(botAI); }
+
+Unit* CastCurseOfExhaustionOnMeleeAction::GetTarget() { return FindCurseOfExhaustionTarget(botAI); }
+
+namespace
+{
+constexpr float WARLOCK_KITE_RANGE = 10.0f;
+constexpr float WARLOCK_KITE_STEP = 10.0f;
+}  // namespace
+
+bool WarlockKiteAction::isUseful()
+{
+    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_KITE_RANGE, true) != nullptr;
+}
+
+bool WarlockKiteAction::Execute(Event /*event*/)
+{
+    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_KITE_RANGE, true), WARLOCK_KITE_STEP);
+}
 
 Value<Unit*>* CastBanishOnCcAction::GetTargetValue() { return context->GetValue<Unit*>("rti cc target"); }
 Value<Unit*>* CastFearOnCcAction::GetTargetValue() { return context->GetValue<Unit*>("rti cc target"); }

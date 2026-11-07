@@ -144,6 +144,18 @@ public:
     bool isUseful() override;
 };
 
+// PvP: rolling Lifebloom on the focused group member (no tank in arena, so "lifebloom on main tank" never fires).
+class CastLifebloomOnPvpFocusAction : public CastSpellAction
+{
+public:
+    CastLifebloomOnPvpFocusAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "lifebloom") {}
+
+    std::string const getName() override { return "lifebloom on pvp focus"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
+};
+
 class CastWrathAction : public CastSpellAction
 {
 public:

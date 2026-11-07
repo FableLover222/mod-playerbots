@@ -133,4 +133,69 @@ public:
     TricksOfTheTradeOnMainTankTrigger(PlayerbotAI* botAI) : BuffOnMainTankTrigger(botAI, "tricks of the trade", true) {}
 };
 
+// ---- PvP: every trigger below is gated by ai::pvp::IsInPvpCombat, PvE rotations are unchanged ----
+
+// Stealthed (or Shadow Dance) next to an unstunned player: open with Cheap Shot instead of Garrote/Ambush.
+class PvpOpenerTrigger : public Trigger
+{
+public:
+    PvpOpenerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp opener") {}
+
+    bool IsActive() override;
+};
+
+// A player casts a control spell or a cast-time nuke at the bot, or magic DoTs stack on it: Cloak of Shadows.
+class PvpCloakOfShadowsTrigger : public Trigger
+{
+public:
+    PvpCloakOfShadowsTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp cloak of shadows") {}
+
+    bool IsActive() override;
+};
+
+// Weapon-damage players hitting a hurt bot: Evasion before the low-health fallback.
+class PvpEvasionTrigger : public Trigger
+{
+public:
+    PvpEvasionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp evasion") {}
+
+    bool IsActive() override;
+};
+
+// Weapon-damage player target pressing us or a hurt group member: Dismantle it.
+class PvpDismantleTrigger : public Trigger
+{
+public:
+    PvpDismantleTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp dismantle") {}
+
+    bool IsActive() override;
+};
+
+// Player target 10-25 yd away: Shadowstep onto it.
+class PvpShadowstepTrigger : public Trigger
+{
+public:
+    PvpShadowstepTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shadowstep") {}
+
+    bool IsActive() override;
+};
+
+// Subtlety burst: Shadow Dance in melee reach of an unstunned player with energy for Cheap Shot.
+class PvpShadowDanceTrigger : public Trigger
+{
+public:
+    PvpShadowDanceTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shadow dance") {}
+
+    bool IsActive() override;
+};
+
+// Two of the cooldowns Preparation resets (Evasion, Sprint, Vanish, Shadowstep) are spent.
+class PvpPreparationTrigger : public Trigger
+{
+public:
+    PvpPreparationTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp preparation") {}
+
+    bool IsActive() override;
+};
+
 #endif

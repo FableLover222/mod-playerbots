@@ -11,6 +11,8 @@
 #include "SharedDefines.h"
 #include "UseItemAction.h"
 #include "GenericBuffUtils.h"
+#include "PvpUtils.h"
+#include "SpellMgr.h"
 #include <cmath>
 
 std::vector<NextAction> CastMoltenArmorAction::getAlternatives()
@@ -161,6 +163,39 @@ Unit* CastFocusMagicOnPartyAction::GetTarget()
         return healer;
 
     return target;
+}
+
+namespace
+{
+constexpr float FROST_NOVA_PEEL_RANGE = 9.0f;  // Frost Nova radius is 10 yd
+constexpr float MAGE_KITE_RANGE = 12.0f;
+constexpr float MAGE_KITE_STEP = 10.0f;
+}  // namespace
+
+bool CastFrostNovaPeelAction::isUseful()
+{
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, FROST_NOVA_PEEL_RANGE);
+    if (!melee || ai::pvp::IsHardControlled(melee))
+        return false;
+
+    // A root on diminishing returns would last 2 s or less: keep Frost Nova for later.
+    uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    return info && ai::pvp::DrAllows(melee, GetDiminishingReturnsGroupForSpell(info, false));
+}
+
+bool MageKiteAction::isUseful()
+{
+    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_KITE_RANGE, true) != nullptr;
+}
+
+bool MageKiteAction::Execute(Event /*event*/)
+{
+    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_KITE_RANGE, true), MAGE_KITE_STEP);
 }
 
 bool CastBlinkBackAction::Execute(Event event)

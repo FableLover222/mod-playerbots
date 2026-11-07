@@ -164,6 +164,13 @@ public:
         creators["spell lock"] = &WarlockTriggerFactoryInternal::spell_lock;
         creators["spell lock on enemy healer"] = &WarlockTriggerFactoryInternal::spell_lock_on_enemy_healer;
         creators["howl of terror"] = &WarlockTriggerFactoryInternal::howl_of_terror;
+        creators["warlock melee pressure"] = &WarlockTriggerFactoryInternal::warlock_melee_pressure;
+        creators["warlock fear melee"] = &WarlockTriggerFactoryInternal::warlock_fear_melee;
+        creators["curse of exhaustion on melee"] = &WarlockTriggerFactoryInternal::curse_of_exhaustion_on_melee;
+        creators["warlock kite melee"] = &WarlockTriggerFactoryInternal::warlock_kite_melee;
+        creators["pvp drain life"] = &WarlockTriggerFactoryInternal::pvp_drain_life;
+        creators["pvp drain life filler"] = &WarlockTriggerFactoryInternal::pvp_drain_life_filler;
+        creators["pvp warlock armor"] = &WarlockTriggerFactoryInternal::pvp_warlock_armor;
         creators["devour magic purge"] = &WarlockTriggerFactoryInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockTriggerFactoryInternal::devour_magic_cleanse;
         creators["backlash"] = &WarlockTriggerFactoryInternal::backlash;
@@ -216,6 +223,16 @@ private:
     static Trigger* spell_lock(PlayerbotAI* botAI) { return new SpellLockInterruptSpellTrigger(botAI); }
     static Trigger* spell_lock_on_enemy_healer(PlayerbotAI* botAI) { return new SpellLockOnEnemyHealerTrigger(botAI); }
     static Trigger* howl_of_terror(PlayerbotAI* botAI) { return new HowlOfTerrorTrigger(botAI); }
+    static Trigger* warlock_melee_pressure(PlayerbotAI* botAI) { return new WarlockMeleePressureTrigger(botAI); }
+    static Trigger* warlock_fear_melee(PlayerbotAI* botAI) { return new WarlockFearMeleeTrigger(botAI); }
+    static Trigger* curse_of_exhaustion_on_melee(PlayerbotAI* botAI) { return new CurseOfExhaustionOnMeleeTrigger(botAI); }
+    static Trigger* warlock_kite_melee(PlayerbotAI* botAI) { return new WarlockKiteTrigger(botAI); }
+    static Trigger* pvp_drain_life(PlayerbotAI* botAI) { return new DrainLifePvpTrigger(botAI); }
+    static Trigger* pvp_drain_life_filler(PlayerbotAI* botAI)
+    {
+        return new DrainLifePvpTrigger(botAI, "pvp drain life filler", 101.0f);
+    }
+    static Trigger* pvp_warlock_armor(PlayerbotAI* botAI) { return new WarlockArmorPvpTrigger(botAI); }
     static Trigger* devour_magic_purge(PlayerbotAI* botAI) { return new DevourMagicPurgeTrigger(botAI); }
     static Trigger* devour_magic_cleanse(PlayerbotAI* botAI) { return new DevourMagicCleanseTrigger(botAI); }
     static Trigger* backlash(PlayerbotAI* botAI) { return new BacklashTrigger(botAI); }
@@ -287,6 +304,10 @@ public:
         creators["spell lock on enemy healer"] = &WarlockAiObjectContextInternal::spell_lock_on_enemy_healer;
         creators["death coil"] = &WarlockAiObjectContextInternal::death_coil;
         creators["howl of terror"] = &WarlockAiObjectContextInternal::howl_of_terror;
+        creators["death coil on melee"] = &WarlockAiObjectContextInternal::death_coil_on_melee;
+        creators["fear on melee"] = &WarlockAiObjectContextInternal::fear_on_melee;
+        creators["curse of exhaustion on melee"] = &WarlockAiObjectContextInternal::curse_of_exhaustion_on_melee;
+        creators["warlock kite"] = &WarlockAiObjectContextInternal::warlock_kite;
         creators["devour magic purge"] = &WarlockAiObjectContextInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockAiObjectContextInternal::devour_magic_cleanse;
         creators["seed of corruption"] = &WarlockAiObjectContextInternal::seed_of_corruption;
@@ -363,6 +384,10 @@ private:
     static Action* spell_lock_on_enemy_healer(PlayerbotAI* botAI) { return new CastSpellLockOnEnemyHealerAction(botAI); }
     static Action* death_coil(PlayerbotAI* botAI) { return new CastWarlockDeathCoilAction(botAI); }
     static Action* howl_of_terror(PlayerbotAI* botAI) { return new CastHowlOfTerrorAction(botAI); }
+    static Action* death_coil_on_melee(PlayerbotAI* botAI) { return new CastDeathCoilOnMeleeAction(botAI); }
+    static Action* fear_on_melee(PlayerbotAI* botAI) { return new CastFearOnMeleeAction(botAI); }
+    static Action* curse_of_exhaustion_on_melee(PlayerbotAI* botAI) { return new CastCurseOfExhaustionOnMeleeAction(botAI); }
+    static Action* warlock_kite(PlayerbotAI* botAI) { return new WarlockKiteAction(botAI); }
     static Action* devour_magic_purge(PlayerbotAI* botAI) { return new CastDevourMagicPurgeAction(botAI); }
     static Action* devour_magic_cleanse(PlayerbotAI* botAI) { return new CastDevourMagicCleanseAction(botAI); }
     static Action* seed_of_corruption(PlayerbotAI* botAI) { return new CastSeedOfCorruptionAction(botAI); }

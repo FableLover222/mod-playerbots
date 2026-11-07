@@ -128,6 +128,17 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (the triggers check ai::pvp::IsInPvpCombat). Kidney Shot, Blind and Gouge on the healer are
+    // mod-bot-tactics' "bt pvp" (kill-window stun / CC chain / healer CC) and are not duplicated here.
+    triggers.push_back(new TriggerNode("pvp cloak of shadows", { NextAction("cloak of shadows", ACTION_EMERGENCY) }));
+    triggers.push_back(new TriggerNode("pvp evasion", { NextAction("evasion", ACTION_INTERRUPT + 3) }));
+    triggers.push_back(new TriggerNode("pvp shadowstep", { NextAction("shadowstep", ACTION_MOVE + 5) }));
+    triggers.push_back(new TriggerNode("pvp shadow dance", { NextAction("shadow dance", ACTION_HIGH + 9.5f) }));
+    triggers.push_back(new TriggerNode("pvp dismantle", { NextAction("dismantle", ACTION_HIGH + 9) }));
+    // Above Garrote / Ambush (ACTION_HIGH + 7 / + 6): a player is opened on with the stun.
+    triggers.push_back(new TriggerNode("pvp opener", { NextAction("cheap shot", ACTION_HIGH + 8) }));
+    triggers.push_back(new TriggerNode("pvp preparation", { NextAction("preparation", ACTION_HIGH + 1) }));
 }
 
 class StealthedRogueStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>

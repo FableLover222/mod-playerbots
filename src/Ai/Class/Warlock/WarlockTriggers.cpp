@@ -262,11 +262,139 @@ bool HowlOfTerrorTrigger::IsActive()
     if (!ai::pvp::IsInPvpCombat(bot))
         return false;
 
+    // Skip attackers already controlled or immune to another fear (DR): Howl would only spend its cooldown.
     for (Unit* attacker : bot->getAttackers())
     {
-        if (attacker && attacker->IsAlive() && bot->GetExactDist2d(attacker) <= HOWL_OF_TERROR_RADIUS)
+        if (attacker && attacker->IsAlive() && bot->GetExactDist2d(attacker) <= HOWL_OF_TERROR_RADIUS &&
+            !ai::pvp::IsHardControlled(attacker) && ai::pvp::DrAllows(attacker, DIMINISHING_FEAR))
             return true;
     }
 
     return false;
+}
+
+// ---- PvP (Affliction focus) ----------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float WARLOCK_MELEE_RANGE = 8.0f;
+constexpr float WARLOCK_KITE_RANGE = 10.0f;
+constexpr float CURSE_OF_EXHAUSTION_CHASE_RANGE = 20.0f;
+constexpr float WARLOCK_DOT_RANGE = 36.0f;
+constexpr float DRAIN_LIFE_RANGE = 30.0f;
+
+// Enemy player in melee on the warlock that is not already controlled.
+Unit* FindWarlockMeleeThreat(Player* bot)
+{
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_MELEE_RANGE);
+    return melee && !ai::pvp::IsHardControlled(melee) ? melee : nullptr;
+}
+}  // namespace
+
+bool WarlockPvpKillTargetNeedsDots(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsAlive() || !target->IsPlayer() || bot->GetDistance(target) > WARLOCK_DOT_RANGE ||
+        !bot->IsWithinLOSInMap(target) || target->IsImmunedToDamage(SPELL_SCHOOL_MASK_SHADOW))
+        return false;
+
+    for (char const* dot : {"corruption", "unstable affliction"})
+        if (botAI->HasSpell(dot) && !botAI->HasAura(dot, target, false, true))
+            return true;
+
+    return false;
+}
+
+bool WarlockPvpKeepsExhaustion(PlayerbotAI* botAI, Unit* target)
+{
+    return target && ai::pvp::IsInPvpCombat(botAI->GetBot()) &&
+           botAI->HasAura("curse of exhaustion", target, false, true);
+}
+
+Unit* FindWarlockDeathCoilMeleeTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= sPlayerbotAIConfig.MediumHealth)
+        return nullptr;
+
+    Unit* melee = FindWarlockMeleeThreat(bot);
+    return melee && ai::pvp::DrAllows(melee, DIMINISHING_HORROR) ? melee : nullptr;
+}
+
+Unit* FindWarlockFearMeleeTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    // Any damage-over-time on it (ours or a teammate's) breaks Fear within a tick or two.
+    Unit* melee = FindWarlockMeleeThreat(bot);
+    if (!melee || melee->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE) || !ai::pvp::DrAllows(melee, DIMINISHING_FEAR))
+        return nullptr;
+
+    return melee;
+}
+
+Unit* FindCurseOfExhaustionTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !botAI->HasSpell("curse of exhaustion"))
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, CURSE_OF_EXHAUSTION_CHASE_RANGE);
+    if (!melee || ai::pvp::IsHardControlled(melee) || botAI->HasAura("curse of exhaustion", melee, false, true))
+        return nullptr;
+
+    // Only a chaser: a hunter shooting from range is not kited with a snare.
+    Player* enemy = melee->ToPlayer();
+    if (!enemy || (!PlayerbotAI::IsMelee(enemy) && bot->GetDistance(melee) > WARLOCK_MELEE_RANGE))
+        return nullptr;
+
+    return melee;
+}
+
+bool WarlockMeleePressureTrigger::IsActive() { return FindWarlockDeathCoilMeleeTarget(botAI) != nullptr; }
+
+bool WarlockFearMeleeTrigger::IsActive() { return FindWarlockFearMeleeTarget(botAI) != nullptr; }
+
+bool CurseOfExhaustionOnMeleeTrigger::IsActive() { return FindCurseOfExhaustionTarget(botAI) != nullptr; }
+
+bool WarlockKiteTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_KITE_RANGE, true) != nullptr;
+}
+
+bool DrainLifePvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= healthBelow || bot->isMoving() ||
+        ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_MELEE_RANGE))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || bot->GetDistance(target) > DRAIN_LIFE_RANGE ||
+        !bot->IsWithinLOSInMap(target))
+        return false;
+
+    // Worth the channel only while our DoTs keep the pressure on.
+    return botAI->HasAura("corruption", target, false, true) ||
+           botAI->HasAura("unstable affliction", target, false, true);
+}
+
+bool WarlockArmorPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat())
+        return false;
+
+    if (!botAI->HasSpell("fel armor") && !botAI->HasSpell("demon armor"))
+        return false;
+
+    return !botAI->HasAura("fel armor", bot) && !botAI->HasAura("demon armor", bot) &&
+           !botAI->HasAura("demon skin", bot);
 }

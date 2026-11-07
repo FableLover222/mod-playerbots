@@ -85,6 +85,13 @@ public:
             &RogueTriggerFactoryInternal::tricks_of_the_trade_on_main_tank;
         creators["adrenaline rush"] = &RogueTriggerFactoryInternal::adrenaline_rush;
         creators["blade flurry"] = &RogueTriggerFactoryInternal::blade_flurry;
+        creators["pvp opener"] = &RogueTriggerFactoryInternal::pvp_opener;
+        creators["pvp cloak of shadows"] = &RogueTriggerFactoryInternal::pvp_cloak_of_shadows;
+        creators["pvp evasion"] = &RogueTriggerFactoryInternal::pvp_evasion;
+        creators["pvp dismantle"] = &RogueTriggerFactoryInternal::pvp_dismantle;
+        creators["pvp shadowstep"] = &RogueTriggerFactoryInternal::pvp_shadowstep;
+        creators["pvp shadow dance"] = &RogueTriggerFactoryInternal::pvp_shadow_dance;
+        creators["pvp preparation"] = &RogueTriggerFactoryInternal::pvp_preparation;
     }
 
 private:
@@ -118,6 +125,13 @@ private:
     }
     static Trigger* adrenaline_rush(PlayerbotAI* botAI) { return new AdrenalineRushTrigger(botAI); }
     static Trigger* blade_flurry(PlayerbotAI* botAI) { return new BladeFlurryTrigger(botAI); }
+    static Trigger* pvp_opener(PlayerbotAI* botAI) { return new PvpOpenerTrigger(botAI); }
+    static Trigger* pvp_cloak_of_shadows(PlayerbotAI* botAI) { return new PvpCloakOfShadowsTrigger(botAI); }
+    static Trigger* pvp_evasion(PlayerbotAI* botAI) { return new PvpEvasionTrigger(botAI); }
+    static Trigger* pvp_dismantle(PlayerbotAI* botAI) { return new PvpDismantleTrigger(botAI); }
+    static Trigger* pvp_shadowstep(PlayerbotAI* botAI) { return new PvpShadowstepTrigger(botAI); }
+    static Trigger* pvp_shadow_dance(PlayerbotAI* botAI) { return new PvpShadowDanceTrigger(botAI); }
+    static Trigger* pvp_preparation(PlayerbotAI* botAI) { return new PvpPreparationTrigger(botAI); }
 };
 
 class RogueAiObjectContextInternal : public NamedObjectContext<Action>
@@ -165,6 +179,10 @@ public:
         creators["fan of knives"] = &RogueAiObjectContextInternal::fan_of_knives;
         creators["killing spree"] = &RogueAiObjectContextInternal::killing_spree;
         creators["cold blood"] = &RogueAiObjectContextInternal::cold_blood;
+        creators["dismantle"] = &RogueAiObjectContextInternal::dismantle;
+        creators["shadowstep"] = &RogueAiObjectContextInternal::shadowstep;
+        creators["shadow dance"] = &RogueAiObjectContextInternal::shadow_dance;
+        creators["preparation"] = &RogueAiObjectContextInternal::preparation;
     }
 
 private:
@@ -231,6 +249,10 @@ private:
     static Action* fan_of_knives(PlayerbotAI* botAI) { return new FanOfKnivesAction(botAI); }
     static Action* killing_spree(PlayerbotAI* botAI) { return new CastKillingSpreeAction(botAI); }
     static Action* cold_blood(PlayerbotAI* botAI) { return new CastColdBloodAction(botAI); }
+    static Action* dismantle(PlayerbotAI* botAI) { return new CastDismantleAction(botAI); }
+    static Action* shadowstep(PlayerbotAI* botAI) { return new CastShadowstepAction(botAI); }
+    static Action* shadow_dance(PlayerbotAI* botAI) { return new CastShadowDanceAction(botAI); }
+    static Action* preparation(PlayerbotAI* botAI) { return new CastPreparationAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> RogueAiObjectContext::sharedStrategyContexts;

@@ -88,6 +88,12 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("enemy is close and no firestarter strategy", { NextAction("frost nova", 50.0f) }));
     triggers.push_back(new TriggerNode("enemy too close for spell and no firestarter strategy", { NextAction("blink back", 35.0f) }));
 
+    // PvP only (the triggers check ai::pvp::IsInPvpCombat): root / slow an enemy player in melee, then walk out of
+    // melee while it is rooted or snared (above Blink, which stays for stuns).
+    triggers.push_back(new TriggerNode("pvp melee on mage", { NextAction("frost nova peel", 50.0f),
+                                                              NextAction("cone of cold", 45.0f) }));
+    triggers.push_back(new TriggerNode("mage kite melee", { NextAction("mage kite", 36.0f) }));
+
     // Mana Threshold Triggers
     Player* bot = botAI->GetBot();
     if (bot->HasSpell(SPELL_CONJURE_MANA_SAPPHIRE))

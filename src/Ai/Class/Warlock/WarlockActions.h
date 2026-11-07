@@ -10,6 +10,7 @@
 #include "Action.h"
 #include "GenericSpellActions.h"
 #include "InventoryAction.h"
+#include "MovementActions.h"
 #include "SharedDefines.h"
 #include "UseItemAction.h"
 
@@ -184,16 +185,22 @@ public:
     bool isPossible() override;
 };
 
+// Felhunter spells resolve to the pet's spell id, and the can-cast check returns true for any pet spell before it
+// looks at cooldowns, so the triggers kept firing a Spell Lock / Devour Magic that could only fail while on cooldown.
+bool WarlockPetSpellReady(PlayerbotAI* botAI, std::string const& spell);
+
 class CastSpellLockAction : public CastSpellAction
 {
 public:
     CastSpellLockAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "spell lock") {}
+    bool isUseful() override { return WarlockPetSpellReady(botAI, spell) && CastSpellAction::isUseful(); }
 };
 
 class CastSpellLockOnEnemyHealerAction : public CastSpellOnEnemyHealerAction
 {
 public:
     CastSpellLockOnEnemyHealerAction(PlayerbotAI* botAI) : CastSpellOnEnemyHealerAction(botAI, "spell lock") {}
+    bool isUseful() override { return WarlockPetSpellReady(botAI, spell) && CastSpellOnEnemyHealerAction::isUseful(); }
 };
 
 // Damage + self-heal + 3 sec horror. In PvE only on a target that is hitting the warlock, so it does not send
@@ -213,10 +220,51 @@ public:
     std::string const GetTargetName() override { return "self target"; }
 };
 
+// PvP: Death Coil on the enemy player in melee on a hurt warlock (the current target may be someone else).
+class CastDeathCoilOnMeleeAction : public CastSpellAction
+{
+public:
+    CastDeathCoilOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "death coil") {}
+
+    std::string const getName() override { return "death coil on melee"; }
+    Unit* GetTarget() override;
+};
+
+// PvP: Fear on an undotted enemy player in melee on the warlock.
+class CastFearOnMeleeAction : public CastSpellAction
+{
+public:
+    CastFearOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "fear") {}
+
+    std::string const getName() override { return "fear on melee"; }
+    Unit* GetTarget() override;
+};
+
+// PvP: Curse of Exhaustion on the enemy player chasing the warlock.
+class CastCurseOfExhaustionOnMeleeAction : public CastSpellAction
+{
+public:
+    CastCurseOfExhaustionOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "curse of exhaustion") {}
+
+    std::string const getName() override { return "curse of exhaustion on melee"; }
+    Unit* GetTarget() override;
+};
+
+// PvP: walk away from a rooted / snared / controlled enemy player in melee.
+class WarlockKiteAction : public MovementAction
+{
+public:
+    WarlockKiteAction(PlayerbotAI* botAI) : MovementAction(botAI, "warlock kite") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class CastDevourMagicPurgeAction : public CastSpellAction
 {
 public:
     CastDevourMagicPurgeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "devour magic") {}
+    bool isUseful() override { return WarlockPetSpellReady(botAI, spell) && CastSpellAction::isUseful(); }
 
     std::string const GetTargetName() override { return "current target"; }
 };
@@ -226,6 +274,7 @@ class CastDevourMagicCleanseAction : public CurePartyMemberAction
 {
 public:
     CastDevourMagicCleanseAction(PlayerbotAI* botAI) : CurePartyMemberAction(botAI, "devour magic", DISPEL_MAGIC) {}
+    bool isUseful() override { return WarlockPetSpellReady(botAI, spell) && CurePartyMemberAction::isUseful(); }
 };
 
 // Utility Spells

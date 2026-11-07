@@ -6,6 +6,7 @@
 
 #include "DruidActions.h"
 #include "AoeValues.h"
+#include "DruidTriggers.h"
 #include "Event.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -307,3 +308,7 @@ ObjectGuid BlanketHotTargetValue::Calculate()
 Unit* CastBlanketHotAction::GetTarget() { return botAI->GetUnit(AI_VALUE2(ObjectGuid, "blanket hot target", spell)); }
 
 bool CastBlanketHotAction::isUseful() { return GetTarget() != nullptr; }
+
+Unit* CastLifebloomOnPvpFocusAction::GetTarget() { return FindPvpLifebloomTarget(botAI); }
+
+bool CastLifebloomOnPvpFocusAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

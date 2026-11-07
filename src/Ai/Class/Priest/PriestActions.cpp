@@ -7,6 +7,36 @@
 #include "PriestActions.h"
 #include "Event.h"
 #include "Playerbots.h"
+#include "PriestTriggers.h"
+
+Unit* CastPowerWordShieldOnPressuredAction::GetTarget() { return FindPvpShieldTarget(botAI); }
+
+Unit* CastDispelMagicOnEnemyAction::GetTarget() { return FindPvpOffensiveDispelTarget(botAI); }
+
+Unit* CastPsychicHorrorOnMeleeAction::GetTarget() { return FindPvpPsychicHorrorTarget(botAI); }
+
+Unit* CastMassDispelOnImmuneAction::GetTarget() { return FindPvpMassDispelTarget(botAI); }
+
+bool CastMassDispelOnImmuneAction::isUseful() { return GetTarget() != nullptr; }
+
+bool CastMassDispelOnImmuneAction::isPossible()
+{
+    if (bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->isMoving() || bot->IsNonMeleeSpellCast(false))
+        return false;
+
+    uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
+    return spellId && !bot->HasSpellCooldown(spellId);
+}
+
+bool CastMassDispelOnImmuneAction::Execute(Event /*event*/)
+{
+    Unit* target = GetTarget();
+    uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
+    if (!target || !spellId)
+        return false;
+
+    return botAI->CastSpell(spellId, target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
+}
 
 bool CastRemoveShadowformAction::Execute(Event /*event*/)
 {

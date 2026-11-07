@@ -79,6 +79,9 @@ void GenericDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                                        { NextAction("strangulate on enemy healer", ACTION_INTERRUPT) }));
     triggers.push_back(
         new TriggerNode("death grip kill target", { NextAction("death grip", ACTION_HIGH + 3) }));
+    // PvP: keep a kiting player kill target slowed (closer than Death Grip range, or Death Grip on cooldown).
+    triggers.push_back(
+        new TriggerNode("chains of ice kill target", { NextAction("chains of ice", ACTION_HIGH + 2) }));
     triggers.push_back(
         new TriggerNode("medium aoe", { NextAction("death and decay", ACTION_HIGH + 9),
                                                         NextAction("pestilence", ACTION_NORMAL + 4),

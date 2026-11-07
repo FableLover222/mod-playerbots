@@ -188,4 +188,23 @@ public:
     ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
 };
 
+// PvP (the triggers gate on ai::pvp::IsInPvpCombat)
+class CastShadowstepAction : public CastSpellAction
+{
+public:
+    CastShadowstepAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "shadowstep") {}
+};
+
+class CastShadowDanceAction : public CastBuffSpellAction
+{
+public:
+    CastShadowDanceAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "shadow dance") {}
+};
+
+class CastPreparationAction : public CastBuffSpellAction
+{
+public:
+    CastPreparationAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "preparation") {}
+};
+
 #endif

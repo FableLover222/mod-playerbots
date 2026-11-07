@@ -57,3 +57,17 @@ bool CastTreeFormAction::isUseful()
     constexpr uint32 SPELL_TREE_OF_LIFE = 33891;
     return GetTarget() && CastSpellAction::isUseful() && !bot->HasAura(SPELL_TREE_OF_LIFE);
 }
+
+bool CastPowershiftCatAction::isPossible()
+{
+    uint32 catFormId = AI_VALUE2(uint32, "spell id", "cat form");
+    SpellInfo const* catForm = catFormId ? sSpellMgr->GetSpellInfo(catFormId) : nullptr;
+    // Never leave the form when the shift back would wait on the global cooldown.
+    return catForm && !bot->HasSpellCooldown(catFormId) && !bot->GetGlobalCooldownMgr().HasGlobalCooldown(catForm);
+}
+
+bool CastPowershiftCatAction::Execute(Event /*event*/)
+{
+    botAI->RemoveShapeshift();
+    return botAI->CastSpell("cat form", bot);
+}

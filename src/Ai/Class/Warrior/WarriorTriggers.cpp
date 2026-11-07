@@ -6,6 +6,8 @@
 
 #include "WarriorTriggers.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
+#include "WarriorPvpHelper.h"
 
 namespace
 {
@@ -148,4 +150,88 @@ bool BattleShoutTrigger::IsActive()
     }
 
     return true;
+}
+
+namespace
+{
+constexpr float INTERCEPT_MIN_RANGE = 8.0f;
+constexpr float INTERCEPT_MAX_RANGE = 25.0f;
+constexpr float DISARM_PRESSURE_HEALTH = 75.0f;
+}
+
+bool PvpPummelTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && botAI->IsInterruptableSpellCasting(target, "pummel") &&
+           ai::warrior::CanUseIgnoringStance(botAI, "pummel", target);
+}
+
+bool PvpPummelOnEnemyHealerTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* healer = AI_VALUE2(Unit*, "enemy healer target", "pummel");
+    return healer && ai::warrior::CanUseIgnoringStance(botAI, "pummel", healer);
+}
+
+bool PvpInterceptTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsPlayer() ||
+        !ai::warrior::CanUseIgnoringStance(botAI, "intercept", target, INTERCEPT_MIN_RANGE, INTERCEPT_MAX_RANGE))
+        return false;
+
+    // Arena leash: do not jump onto a target our healer cannot reach.
+    if (bot->InArena())
+        if (Player* healer = ai::warrior::FindGroupHealer(bot))
+            if (healer->GetDistance(target) > ai::warrior::PVP_HEALER_LEASH)
+                return false;
+
+    return true;
+}
+
+bool PvpHamstringTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsPlayer() || !target->IsAlive() || !bot->IsWithinMeleeRange(target))
+        return false;
+
+    if (target->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED) || target->HasAuraType(SPELL_AURA_MOD_ROOT) ||
+        target->HasAuraType(SPELL_AURA_MOD_STUN))
+        return false;
+
+    // CanCastSpell skips the power check; Hamstring costs 10 rage.
+    uint32 hamstringId = AI_VALUE2(uint32, "spell id", "hamstring");
+    SpellInfo const* info = hamstringId ? sSpellMgr->GetSpellInfo(hamstringId) : nullptr;
+    return info && int32(bot->GetPower(POWER_RAGE)) >= info->CalcPowerCost(bot, info->GetSchoolMask());
+}
+
+bool PvpDisarmTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!ai::warrior::IsWeaponMeleePlayer(target) || target->HasAuraType(SPELL_AURA_MOD_DISARM) ||
+        target->HasAuraType(SPELL_AURA_MOD_STUN) || !ai::warrior::CanUseIgnoringStance(botAI, "disarm", target))
+        return false;
+
+    Unit* victim = target->GetVictim();
+    if (!victim || !victim->IsPlayer())
+        return false;
+
+    if (victim != bot && !(bot->GetGroup() && victim->ToPlayer()->IsInSameGroupWith(bot)))
+        return false;
+
+    return victim->GetHealthPct() < DISARM_PRESSURE_HEALTH;
 }

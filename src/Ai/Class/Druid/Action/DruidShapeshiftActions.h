@@ -146,4 +146,17 @@ public:
     }
 };
 
+// PvP powershift: leave Cat Form and shift straight back in; entering the form clears roots and snares.
+class CastPowershiftCatAction : public CastSpellAction
+{
+public:
+    CastPowershiftCatAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "cat form") {}
+
+    std::string const getName() override { return "powershift cat"; }
+    std::string const GetTargetName() override { return "self target"; }
+    bool Execute(Event event) override;
+    bool isUseful() override { return true; }  // "pvp powershift" holds the conditions
+    bool isPossible() override;
+};
+
 #endif

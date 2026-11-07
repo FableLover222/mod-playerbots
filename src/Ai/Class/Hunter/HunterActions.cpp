@@ -7,8 +7,74 @@
 #include "HunterActions.h"
 #include "Event.h"
 #include "GenericSpellActions.h"
+#include "HunterTriggers.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
+
+namespace
+{
+constexpr float HUNTER_MELEE_RANGE = 5.0f;
+constexpr float HUNTER_KITE_RANGE = 12.0f;
+constexpr float HUNTER_KITE_STEP = 10.0f;
+}  // namespace
+
+Unit* CastFreezingArrowOnScatteredAction::GetTarget() { return FindScatteredForFreezingArrow(botAI); }
+
+Unit* CastViperStingOnHealerAction::GetTarget() { return FindPvpViperStingTarget(botAI); }
+
+Unit* CastWingClipOnMeleeAction::GetTarget()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_MELEE_RANGE);
+    return melee && !ai::pvp::IsHardControlled(melee) ? melee : nullptr;
+}
+
+bool CastWingClipOnMeleeAction::isUseful()
+{
+    Unit* melee = GetTarget();
+    return melee && !ai::pvp::IsMovementImpaired(melee) && CastSpellAction::isUseful();
+}
+
+Unit* CastDisengageFromMeleeAction::GetTarget()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_MELEE_RANGE, true);
+}
+
+bool CastDisengageFromMeleeAction::isUseful()
+{
+    return GetTarget() && !botAI->HasStrategy("trap weave", BOT_STATE_COMBAT);
+}
+
+bool CastDisengageFromMeleeAction::Execute(Event event)
+{
+    Unit* melee = GetTarget();
+    if (!melee)
+        return false;
+
+    // Disengage leaps backwards: face the melee first.
+    bot->SetOrientation(bot->GetAngle(melee));
+    return CastSpellAction::Execute(event);
+}
+
+bool HunterKiteAction::isUseful()
+{
+    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
+}
+
+bool HunterKiteAction::Execute(Event /*event*/)
+{
+    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true), HUNTER_KITE_STEP);
+}
 
 bool CastViperStingAction::isUseful()
 {

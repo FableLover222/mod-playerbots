@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "TotemsShamanStrategy.h"
 #include "Unit.h"
 #include <ctime>
@@ -472,4 +473,267 @@ bool SetTotemTrigger::IsActive()
        return true;
 
    return false;
+}
+
+namespace
+{
+constexpr float EARTH_SHIELD_RANGE = 40.0f;
+constexpr float EARTH_SHIELD_KEEP_HEALTH = 80.0f;
+constexpr float EARTH_SHIELD_MOVE_HEALTH = 60.0f;
+constexpr uint8 EARTH_SHIELD_REFRESH_CHARGES = 2;
+constexpr float PURGE_RANGE = 30.0f;
+constexpr uint8 PURGE_MIN_MANA = 20;
+constexpr float FROST_SHOCK_RANGE = 20.0f;
+constexpr float GROUNDING_PROTECT_RANGE = 20.0f;
+constexpr int32 GROUNDING_NUKE_CAST_MS = 1500;
+constexpr float TREMOR_RANGE = 25.0f;
+constexpr float TREMOR_FEAR_CLASS_RANGE = 30.0f;
+
+// High-value magic buffs worth a Purge on an enemy player (the aura's dispel type is checked as well).
+char const* const PVP_PURGE_BUFFS[] = {
+    "power word: shield", "ice barrier",    "hand of protection", "hand of freedom",    "hand of sacrifice",
+    "innervate",          "divine plea",    "power infusion",     "icy veins",          "arcane power",
+    "presence of mind",   "fear ward",      "heroism",            "bloodlust",          "nature's swiftness",
+};
+
+// The bot's spell `name`: known and off cooldown.
+bool IsSpellReady(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+}
+
+// `unit` is the bot or a living group member within `range` of it.
+bool IsGroupMemberNear(Player* bot, Unit* unit, float range)
+{
+    if (unit == bot)
+        return true;
+
+    Player* player = unit ? unit->ToPlayer() : nullptr;
+    return player && player->IsAlive() && player->IsInSameGroupWith(bot) && bot->GetExactDist2d(player) <= range;
+}
+
+bool IsWeaponMeleePlayer(Unit* unit)
+{
+    Player* player = unit ? unit->ToPlayer() : nullptr;
+    if (!player)
+        return false;
+
+    switch (player->getClass())
+    {
+        case CLASS_WARRIOR:
+        case CLASS_ROGUE:
+        case CLASS_DEATH_KNIGHT:
+            return true;
+        case CLASS_PALADIN:
+        case CLASS_SHAMAN:
+        case CLASS_DRUID:
+            return PlayerbotAI::IsMelee(player, true);
+        default:
+            return false;
+    }
+}
+
+Player* FindLowestPartner(Player* bot, float range)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    Player* partner = nullptr;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) ||
+            bot->GetExactDist2d(member) > range)
+            continue;
+
+        if (!partner || member->GetHealthPct() < partner->GetHealthPct())
+            partner = member;
+    }
+
+    return partner;
+}
+
+bool GroupHasTank(Player* bot)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && member->IsInMap(bot) && PlayerbotAI::IsTank(member))
+            return true;
+    }
+
+    return false;
+}
+
+// The group member (the bot included) carrying the bot's Earth Shield.
+Unit* FindEarthShieldHolder(PlayerbotAI* botAI, float range)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->GetAura("earth shield", bot, true))
+        return bot;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && member->IsInMap(bot) &&
+            bot->GetExactDist2d(member) <= range && botAI->GetAura("earth shield", member, true))
+            return member;
+    }
+
+    return nullptr;
+}
+}  // namespace
+
+Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !IsSpellReady(botAI, "earth shield") || GroupHasTank(bot))
+        return nullptr;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    Unit* desired = ai::pvp::FindMostTargetedMember(bot, enemies, EARTH_SHIELD_RANGE, true);
+    if (!desired)
+        desired = FindLowestPartner(bot, EARTH_SHIELD_RANGE);
+    if (!desired)
+        desired = bot;
+
+    // Self-cast only where the core allows it (target check of the real spell); otherwise shield the partner.
+    if (desired == bot && !botAI->CanCastSpell("earth shield", bot))
+        desired = FindLowestPartner(bot, EARTH_SHIELD_RANGE);
+    if (!desired)
+        return nullptr;
+
+    Unit* holder = FindEarthShieldHolder(botAI, EARTH_SHIELD_RANGE);
+    if (!holder)
+        return desired;
+
+    if (holder != desired && holder->GetHealthPct() > EARTH_SHIELD_KEEP_HEALTH &&
+        desired->GetHealthPct() < EARTH_SHIELD_MOVE_HEALTH)
+        return desired;
+
+    Aura* shield = botAI->GetAura("earth shield", holder, true);
+    if (shield && shield->GetCharges() <= EARTH_SHIELD_REFRESH_CHARGES)
+        return holder;
+
+    return nullptr;
+}
+
+Unit* FindPvpPurgeTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !IsSpellReady(botAI, "purge") ||
+        botAI->GetAiObjectContext()->GetValue<uint8>("mana", "self target")->Get() < PURGE_MIN_MANA)
+        return nullptr;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = botAI->GetUnit(guid);
+        if (!enemy || !enemy->IsAlive() || bot->GetDistance(enemy) > PURGE_RANGE || !bot->IsWithinLOSInMap(enemy))
+            continue;
+
+        for (char const* buff : PVP_PURGE_BUFFS)
+        {
+            Aura* aura = botAI->GetAura(buff, enemy);
+            if (aura && aura->GetSpellInfo()->Dispel == DISPEL_MAGIC)
+                return enemy;
+        }
+    }
+
+    return nullptr;
+}
+
+Unit* FindPvpFrostShockTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !IsSpellReady(botAI, "frost shock"))
+        return nullptr;
+
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (!attacker || !attacker->IsAlive() || !IsWeaponMeleePlayer(attacker) ||
+            bot->GetDistance(attacker) > FROST_SHOCK_RANGE || !bot->IsWithinLOSInMap(attacker))
+            continue;
+
+        if (attacker->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED) || attacker->HasAuraType(SPELL_AURA_MOD_ROOT) ||
+            attacker->HasAuraType(SPELL_AURA_MOD_STUN))
+            continue;
+
+        return attacker;
+    }
+
+    return nullptr;
+}
+
+bool PvpGroundingTotemTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !IsSpellReady(botAI, "grounding totem") || AI_VALUE2(bool, "has totem", "grounding totem"))
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = botAI->GetUnit(guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsNonMeleeSpellCast(false))
+            continue;
+
+        for (CurrentSpellTypes type : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
+        {
+            Spell* spell = enemy->GetCurrentSpell(type);
+            if (!spell || spell->m_spellInfo->IsPositive() ||
+                !(spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC))
+                continue;
+
+            if (!IsGroupMemberNear(bot, spell->m_targets.GetUnitTarget(), GROUNDING_PROTECT_RANGE))
+                continue;
+
+            if (ai::pvp::IsLossOfControlSpell(spell->m_spellInfo) || spell->GetCastTime() >= GROUNDING_NUKE_CAST_MS)
+                return true;
+        }
+    }
+
+    return false;
+}
+
+bool PvpTremorTotemTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !IsSpellReady(botAI, "tremor totem") || AI_VALUE2(bool, "has totem", "tremor totem"))
+        return false;
+
+    constexpr uint64 TREMOR_MECHANICS = (1ULL << MECHANIC_FEAR) | (1ULL << MECHANIC_CHARM) | (1ULL << MECHANIC_SLEEP);
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (member && member != bot && IsGroupMemberNear(bot, member, TREMOR_RANGE) &&
+                (member->HasAuraType(SPELL_AURA_MOD_FEAR) || member->HasAuraWithMechanic(TREMOR_MECHANICS)))
+                return true;
+        }
+    }
+
+    // Pre-place: the bot cannot drop the totem once it is feared itself.
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (enemy && enemy->IsAlive() && bot->GetDistance(enemy) <= TREMOR_FEAR_CLASS_RANGE &&
+            (enemy->getClass() == CLASS_WARLOCK || enemy->getClass() == CLASS_PRIEST))
+            return true;
+    }
+
+    return false;
 }

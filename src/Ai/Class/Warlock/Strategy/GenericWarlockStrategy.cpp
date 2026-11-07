@@ -68,6 +68,17 @@ void GenericWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (every trigger below checks ai::pvp::IsInPvpCombat). Melee on the warlock: Death Coil it when hurt,
+    // Howl (above), Fear it when no DoT would break the fear, Curse of Exhaustion it, then walk out while it is
+    // slowed or controlled instead of hard casting Shadow Bolt in melee.
+    triggers.push_back(new TriggerNode("warlock melee pressure", { NextAction("death coil on melee", 59.5f) }));
+    triggers.push_back(new TriggerNode("warlock fear melee", { NextAction("fear on melee", 57.0f) }));
+    triggers.push_back(new TriggerNode("warlock kite melee", { NextAction("warlock kite", 21.0f) }));
+    triggers.push_back(
+        new TriggerNode("curse of exhaustion on melee", { NextAction("curse of exhaustion on melee", 20.5f) }));
+    // Armor dispelled mid-fight (the non-combat strategy only rebuffs out of combat).
+    triggers.push_back(new TriggerNode("pvp warlock armor", { NextAction("fel armor", 25.0f) }));
     triggers.push_back(
         new TriggerNode(
             "no soul shard",

@@ -476,4 +476,63 @@ public:
         : SetTotemTrigger(botAI, "grounding totem", GROUNDING_TOTEM, TOTEM_BAR_SLOT_AIR) {}
 };
 
+// ---- PvP: every trigger / target finder below is gated by ai::pvp::IsInPvpCombat, PvE is unchanged ----
+
+// Restoration: Earth Shield holder for PvP (no tank in arena, so "earth shield on main tank" never fires): the
+// group member the enemy focuses (the bot included), else the lowest-health partner. Keeps a single shield, moves
+// it only when its holder is healthy and the focus is hurt, refreshes it when its charges run low. nullptr when
+// there is nothing to do or a tank in the group owns the shield.
+Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI);
+
+// Enemy player in range carrying a high-value purgeable buff (Power Word: Shield, Ice Barrier, Hand of
+// Protection / Freedom, Innervate, Power Infusion, Icy Veins, ...).
+Unit* FindPvpPurgeTarget(PlayerbotAI* botAI);
+
+// Weapon-melee player on the bot, unslowed and in Frost Shock range: kite it.
+Unit* FindPvpFrostShockTarget(PlayerbotAI* botAI);
+
+class PvpEarthShieldTrigger : public Trigger
+{
+public:
+    PvpEarthShieldTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp earth shield") {}
+
+    bool IsActive() override { return FindPvpEarthShieldTarget(botAI) != nullptr; }
+};
+
+class PvpPurgeTrigger : public Trigger
+{
+public:
+    PvpPurgeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp purge") {}
+
+    bool IsActive() override { return FindPvpPurgeTarget(botAI) != nullptr; }
+};
+
+class PvpFrostShockTrigger : public Trigger
+{
+public:
+    PvpFrostShockTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp frost shock") {}
+
+    bool IsActive() override { return FindPvpFrostShockTarget(botAI) != nullptr; }
+};
+
+// An enemy player casts a control spell or a cast-time magic nuke at the bot or a nearby group member: drop
+// Grounding Totem before it lands.
+class PvpGroundingTotemTrigger : public Trigger
+{
+public:
+    PvpGroundingTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp grounding totem") {}
+
+    bool IsActive() override;
+};
+
+// A nearby group member is feared / charmed / asleep, or an enemy fear class (warlock, priest) is near: Tremor
+// Totem (the bot itself cannot cast while feared, so it is also pre-placed).
+class PvpTremorTotemTrigger : public Trigger
+{
+public:
+    PvpTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp tremor totem") {}
+
+    bool IsActive() override;
+};
+
 #endif

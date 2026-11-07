@@ -397,4 +397,25 @@ public:
     Unit* GetTarget() override;
 };
 
+
+// PvP kill window: Deathchill without CastDeathchillAction's Frost Presence prerequisite (a DPS DK stays in its
+// presence).
+class CastDeathchillBurstAction : public CastBuffSpellAction
+{
+public:
+    CastDeathchillBurstAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "deathchill") {}
+
+    std::string const getName() override { return "deathchill burst"; }
+};
+
+// PvP: Anti-Magic Zone for a partner next to the DK. No Anti-Magic Shell fallback (the "anti magic zone" node has
+// one): the shell would only cover the DK.
+class CastAntiMagicZoneOnPartyAction : public CastBuffSpellAction
+{
+public:
+    CastAntiMagicZoneOnPartyAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "anti-magic zone") {}
+
+    std::string const getName() override { return "anti magic zone on party"; }
+};
+
 #endif

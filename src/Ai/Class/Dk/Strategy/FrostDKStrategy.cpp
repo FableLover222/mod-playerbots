@@ -153,6 +153,11 @@ void FrostDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         )
     );
 
+    // PvP only (the triggers check IsInPvpCombat).
+    triggers.push_back(new TriggerNode("killing machine proc", { NextAction("frost strike", ACTION_HIGH + 1),
+                                                                 NextAction("howling blast", ACTION_HIGH) }));
+    triggers.push_back(new TriggerNode("deathchill kill window", { NextAction("deathchill burst", ACTION_HIGH + 5) }));
+    triggers.push_back(new TriggerNode("hungering cold pvp", { NextAction("hungering cold", ACTION_HIGH + 4) }));
 }
 
 void FrostDKAoeStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

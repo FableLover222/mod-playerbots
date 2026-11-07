@@ -36,6 +36,8 @@ void GenericPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("divine protection pressure",
         { NextAction("divine protection", ACTION_EMERGENCY) }));
     triggers.push_back(new TriggerNode("high mana", { NextAction("divine plea", ACTION_HIGH) }));
+    // PvP: Cleanse a partner out of magic/poison crowd control (polymorph, fear, Hammer of Justice, roots...).
+    triggers.push_back(new TriggerNode("cleanse cc on party", { NextAction("cleanse cc on party", ACTION_DISPEL + 3) }));
     triggers.push_back(new TriggerNode("hand of freedom on party",
         { NextAction("hand of freedom on party", ACTION_HIGH + 4) }));
 }

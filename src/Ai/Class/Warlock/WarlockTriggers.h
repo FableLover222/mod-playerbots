@@ -176,6 +176,70 @@ private:
     static constexpr float HOWL_OF_TERROR_RADIUS = 9.0f;  // spell radius is 10 yd
 };
 
+// PvP: an enemy player in melee on the warlock, not controlled, and the warlock below medium health
+// -> Death Coil on that melee (instant horror + heal).
+class WarlockMeleePressureTrigger : public Trigger
+{
+public:
+    WarlockMeleePressureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "warlock melee pressure") {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player in melee on the warlock with no damage-over-time on it (Fear would not break at once) and
+// fear diminishing returns at full or half -> Fear it.
+class WarlockFearMeleeTrigger : public Trigger
+{
+public:
+    WarlockFearMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "warlock fear melee") {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player chasing the warlock without this warlock's Curse of Exhaustion -> curse it to kite.
+class CurseOfExhaustionOnMeleeTrigger : public Trigger
+{
+public:
+    CurseOfExhaustionOnMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "curse of exhaustion on melee") {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player in melee on the warlock is rooted / snared / controlled -> walk out instead of hard casting.
+class WarlockKiteTrigger : public Trigger
+{
+public:
+    WarlockKiteTrigger(PlayerbotAI* botAI) : Trigger(botAI, "warlock kite melee") {}
+
+    bool IsActive() override;
+};
+
+// PvP: Corruption / Unstable Affliction ticking on the target, no melee on the warlock and health below
+// `healthBelow` -> Drain Life ("pvp drain life": hurt, before Haunt and fillers; "pvp drain life filler": the
+// Affliction PvP filler instead of Shadow Bolt).
+class DrainLifePvpTrigger : public Trigger
+{
+public:
+    DrainLifePvpTrigger(PlayerbotAI* botAI, std::string const name = "pvp drain life", float healthBelow = 50.0f)
+        : Trigger(botAI, name), healthBelow(healthBelow)
+    {
+    }
+
+    bool IsActive() override;
+
+private:
+    float healthBelow;
+};
+
+// PvP: Fel Armor / Demon Armor dispelled during the fight (the non-combat buff strategy only rebuffs out of combat).
+class WarlockArmorPvpTrigger : public Trigger
+{
+public:
+    WarlockArmorPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp warlock armor") {}
+
+    bool IsActive() override;
+};
+
 class DevourMagicPurgeTrigger : public TargetAuraDispelTrigger
 {
 public:
@@ -189,6 +253,17 @@ public:
 };
 
 // DoT/Curse Triggers
+
+// PvP: the current target (kill target) is a player in reach that still misses this warlock's Corruption, Unstable
+// Affliction or curse. The "on attacker" DoT spreads wait for it, so the kill target is dotted first.
+bool WarlockPvpKillTargetNeedsDots(PlayerbotAI* botAI);
+// PvP: `target` carries this warlock's Curse of Exhaustion (put on a melee to kite it); Curse of Agony must not
+// overwrite it (one curse per warlock per target).
+bool WarlockPvpKeepsExhaustion(PlayerbotAI* botAI, Unit* target);
+// PvP targets shared by the triggers and actions below (nullptr = nothing to do).
+Unit* FindWarlockDeathCoilMeleeTarget(PlayerbotAI* botAI);
+Unit* FindWarlockFearMeleeTarget(PlayerbotAI* botAI);
+Unit* FindCurseOfExhaustionTarget(PlayerbotAI* botAI);
 
 class CorruptionTrigger : public DebuffTrigger
 {
@@ -206,7 +281,8 @@ public:
     CorruptionOnAttackerTrigger(PlayerbotAI* botAI) : DebuffOnAttackerTrigger(botAI, "corruption", true) {}
     bool IsActive() override
     {
-        return BuffTrigger::IsActive() && !botAI->HasAura("seed of corruption", GetTarget(), false, true);
+        return BuffTrigger::IsActive() && !botAI->HasAura("seed of corruption", GetTarget(), false, true) &&
+               !WarlockPvpKillTargetNeedsDots(botAI);
     }
 };
 
@@ -235,7 +311,7 @@ class UnstableAfflictionOnAttackerTrigger : public DebuffOnAttackerTrigger
 {
 public:
     UnstableAfflictionOnAttackerTrigger(PlayerbotAI* botAI) : DebuffOnAttackerTrigger(botAI, "unstable affliction", true) {}
-    bool IsActive() override { return BuffTrigger::IsActive(); }
+    bool IsActive() override { return BuffTrigger::IsActive() && !WarlockPvpKillTargetNeedsDots(botAI); }
 };
 
 class HauntTrigger : public DebuffTrigger
@@ -248,14 +324,18 @@ class CurseOfAgonyTrigger : public DebuffTrigger
 {
 public:
     CurseOfAgonyTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "curse of agony", 1, true, 0.5f) {}
-    bool IsActive() override { return BuffTrigger::IsActive(); }
+    bool IsActive() override { return BuffTrigger::IsActive() && !WarlockPvpKeepsExhaustion(botAI, GetTarget()); }
 };
 
 class CurseOfAgonyOnAttackerTrigger : public DebuffOnAttackerTrigger
 {
 public:
     CurseOfAgonyOnAttackerTrigger(PlayerbotAI* botAI) : DebuffOnAttackerTrigger(botAI, "curse of agony", true) {}
-    bool IsActive() override { return BuffTrigger::IsActive(); }
+    bool IsActive() override
+    {
+        return BuffTrigger::IsActive() && !WarlockPvpKeepsExhaustion(botAI, GetTarget()) &&
+               !WarlockPvpKillTargetNeedsDots(botAI);
+    }
 };
 
 class CurseOfTheElementsTrigger : public DebuffTrigger

@@ -275,6 +275,10 @@ void CatDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (the trigger checks ai::pvp::IsInPvpCombat): rooted/snared away from the target, shift out of and
+    // back into Cat Form; above Feral Charge (29), which a root blocks anyway.
+    triggers.push_back(new TriggerNode("pvp powershift", { NextAction("powershift cat", 30.0f) }));
 }
 
 // ============================================================

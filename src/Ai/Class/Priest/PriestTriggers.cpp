@@ -5,11 +5,189 @@
  */
 
 #include "PriestTriggers.h"
+#include "Group.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "TargetValue.h"
+
+// ---- PvP -------------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float PRIEST_SHIELD_RANGE = 40.0f;
+constexpr float PRIEST_DISPEL_RANGE = 30.0f;
+constexpr float FEAR_WARD_THREAT_RANGE = 40.0f;
+constexpr float MASS_DISPEL_RANGE = 28.0f;            // 30 yd spell, 15 yd radius around the impact point
+constexpr float MASS_DISPEL_HEAL_FIRST_HEALTH = 40.0f;  // a teammate this low gets the global cooldown instead
+constexpr float PSYCHIC_SCREAM_RANGE = 7.0f;          // 8 yd radius
+constexpr float PSYCHIC_SCREAM_SINGLE_HEALTH = 80.0f;
+constexpr float PSYCHIC_HORROR_RANGE = 8.0f;
+constexpr float PSYCHIC_HORROR_HEALTH = 70.0f;
+constexpr float DISPERSION_CONTROLLED_HEALTH = 60.0f;
+
+// Alive enemy players auto-attacking `unit`.
+uint8 CountPlayerAttackers(Unit* unit)
+{
+    uint8 count = 0;
+    for (Unit* attacker : unit->getAttackers())
+        if (attacker && attacker->IsAlive() && attacker->IsPlayer() && attacker->GetVictim() == unit)
+            ++count;
+
+    return count;
+}
+
+// First enemy player from "nearest enemy players" within `range` and line of sight that `accept` takes.
+template <typename Accept>
+Unit* FindEnemyPlayer(PlayerbotAI* botAI, float range, Accept accept)
+{
+    Player* bot = botAI->GetBot();
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !unit->IsPlayer() || !unit->IsInWorld() ||
+            unit->GetMapId() != bot->GetMapId() || bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit))
+            continue;
+
+        if (accept(unit))
+            return unit;
+    }
+
+    return nullptr;
+}
+
+bool KnowsReadySpell(PlayerbotAI* botAI, std::string const& name)
+{
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && !botAI->GetBot()->HasSpellCooldown(spellId);
+}
+}  // namespace
+
+Unit* FindPvpShieldTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    std::vector<Player*> candidates{bot};
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource(); member && member != bot)
+                candidates.push_back(member);
+
+    Unit* best = nullptr;
+    uint8 bestAttackers = 0;
+    for (Player* member : candidates)
+    {
+        if (!member->IsAlive() || !member->IsInWorld() || member->GetMapId() != bot->GetMapId() ||
+            !member->IsInCombat() || (member != bot && (bot->GetDistance(member) > PRIEST_SHIELD_RANGE ||
+                                                        !bot->IsWithinLOSInMap(member))))
+            continue;
+
+        if (botAI->HasAnyAuraOf(member, "power word: shield", "weakened soul", nullptr))
+            continue;
+
+        uint8 const attackers = CountPlayerAttackers(member);
+        if (!attackers)
+            continue;
+
+        // Most enemy players on it first, the lower health on a tie.
+        if (!best || attackers > bestAttackers ||
+            (attackers == bestAttackers && member->GetHealthPct() < best->GetHealthPct()))
+        {
+            best = member;
+            bestAttackers = attackers;
+        }
+    }
+
+    return best;
+}
+
+Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI)
+{
+    if (!ai::pvp::IsInPvpCombat(botAI->GetBot()))
+        return nullptr;
+
+    return FindEnemyPlayer(botAI, PRIEST_DISPEL_RANGE,
+                           [](Unit* unit) { return ai::pvp::FindHighValueMagicBuff(unit, false) != nullptr; });
+}
+
+Unit* FindPvpMassDispelTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "mass dispel"))
+        return nullptr;
+
+    if (Unit* hurt = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal")->Get())
+        if (hurt->IsAlive() && hurt->GetHealthPct() < MASS_DISPEL_HEAL_FIRST_HEALTH)
+            return nullptr;
+
+    return FindEnemyPlayer(botAI, MASS_DISPEL_RANGE, [botAI](Unit* unit)
+                           { return botAI->HasAura("divine shield", unit) || botAI->HasAura("ice block", unit); });
+}
+
+Unit* FindPvpPsychicHorrorTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= PSYCHIC_HORROR_HEALTH ||
+        !KnowsReadySpell(botAI, "psychic horror"))
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, PSYCHIC_HORROR_RANGE);
+    if (!melee || ai::pvp::IsHardControlled(melee) || !ai::pvp::DrAllows(melee, DIMINISHING_HORROR))
+        return nullptr;
+
+    return melee;
+}
+
+bool PvpShieldPressuredTrigger::IsActive() { return FindPvpShieldTarget(botAI) != nullptr; }
+
+bool PvpPsychicScreamTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "psychic scream"))
+        return false;
+
+    uint8 fearable = 0;
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker && attacker->IsAlive() && attacker->IsPlayer() && attacker->GetVictim() == bot &&
+            bot->GetDistance(attacker) <= PSYCHIC_SCREAM_RANGE && !ai::pvp::IsHardControlled(attacker) &&
+            ai::pvp::DrAllows(attacker, DIMINISHING_FEAR))
+            ++fearable;
+    }
+
+    return fearable >= 2 || (fearable == 1 && bot->GetHealthPct() < PSYCHIC_SCREAM_SINGLE_HEALTH);
+}
+
+bool PvpFearWardTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "fear ward") || botAI->HasAura("fear ward", bot))
+        return false;
+
+    return FindEnemyPlayer(botAI, FEAR_WARD_THREAT_RANGE, [](Unit* unit)
+                           {
+                               uint8 const cls = unit->getClass();
+                               return cls == CLASS_WARLOCK || cls == CLASS_PRIEST || cls == CLASS_WARRIOR;
+                           }) != nullptr;
+}
+
+bool PvpOffensiveDispelTrigger::IsActive() { return FindPvpOffensiveDispelTarget(botAI) != nullptr; }
+
+bool PvpMassDispelImmunityTrigger::IsActive() { return FindPvpMassDispelTarget(botAI) != nullptr; }
+
+bool PvpPsychicHorrorTrigger::IsActive() { return FindPvpPsychicHorrorTarget(botAI) != nullptr; }
+
+bool PvpDispersionControlledTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= DISPERSION_CONTROLLED_HEALTH ||
+        botAI->HasAura("dispersion", bot) || !KnowsReadySpell(botAI, "dispersion"))
+        return false;
+
+    return bot->HasAuraType(SPELL_AURA_MOD_STUN) || bot->HasAuraType(SPELL_AURA_MOD_FEAR);
+}
 
 bool ShadowProtectionTrigger::IsActive()
 {

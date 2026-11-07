@@ -15,6 +15,7 @@
 #include "TargetValue.h"
 #include "Value.h"
 #include "PvpUtils.h"
+#include <algorithm>
 
 bool NoManaGemTrigger::IsActive()
 {
@@ -174,6 +175,67 @@ bool BlizzardChannelCheckTrigger::IsActive()
     }
 
     return false;
+}
+
+namespace
+{
+constexpr float MAGE_PVP_MELEE_RANGE = 8.0f;   // Frost Nova radius is 10 yd (12 with Arctic Reach)
+constexpr float MAGE_KITE_RANGE = 12.0f;       // walk out until the melee is this far away
+constexpr uint8 SPELLSTEAL_PVP_MIN_MANA = 25;  // Spellsteal costs 20% base mana
+}  // namespace
+
+bool SpellstealTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return TargetAuraDispelTrigger::IsActive();
+
+    Unit* target = GetTarget();
+    return target && target->IsPlayer() && AI_VALUE2(uint8, "mana", "self target") >= SPELLSTEAL_PVP_MIN_MANA &&
+           ai::pvp::FindHighValueMagicBuff(target, true);
+}
+
+bool MagePvpMeleeTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_PVP_MELEE_RANGE);
+    return melee && !ai::pvp::IsHardControlled(melee);
+}
+
+bool MageKiteTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_KITE_RANGE, true) != nullptr;
+}
+
+bool IceLanceFrozenPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || !target->IsPlayer() || !target->isFrozen())
+        return false;
+
+    if (bot->isMoving())
+        return true;
+
+    // Longest freeze (Frost Nova, Freeze, Frostbite, Shattered Barrier) still on the target.
+    int32 remaining = 0;
+    for (AuraEffect const* effect : target->GetAuraEffectsByType(SPELL_AURA_MOD_ROOT))
+        if (Aura const* aura = effect->GetBase())
+            remaining = std::max(remaining, aura->GetDuration());
+
+    return remaining < FROSTBOLT_WINDOW_MS;
+}
+
+bool IceBarrierPvpTrigger::IsActive()
+{
+    return ai::pvp::IsInPvpCombat(bot) && bot->IsInCombat() && botAI->HasSpell("ice barrier") &&
+           !botAI->HasAura("ice barrier", bot);
 }
 
 bool BlinkStunnedTrigger::IsActive()

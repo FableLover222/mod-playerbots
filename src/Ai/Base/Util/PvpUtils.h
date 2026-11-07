@@ -53,4 +53,268 @@ inline Spell* GetHarmfulCastAt(Unit* caster, Unit* target)
 inline bool IsUnderPhysicalAttack(Unit* unit) { return unit && !unit->getAttackers().empty(); }
 }  // namespace ai::pvp
 
+// ---- Paladin / Death Knight PvP helpers -------------------------------------------------------------------------
+#include "SpellAuraEffects.h"
+
+namespace ai::pvp
+{
+// A harmful loss-of-control aura on `unit` (stun, incapacitate, polymorph, fear, charm, root, silence) that a dispel
+// of `dispelMask` (SpellInfo::GetDispelMask(DISPEL_MAGIC) | ...) can remove.
+inline bool HasDispellableControl(Unit* unit, uint32 dispelMask)
+{
+    if (!unit)
+        return false;
+
+    for (AuraType type : {SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_CHARM,
+                          SPELL_AURA_MOD_ROOT, SPELL_AURA_MOD_SILENCE, SPELL_AURA_MOD_PACIFY_SILENCE})
+    {
+        for (AuraEffect const* effect : unit->GetAuraEffectsByType(type))
+        {
+            SpellInfo const* info = effect->GetSpellInfo();
+            if (info && !info->IsPositive() && (info->GetDispelMask() & dispelMask))
+                return true;
+        }
+    }
+
+    return false;
+}
+
+// Magic damage-over-time effects ticking on `unit`.
+inline uint8 CountMagicPeriodicDamage(Unit* unit)
+{
+    if (!unit)
+        return 0;
+
+    uint8 count = 0;
+    for (AuraEffect const* effect : unit->GetAuraEffectsByType(SPELL_AURA_PERIODIC_DAMAGE))
+        if (effect->GetSpellInfo()->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC)
+            ++count;
+
+    return count;
+}
+}  // namespace ai::pvp
+// ---- end Paladin / Death Knight PvP helpers ---------------------------------------------------------------------
+
+// ---- Warrior / Rogue / Druid / Shaman PvP helpers ---------------------------------------------------------------
+#include "Group.h"
+#include "ObjectAccessor.h"
+
+namespace ai::pvp
+{
+// `info` takes control away: stun, fear, polymorph/hex, cyclone, sleep, charm, horror, silence.
+inline bool IsLossOfControlSpell(SpellInfo const* info)
+{
+    if (!info)
+        return false;
+
+    constexpr uint64 CONTROL_MECHANICS = (1ULL << MECHANIC_STUN) | (1ULL << MECHANIC_FEAR) |
+                                         (1ULL << MECHANIC_POLYMORPH) | (1ULL << MECHANIC_BANISH) |
+                                         (1ULL << MECHANIC_SLEEP) | (1ULL << MECHANIC_CHARM) |
+                                         (1ULL << MECHANIC_HORROR) | (1ULL << MECHANIC_SILENCE) |
+                                         (1ULL << MECHANIC_SAPPED) | (1ULL << MECHANIC_DISORIENTED);
+    if (info->GetAllEffectsMechanicMask() & CONTROL_MECHANICS)
+        return true;
+
+    for (SpellEffectInfo const& effect : info->Effects)
+    {
+        switch (effect.ApplyAuraName)
+        {
+            case SPELL_AURA_MOD_STUN:
+            case SPELL_AURA_MOD_FEAR:
+            case SPELL_AURA_MOD_CONFUSE:
+            case SPELL_AURA_MOD_CHARM:
+            case SPELL_AURA_MOD_SILENCE:
+            case SPELL_AURA_MOD_PACIFY_SILENCE:
+                return true;
+            default:
+                break;
+        }
+    }
+
+    return false;
+}
+
+// `enemy` is aiming at `unit`: its melee victim or its selected target.
+inline bool IsTargeting(Unit* enemy, Unit* unit)
+{
+    return enemy && unit && (enemy->GetVictim() == unit || enemy->GetTarget() == unit->GetGUID());
+}
+
+// Living hostile players (and their pets) among `enemies` aiming at `unit`.
+inline uint8 CountEnemiesTargeting(Player* bot, Unit* unit, GuidVector const& enemies)
+{
+    uint8 count = 0;
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsHostileTo(bot) && IsTargeting(enemy, unit))
+            ++count;
+    }
+
+    return count;
+}
+
+// The group member within `range` that most of `enemies` aim at (ties: lower health), the bot itself only when
+// `includeSelf`. nullptr when nobody in range is targeted.
+inline Player* FindMostTargetedMember(Player* bot, GuidVector const& enemies, float range, bool includeSelf)
+{
+    Player* best = nullptr;
+    uint8 bestCount = 0;
+
+    auto consider = [&](Player* member)
+    {
+        uint8 count = CountEnemiesTargeting(bot, member, enemies);
+        if (!count)
+            return;
+
+        if (!best || count > bestCount || (count == bestCount && member->GetHealthPct() < best->GetHealthPct()))
+        {
+            best = member;
+            bestCount = count;
+        }
+    };
+
+    if (includeSelf)
+        consider(bot);
+
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) ||
+                bot->GetExactDist2d(member) > range)
+                continue;
+
+            consider(member);
+        }
+    }
+
+    return best;
+}
+}  // namespace ai::pvp
+// ---- end Warrior / Rogue / Druid / Shaman PvP helpers -----------------------------------------------------------
+
+// ---- Mage / Warlock / Priest / Hunter PvP helpers ---------------------------------------------------------------
+#include <cstring>
+#include "SpellAuras.h"
+
+namespace ai::pvp
+{
+// `unit` cannot keep pace with a running target: rooted, frozen, stunned, feared, confused or snared.
+inline bool IsMovementImpaired(Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    return unit->HasRootAura() || unit->isFrozen() || unit->HasAuraType(SPELL_AURA_MOD_STUN) ||
+           unit->HasAuraType(SPELL_AURA_MOD_FEAR) || unit->HasAuraType(SPELL_AURA_MOD_CONFUSE) ||
+           unit->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED);
+}
+
+// `unit` is already under hard control (stun, fear, incapacitate/confuse, root/freeze): no point controlling it again.
+inline bool IsHardControlled(Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    return unit->HasRootAura() || unit->isFrozen() || unit->HasAuraType(SPELL_AURA_MOD_STUN) ||
+           unit->HasAuraType(SPELL_AURA_MOD_FEAR) || unit->HasAuraType(SPELL_AURA_MOD_CONFUSE);
+}
+
+// The next application of a `group` control on `target` lands at full or half duration (core-tracked DR).
+inline bool DrAllows(Unit* target, DiminishingGroup group)
+{
+    return target && target->GetDiminishing(group) < DIMINISHING_LEVEL_3;
+}
+
+// Closest enemy player within `range` yards that auto-attacks `bot` (melee on the bot). `impairedOnly`: only one that
+// is rooted / snared / controlled, so running away actually gains distance.
+inline Unit* FindEnemyPlayerOnBot(Player* bot, float range, bool impairedOnly = false)
+{
+    if (!bot)
+        return nullptr;
+
+    Unit* closest = nullptr;
+    float closestDistance = range;
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (!attacker || !attacker->IsAlive() || !attacker->IsPlayer() || attacker->GetVictim() != bot ||
+            !attacker->IsInWorld() || attacker->GetMapId() != bot->GetMapId())
+            continue;
+
+        float const distance = bot->GetDistance(attacker);
+        if (distance > closestDistance)
+            continue;
+
+        if (impairedOnly && !IsMovementImpaired(attacker))
+            continue;
+
+        closest = attacker;
+        closestDistance = distance;
+    }
+
+    return closest;
+}
+
+// Enemy buffs worth a dispel / Spellsteal / Tranquilizing Shot in PvP (English DBC names; whether the aura is
+// actually Magic and stealable is checked by FindHighValueMagicBuff).
+inline bool IsHighValueBuff(SpellInfo const* info)
+{
+    static char const* const HIGH_VALUE_BUFFS[] = {
+        "Power Word: Shield", "Pain Suppression", "Guardian Spirit", "Power Infusion", "Fear Ward", "Renew",
+        "Prayer of Mending", "Ice Barrier", "Icy Veins", "Arcane Power", "Presence of Mind", "Combustion",
+        "Mana Shield", "Fire Ward", "Frost Ward", "Innervate", "Lifebloom", "Rejuvenation", "Regrowth",
+        "Nature's Swiftness", "Earth Shield", "Riptide", "Elemental Mastery", "Tidal Force", "Heroism", "Bloodlust",
+        "Hand of Freedom", "Hand of Protection", "Hand of Sacrifice", "Divine Plea", "Divine Favor",
+        "Divine Illumination", "Sacred Shield", "Aura Mastery", "Avenging Wrath", "Shadow Ward", "Fel Armor"};
+
+    char const* name = info ? info->SpellName[0] : nullptr;
+    if (!name)
+        return false;
+
+    for (char const* buff : HIGH_VALUE_BUFFS)
+        if (!std::strcmp(name, buff))
+            return true;
+
+    return false;
+}
+
+// A positive, non-passive Magic aura from IsHighValueBuff on `target` with at least `minDurationMs` left (permanent
+// auras count), or nullptr. `stealable`: also skip auras Spellsteal cannot take.
+inline Aura* FindHighValueMagicBuff(Unit* target, bool stealable, int32 minDurationMs = 3000)
+{
+    if (!target)
+        return nullptr;
+
+    for (auto const& applied : target->GetAppliedAuras())
+    {
+        AuraApplication const* app = applied.second;
+        if (!app || !app->IsPositive())
+            continue;
+
+        Aura* aura = app->GetBase();
+        if (!aura || aura->IsPassive() || aura->IsRemoved())
+            continue;
+
+        SpellInfo const* info = aura->GetSpellInfo();
+        if (!info || info->Dispel != DISPEL_MAGIC)
+            continue;
+
+        if (stealable && info->HasAttribute(SPELL_ATTR4_CANNOT_BE_STOLEN))
+            continue;
+
+        int32 const duration = aura->GetDuration();
+        if (duration >= 0 && duration < minDurationMs)
+            continue;
+
+        if (IsHighValueBuff(info))
+            return aura;
+    }
+
+    return nullptr;
+}
+}  // namespace ai::pvp
+// ---- end Mage / Warlock / Priest / Hunter PvP helpers -----------------------------------------------------------
+
 #endif

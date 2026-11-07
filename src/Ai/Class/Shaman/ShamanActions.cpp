@@ -8,6 +8,7 @@
 #include "Action.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "ShamanTriggers.h"
 #include "TotemsShamanStrategy.h"
 
 bool CastTotemAction::isUseful()
@@ -118,3 +119,15 @@ bool SetTotemAction::Execute(Event /*event*/)
     bot->addActionButton(actionButtonId, totemSpell, ACTION_BUTTON_SPELL);
     return true;
 }
+
+Unit* CastEarthShieldOnPvpTargetAction::GetTarget() { return FindPvpEarthShieldTarget(botAI); }
+
+bool CastEarthShieldOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+Unit* CastPurgeOnPvpTargetAction::GetTarget() { return FindPvpPurgeTarget(botAI); }
+
+bool CastPurgeOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+Unit* CastFrostShockOnPvpMeleeAction::GetTarget() { return FindPvpFrostShockTarget(botAI); }
+
+bool CastFrostShockOnPvpMeleeAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }

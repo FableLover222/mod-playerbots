@@ -39,6 +39,14 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("being attacked",
         { NextAction("power word: shield", ACTION_HIGH + 1) }));
     triggers.push_back(new TriggerNode("new pet", { NextAction("set pet stance", 60.0f) }));
+
+    // PvP only (every trigger checks ai::pvp::IsInPvpCombat): Psychic Scream off melee on the priest (DR-aware),
+    // Fear Ward against fear classes, Mass Dispel on Divine Shield / Ice Block, Dispel Magic on high-value enemy
+    // buffs (shields, HoTs, Power Infusion, Hand of Freedom/Protection, ...).
+    triggers.push_back(new TriggerNode("pvp psychic scream", { NextAction("psychic scream peel", ACTION_CRITICAL_HEAL + 8) }));
+    triggers.push_back(new TriggerNode("pvp mass dispel immunity", { NextAction("mass dispel on immune", ACTION_MEDIUM_HEAL + 5) }));
+    triggers.push_back(new TriggerNode("pvp fear ward", { NextAction("fear ward", ACTION_HIGH + 3) }));
+    triggers.push_back(new TriggerNode("pvp offensive dispel", { NextAction("dispel magic on enemy", ACTION_LIGHT_HEAL + 8) }));
 }
 
 PriestCureStrategy::PriestCureStrategy(PlayerbotAI* botAI) : Strategy(botAI)

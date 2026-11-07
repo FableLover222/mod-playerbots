@@ -97,6 +97,11 @@ public:
         creators["lichborne heal"] = &DeathKnightTriggerFactoryInternal::lichborne_heal;
         creators["gnaw"] = &DeathKnightTriggerFactoryInternal::gnaw;
         creators["death grip kill target"] = &DeathKnightTriggerFactoryInternal::death_grip_kill_target;
+        creators["killing machine proc"] = &DeathKnightTriggerFactoryInternal::killing_machine_proc;
+        creators["chains of ice kill target"] = &DeathKnightTriggerFactoryInternal::chains_of_ice_kill_target;
+        creators["hungering cold pvp"] = &DeathKnightTriggerFactoryInternal::hungering_cold_pvp;
+        creators["deathchill kill window"] = &DeathKnightTriggerFactoryInternal::deathchill_kill_window;
+        creators["anti magic zone on party"] = &DeathKnightTriggerFactoryInternal::anti_magic_zone_on_party;
     }
 
 private:
@@ -161,6 +166,11 @@ private:
     static Trigger* lichborne_heal(PlayerbotAI* botAI) { return new LichborneHealTrigger(botAI); }
     static Trigger* gnaw(PlayerbotAI* botAI) { return new GnawTrigger(botAI); }
     static Trigger* death_grip_kill_target(PlayerbotAI* botAI) { return new DeathGripKillTargetTrigger(botAI); }
+    static Trigger* killing_machine_proc(PlayerbotAI* botAI) { return new KillingMachineProcTrigger(botAI); }
+    static Trigger* chains_of_ice_kill_target(PlayerbotAI* botAI) { return new ChainsOfIceKillTargetTrigger(botAI); }
+    static Trigger* hungering_cold_pvp(PlayerbotAI* botAI) { return new HungeringColdPvpTrigger(botAI); }
+    static Trigger* deathchill_kill_window(PlayerbotAI* botAI) { return new DeathchillKillWindowTrigger(botAI); }
+    static Trigger* anti_magic_zone_on_party(PlayerbotAI* botAI) { return new AntiMagicZoneOnPartyTrigger(botAI); }
 };
 
 class DeathKnightAiObjectContextInternal : public NamedObjectContext<Action>
@@ -226,6 +236,8 @@ public:
         creators["strangulate on enemy healer"] = &DeathKnightAiObjectContextInternal::strangulate_on_enemy_healer;
         creators["gnaw"] = &DeathKnightAiObjectContextInternal::gnaw;
         creators["mind freeze on enemy healer"] = &DeathKnightAiObjectContextInternal::mind_freeze_on_enemy_healer;
+        creators["deathchill burst"] = &DeathKnightAiObjectContextInternal::deathchill_burst;
+        creators["anti magic zone on party"] = &DeathKnightAiObjectContextInternal::anti_magic_zone_on_party;
     }
 
 private:
@@ -293,6 +305,8 @@ private:
     {
         return new CastMindFreezeOnEnemyHealerAction(botAI);
     }
+    static Action* deathchill_burst(PlayerbotAI* botAI) { return new CastDeathchillBurstAction(botAI); }
+    static Action* anti_magic_zone_on_party(PlayerbotAI* botAI) { return new CastAntiMagicZoneOnPartyAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> DKAiObjectContext::sharedStrategyContexts;

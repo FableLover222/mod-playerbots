@@ -83,6 +83,16 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("enemy too close for auto shot", { NextAction("disengage", 35.0f),
                                                                           NextAction("flee", 34.0f) }));
+
+    // PvP only (every trigger checks ai::pvp::IsInPvpCombat). Scatter Shot -> Freezing Arrow on the scattered
+    // player; melee on the hunter: Wing Clip, Disengage once it is slowed, then run while it is slowed/controlled;
+    // Master's Call out of roots/snares; Viper Sting on an enemy healer that is not the kill target.
+    triggers.push_back(new TriggerNode("scatter freezing arrow", { NextAction("freezing arrow on scattered", 45.0f) }));
+    triggers.push_back(new TriggerNode("pvp master's call", { NextAction("master's call", 39.0f) }));
+    triggers.push_back(new TriggerNode("hunter pvp melee", { NextAction("wing clip on melee", 38.0f),
+                                                             NextAction("disengage from melee", 37.5f) }));
+    triggers.push_back(new TriggerNode("hunter kite melee", { NextAction("hunter kite", 36.0f) }));
+    triggers.push_back(new TriggerNode("pvp viper sting", { NextAction("viper sting on healer", 17.8f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

@@ -477,4 +477,28 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP: every trigger below is gated by ai::pvp::IsInPvpCombat, PvE rotations are unchanged ----
+
+// Feral: rooted or snared in Cat Form with the target out of reach: shift out and back in (a druid form clears
+// movement impairing effects).
+class PvpPowershiftTrigger : public Trigger
+{
+public:
+    PvpPowershiftTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp powershift") {}
+
+    bool IsActive() override;
+};
+
+// Restoration: the group member most enemy players aim at (the bot included) for a rolling Lifebloom, or nullptr
+// when nobody in range is targeted or the bot's Lifebloom on it needs no refresh.
+Unit* FindPvpLifebloomTarget(PlayerbotAI* botAI);
+
+class PvpLifebloomTrigger : public Trigger
+{
+public:
+    PvpLifebloomTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp lifebloom") {}
+
+    bool IsActive() override;
+};
+
 #endif

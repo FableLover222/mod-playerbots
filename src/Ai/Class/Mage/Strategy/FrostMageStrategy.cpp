@@ -71,6 +71,11 @@ void FrostMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         )
     );
 
+    // PvP only: Ice Barrier kept up all fight; Ice Lance (Shatter) on a frozen player when a Frostbolt would not
+    // land inside the freeze.
+    triggers.push_back(new TriggerNode("pvp ice barrier", { NextAction("ice barrier", 29.5f) }));
+    triggers.push_back(new TriggerNode("pvp ice lance frozen", { NextAction("ice lance", 18.5f) }));
+
     // Proc/Freeze triggers
     triggers.push_back(
         new TriggerNode(

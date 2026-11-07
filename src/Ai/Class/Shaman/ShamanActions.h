@@ -726,4 +726,37 @@ public:
         SetTotemAction(botAI, "grounding totem", GROUNDING_TOTEM, TOTEM_BAR_SLOT_AIR) {}
 };
 
+// ---- PvP (targets from the PvP-gated finders in ShamanTriggers.h) ----
+
+class CastEarthShieldOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastEarthShieldOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "earth shield") {}
+
+    std::string const getName() override { return "earth shield on pvp target"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+class CastPurgeOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastPurgeOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "purge") {}
+
+    std::string const getName() override { return "purge on pvp target"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
+class CastFrostShockOnPvpMeleeAction : public CastSpellAction
+{
+public:
+    CastFrostShockOnPvpMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "frost shock") {}
+
+    std::string const getName() override { return "frost shock on pvp melee"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
 #endif

@@ -104,6 +104,76 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP (every trigger here checks ai::pvp::IsInPvpCombat) ----
+
+// PvP targets shared by the triggers and actions below (nullptr = nothing to do).
+Unit* FindPvpShieldTarget(PlayerbotAI* botAI);         // group member focused by enemy players, shieldable
+Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI); // enemy player with a high-value magic buff in range
+Unit* FindPvpMassDispelTarget(PlayerbotAI* botAI);      // enemy player in Divine Shield / Ice Block in range
+Unit* FindPvpPsychicHorrorTarget(PlayerbotAI* botAI);   // enemy player in melee on a hurt priest
+
+// A group member (or the priest) attacked by enemy players without Power Word: Shield / Weakened Soul.
+class PvpShieldPressuredTrigger : public Trigger
+{
+public:
+    PvpShieldPressuredTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shield pressured member") {}
+
+    bool IsActive() override;
+};
+
+// Enemy players in melee on the priest: two of them, or one while the priest is hurt -> Psychic Scream.
+class PvpPsychicScreamTrigger : public Trigger
+{
+public:
+    PvpPsychicScreamTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp psychic scream") {}
+
+    bool IsActive() override;
+};
+
+// Fear Ward ready, not on the priest, and an enemy Warlock / Priest / Warrior nearby.
+class PvpFearWardTrigger : public Trigger
+{
+public:
+    PvpFearWardTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp fear ward") {}
+
+    bool IsActive() override;
+};
+
+class PvpOffensiveDispelTrigger : public Trigger
+{
+public:
+    PvpOffensiveDispelTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp offensive dispel") {}
+
+    bool IsActive() override;
+};
+
+// Mass Dispel removes Divine Shield and Ice Block in 3.3.5.
+class PvpMassDispelImmunityTrigger : public Trigger
+{
+public:
+    PvpMassDispelImmunityTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp mass dispel immunity") {}
+
+    bool IsActive() override;
+};
+
+// Shadow: Psychic Horror (horror + disarm) on the enemy player beating on the priest.
+class PvpPsychicHorrorTrigger : public Trigger
+{
+public:
+    PvpPsychicHorrorTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp psychic horror") {}
+
+    bool IsActive() override;
+};
+
+// Shadow: stunned or feared and hurt -> Dispersion (usable while stunned / fleeing).
+class PvpDispersionControlledTrigger : public Trigger
+{
+public:
+    PvpDispersionControlledTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp dispersion controlled") {}
+
+    bool IsActive() override;
+};
+
 class MindSearChannelCheckTrigger : public Trigger
 {
 public:

@@ -179,10 +179,54 @@ public:
         : PartyMemberNeedCureTrigger(botAI, "remove curse", DISPEL_CURSE) {}
 };
 
+// PvE: any magic buff on the target. PvP: only a buff worth the 20% base mana (ai::pvp::IsHighValueBuff).
 class SpellstealTrigger : public TargetAuraDispelTrigger
 {
 public:
     SpellstealTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "spellsteal", DISPEL_MAGIC) {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player in melee on the mage that is not already controlled -> Frost Nova / Cone of Cold.
+class MagePvpMeleeTrigger : public Trigger
+{
+public:
+    MagePvpMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp melee on mage") {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player on the mage is rooted/snared/controlled -> walk out of melee instead of hard casting next
+// to it (Blink stays for stuns).
+class MageKiteTrigger : public Trigger
+{
+public:
+    MageKiteTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mage kite melee") {}
+
+    bool IsActive() override;
+};
+
+// PvP: the target is frozen and a Frostbolt would not land before the freeze ends (or the mage is moving): Ice
+// Lance gets the Shatter bonus now.
+class IceLanceFrozenPvpTrigger : public Trigger
+{
+public:
+    IceLanceFrozenPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp ice lance frozen") {}
+
+    bool IsActive() override;
+
+private:
+    static constexpr int32 FROSTBOLT_WINDOW_MS = 2500;
+};
+
+// PvP: keep Ice Barrier up for the whole fight (absorb + no spell pushback), not only once already hurt.
+class IceBarrierPvpTrigger : public Trigger
+{
+public:
+    IceBarrierPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp ice barrier") {}
+
+    bool IsActive() override;
 };
 
 class CounterspellEnemyHealerTrigger : public InterruptEnemyHealerTrigger

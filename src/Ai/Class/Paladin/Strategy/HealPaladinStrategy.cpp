@@ -119,6 +119,10 @@ void HealPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 );
 
     triggers.push_back(new TriggerNode("aura mastery", { NextAction("aura mastery", ACTION_CRITICAL_HEAL + 8) }));
+    // PvP: guaranteed crit on the next Holy Shock / Holy Light for a partner about to die.
+    triggers.push_back(new TriggerNode("divine favor emergency", { NextAction("divine favor", ACTION_CRITICAL_HEAL + 7) }));
+    // PvP: Holy Shock nearly on cooldown, above the Holy Light for low health (ACTION_MEDIUM_HEAL + 5).
+    triggers.push_back(new TriggerNode("holy shock pvp", { NextAction("holy shock on party", ACTION_MEDIUM_HEAL + 6) }));
     triggers.push_back(new TriggerNode("beacon of light on pvp partner",
                                        { NextAction("beacon of light on pvp partner", ACTION_MEDIUM_HEAL + 8) }));
     triggers.push_back(new TriggerNode("sacred shield on pvp target",

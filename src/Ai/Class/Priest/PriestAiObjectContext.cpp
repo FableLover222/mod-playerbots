@@ -105,6 +105,13 @@ public:
         creators["chastise"] = &PriestTriggerFactoryInternal::chastise;
         creators["silence"] = &PriestTriggerFactoryInternal::silence;
         creators["silence on enemy healer"] = &PriestTriggerFactoryInternal::silence_on_enemy_healer;
+        creators["pvp shield pressured member"] = &PriestTriggerFactoryInternal::pvp_shield_pressured_member;
+        creators["pvp psychic scream"] = &PriestTriggerFactoryInternal::pvp_psychic_scream;
+        creators["pvp fear ward"] = &PriestTriggerFactoryInternal::pvp_fear_ward;
+        creators["pvp offensive dispel"] = &PriestTriggerFactoryInternal::pvp_offensive_dispel;
+        creators["pvp mass dispel immunity"] = &PriestTriggerFactoryInternal::pvp_mass_dispel_immunity;
+        creators["pvp psychic horror"] = &PriestTriggerFactoryInternal::pvp_psychic_horror;
+        creators["pvp dispersion controlled"] = &PriestTriggerFactoryInternal::pvp_dispersion_controlled;
         creators["shadowfiend"] = &PriestTriggerFactoryInternal::shadowfiend;
         creators["mind sear channel check"] = &PriestTriggerFactoryInternal::mind_sear_channel_check;
     }
@@ -145,6 +152,13 @@ private:
     static Trigger* holy_fire(PlayerbotAI* botAI) { return new HolyFireTrigger(botAI); }
     static Trigger* shadowfiend(PlayerbotAI* botAI) { return new ShadowfiendTrigger(botAI); }
     static Trigger* silence_on_enemy_healer(PlayerbotAI* botAI) { return new SilenceEnemyHealerTrigger(botAI); }
+    static Trigger* pvp_shield_pressured_member(PlayerbotAI* botAI) { return new PvpShieldPressuredTrigger(botAI); }
+    static Trigger* pvp_psychic_scream(PlayerbotAI* botAI) { return new PvpPsychicScreamTrigger(botAI); }
+    static Trigger* pvp_fear_ward(PlayerbotAI* botAI) { return new PvpFearWardTrigger(botAI); }
+    static Trigger* pvp_offensive_dispel(PlayerbotAI* botAI) { return new PvpOffensiveDispelTrigger(botAI); }
+    static Trigger* pvp_mass_dispel_immunity(PlayerbotAI* botAI) { return new PvpMassDispelImmunityTrigger(botAI); }
+    static Trigger* pvp_psychic_horror(PlayerbotAI* botAI) { return new PvpPsychicHorrorTrigger(botAI); }
+    static Trigger* pvp_dispersion_controlled(PlayerbotAI* botAI) { return new PvpDispersionControlledTrigger(botAI); }
     static Trigger* silence(PlayerbotAI* botAI) { return new SilenceTrigger(botAI); }
     static Trigger* chastise(PlayerbotAI* botAI) { return new ChastiseTrigger(botAI); }
     static Trigger* binding_heal(PlayerbotAI* botAI) { return new BindingHealTrigger(botAI); }
@@ -237,6 +251,12 @@ public:
         creators["divine hymn"] = &PriestAiObjectContextInternal::divine_hymn;
         creators["mind sear"] = &PriestAiObjectContextInternal::mind_sear;
         creators["guardian spirit on party"] = &PriestAiObjectContextInternal::guardian_spirit_on_party;
+        creators["power word: shield on pressured"] = &PriestAiObjectContextInternal::power_word_shield_on_pressured;
+        creators["psychic scream peel"] = &PriestAiObjectContextInternal::psychic_scream_peel;
+        creators["fear ward"] = &PriestAiObjectContextInternal::fear_ward;
+        creators["dispel magic on enemy"] = &PriestAiObjectContextInternal::dispel_magic_on_enemy;
+        creators["mass dispel on immune"] = &PriestAiObjectContextInternal::mass_dispel_on_immune;
+        creators["psychic horror on melee"] = &PriestAiObjectContextInternal::psychic_horror_on_melee;
     }
 
 private:
@@ -328,6 +348,12 @@ private:
     static Action* pain_suppression_on_party(PlayerbotAI* botAI) { return new CastPainSuppressionProtectAction(botAI); }
     static Action* pain_suppression(PlayerbotAI* botAI) { return new CastPainSuppressionAction(botAI); }
     static Action* mass_dispel(PlayerbotAI* botAI) { return new CastMassDispelAction(botAI); }
+    static Action* power_word_shield_on_pressured(PlayerbotAI* botAI) { return new CastPowerWordShieldOnPressuredAction(botAI); }
+    static Action* psychic_scream_peel(PlayerbotAI* botAI) { return new CastPsychicScreamPeelAction(botAI); }
+    static Action* fear_ward(PlayerbotAI* botAI) { return new CastFearWardAction(botAI); }
+    static Action* dispel_magic_on_enemy(PlayerbotAI* botAI) { return new CastDispelMagicOnEnemyAction(botAI); }
+    static Action* mass_dispel_on_immune(PlayerbotAI* botAI) { return new CastMassDispelOnImmuneAction(botAI); }
+    static Action* psychic_horror_on_melee(PlayerbotAI* botAI) { return new CastPsychicHorrorOnMeleeAction(botAI); }
     static Action* shadowfiend(PlayerbotAI* botAI) { return new CastShadowfiendAction(botAI); }
     static Action* shadow_word_death(PlayerbotAI* botAI) { return new CastShadowWordDeathAction(botAI); }
     static Action* chastise(PlayerbotAI* botAI) { return new CastChastiseAction(botAI); }

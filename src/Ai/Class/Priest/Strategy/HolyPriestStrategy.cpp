@@ -115,6 +115,10 @@ void HolyHealPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     GenericPriestStrategy::InitTriggers(triggers);
 
+    // PvP only: shield whoever the enemy players are hitting before the damage lands (Weakened Soul aware).
+    triggers.push_back(new TriggerNode("pvp shield pressured member",
+                                       { NextAction("power word: shield on pressured", ACTION_MEDIUM_HEAL + 6) }));
+
     triggers.push_back(
         new TriggerNode(
             "group heal setting",

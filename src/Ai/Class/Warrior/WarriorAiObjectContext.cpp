@@ -101,6 +101,11 @@ public:
         // creators["slam"] = &WarriorTriggerFactoryInternal::slam;
         creators["vigilance"] = &WarriorTriggerFactoryInternal::vigilance;
         creators["shattering throw trigger"] = &WarriorTriggerFactoryInternal::shattering_throw_trigger;
+        creators["pvp pummel"] = &WarriorTriggerFactoryInternal::pvp_pummel;
+        creators["pvp pummel on enemy healer"] = &WarriorTriggerFactoryInternal::pvp_pummel_on_enemy_healer;
+        creators["pvp intercept"] = &WarriorTriggerFactoryInternal::pvp_intercept;
+        creators["pvp hamstring"] = &WarriorTriggerFactoryInternal::pvp_hamstring;
+        creators["pvp disarm"] = &WarriorTriggerFactoryInternal::pvp_disarm;
     }
 
 private:
@@ -170,6 +175,11 @@ private:
     // static Trigger* slam(PlayerbotAI* botAI) { return new SlamTrigger(botAI); }
     static Trigger* vigilance(PlayerbotAI* botAI) { return new VigilanceTrigger(botAI); }
     static Trigger* shattering_throw_trigger(PlayerbotAI* botAI) { return new ShatteringThrowTrigger(botAI); }
+    static Trigger* pvp_pummel(PlayerbotAI* botAI) { return new PvpPummelTrigger(botAI); }
+    static Trigger* pvp_pummel_on_enemy_healer(PlayerbotAI* botAI) { return new PvpPummelOnEnemyHealerTrigger(botAI); }
+    static Trigger* pvp_intercept(PlayerbotAI* botAI) { return new PvpInterceptTrigger(botAI); }
+    static Trigger* pvp_hamstring(PlayerbotAI* botAI) { return new PvpHamstringTrigger(botAI); }
+    static Trigger* pvp_disarm(PlayerbotAI* botAI) { return new PvpDisarmTrigger(botAI); }
 };
 
 class WarriorAiObjectContextInternal : public NamedObjectContext<Action>
@@ -241,6 +251,11 @@ public:
         creators["shattering throw"] = &WarriorAiObjectContextInternal::shattering_throw;
         creators["vigilance"] = &WarriorAiObjectContextInternal::vigilance;
         creators["enraged regeneration"] = &WarriorAiObjectContextInternal::enraged_regeneration;
+        creators["pvp pummel"] = &WarriorAiObjectContextInternal::pvp_pummel;
+        creators["pvp pummel on enemy healer"] = &WarriorAiObjectContextInternal::pvp_pummel_on_enemy_healer;
+        creators["pvp intercept"] = &WarriorAiObjectContextInternal::pvp_intercept;
+        creators["pvp hamstring"] = &WarriorAiObjectContextInternal::pvp_hamstring;
+        creators["pvp disarm"] = &WarriorAiObjectContextInternal::pvp_disarm;
     }
 
 private:
@@ -312,6 +327,14 @@ private:
     static Action* bladestorm(PlayerbotAI* botAI) { return new CastBladestormAction(botAI); }
     static Action* vigilance(PlayerbotAI* botAI) { return new CastVigilanceAction(botAI); }
     static Action* enraged_regeneration(PlayerbotAI* botAI) { return new CastEnragedRegenerationAction(botAI); }
+    static Action* pvp_pummel(PlayerbotAI* botAI) { return new CastPvpPummelAction(botAI); }
+    static Action* pvp_pummel_on_enemy_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpPummelOnEnemyHealerAction(botAI);
+    }
+    static Action* pvp_intercept(PlayerbotAI* botAI) { return new CastPvpInterceptAction(botAI); }
+    static Action* pvp_hamstring(PlayerbotAI* botAI) { return new CastPvpHamstringAction(botAI); }
+    static Action* pvp_disarm(PlayerbotAI* botAI) { return new CastPvpDisarmAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> WarriorAiObjectContext::sharedStrategyContexts;

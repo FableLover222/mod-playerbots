@@ -95,6 +95,11 @@ public:
         creators["silencing shot on enemy healer"] = &HunterTriggerFactoryInternal::silencing_shot_on_enemy_healer;
         creators["intimidation"] = &HunterTriggerFactoryInternal::intimidation;
         creators["volley channel check"] = &HunterTriggerFactoryInternal::volley_channel_check;
+        creators["scatter freezing arrow"] = &HunterTriggerFactoryInternal::scatter_freezing_arrow;
+        creators["hunter pvp melee"] = &HunterTriggerFactoryInternal::hunter_pvp_melee;
+        creators["hunter kite melee"] = &HunterTriggerFactoryInternal::hunter_kite_melee;
+        creators["pvp master's call"] = &HunterTriggerFactoryInternal::pvp_masters_call;
+        creators["pvp viper sting"] = &HunterTriggerFactoryInternal::pvp_viper_sting;
     }
 
 private:
@@ -135,6 +140,11 @@ private:
     }
     static Trigger* intimidation(PlayerbotAI* botAI) { return new IntimidationTrigger(botAI); }
     static Trigger* volley_channel_check(PlayerbotAI* botAI) { return new VolleyChannelCheckTrigger(botAI); }
+    static Trigger* scatter_freezing_arrow(PlayerbotAI* botAI) { return new ScatterFreezingArrowTrigger(botAI); }
+    static Trigger* hunter_pvp_melee(PlayerbotAI* botAI) { return new HunterPvpMeleeTrigger(botAI); }
+    static Trigger* hunter_kite_melee(PlayerbotAI* botAI) { return new HunterKiteTrigger(botAI); }
+    static Trigger* pvp_masters_call(PlayerbotAI* botAI) { return new MastersCallPvpTrigger(botAI); }
+    static Trigger* pvp_viper_sting(PlayerbotAI* botAI) { return new ViperStingPvpTrigger(botAI); }
 };
 
 class HunterAiObjectContextInternal : public NamedObjectContext<Action>
@@ -201,6 +211,12 @@ public:
         creators["explosive shot rank 2"] = &HunterAiObjectContextInternal::explosive_shot_rank_2;
         creators["explosive shot rank 1"] = &HunterAiObjectContextInternal::explosive_shot_rank_1;
         creators["intimidation"] = &HunterAiObjectContextInternal::intimidation;
+        creators["freezing arrow on scattered"] = &HunterAiObjectContextInternal::freezing_arrow_on_scattered;
+        creators["viper sting on healer"] = &HunterAiObjectContextInternal::viper_sting_on_healer;
+        creators["wing clip on melee"] = &HunterAiObjectContextInternal::wing_clip_on_melee;
+        creators["disengage from melee"] = &HunterAiObjectContextInternal::disengage_from_melee;
+        creators["master's call"] = &HunterAiObjectContextInternal::masters_call;
+        creators["hunter kite"] = &HunterAiObjectContextInternal::hunter_kite;
     }
 
 private:
@@ -262,6 +278,12 @@ private:
     static Action* explosive_shot_rank_2(PlayerbotAI* botAI) { return new CastExplosiveShotRank2Action(botAI); }
     static Action* explosive_shot_rank_1(PlayerbotAI* botAI) { return new CastExplosiveShotRank1Action(botAI); }
     static Action* intimidation(PlayerbotAI* botAI) { return new CastIntimidationAction(botAI); }
+    static Action* freezing_arrow_on_scattered(PlayerbotAI* botAI) { return new CastFreezingArrowOnScatteredAction(botAI); }
+    static Action* viper_sting_on_healer(PlayerbotAI* botAI) { return new CastViperStingOnHealerAction(botAI); }
+    static Action* wing_clip_on_melee(PlayerbotAI* botAI) { return new CastWingClipOnMeleeAction(botAI); }
+    static Action* disengage_from_melee(PlayerbotAI* botAI) { return new CastDisengageFromMeleeAction(botAI); }
+    static Action* masters_call(PlayerbotAI* botAI) { return new CastMastersCallAction(botAI); }
+    static Action* hunter_kite(PlayerbotAI* botAI) { return new HunterKiteAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> HunterAiObjectContext::sharedStrategyContexts;

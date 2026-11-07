@@ -12,6 +12,8 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "Pet.h"
+#include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "TargetValue.h"
 
@@ -170,3 +172,118 @@ bool VolleyChannelCheckTrigger::IsActive()
 
     return false;
 }
+
+// ---- PvP -------------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float HUNTER_PVP_MELEE_RANGE = 5.0f;
+constexpr float HUNTER_KITE_RANGE = 12.0f;
+constexpr float MASTERS_CALL_THREAT_RANGE = 10.0f;
+constexpr float FREEZING_ARROW_RANGE = 35.0f;
+constexpr int32 SCATTER_MIN_REMAINING_MS = 1000;  // the arrow flies and the trap arms inside the disorient
+constexpr float VIPER_STING_RANGE = 35.0f;
+constexpr float VIPER_STING_MIN_TARGET_MANA = 30.0f;
+
+bool KnowsReadySpell(PlayerbotAI* botAI, std::string const& name)
+{
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && !botAI->GetBot()->HasSpellCooldown(spellId);
+}
+
+// First enemy player from "nearest enemy players" within `range` and line of sight that `accept` takes.
+template <typename Accept>
+Unit* FindEnemyPlayer(PlayerbotAI* botAI, float range, Accept accept)
+{
+    Player* bot = botAI->GetBot();
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !unit->IsPlayer() || !unit->IsInWorld() ||
+            unit->GetMapId() != bot->GetMapId() || bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit))
+            continue;
+
+        if (accept(unit))
+            return unit;
+    }
+
+    return nullptr;
+}
+}  // namespace
+
+bool TargetRemoveMagicTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return TargetAuraDispelTrigger::IsActive();
+
+    Unit* target = GetTarget();
+    return target && target->IsPlayer() && ai::pvp::FindHighValueMagicBuff(target, false);
+}
+
+Unit* FindScatteredForFreezingArrow(PlayerbotAI* botAI)
+{
+    if (!ai::pvp::IsInPvpCombat(botAI->GetBot()) || !KnowsReadySpell(botAI, "freezing arrow"))
+        return nullptr;
+
+    return FindEnemyPlayer(botAI, FREEZING_ARROW_RANGE, [botAI](Unit* unit)
+                           {
+                               Aura* scatter = botAI->GetAura("scatter shot", unit, true);
+                               return scatter && scatter->GetDuration() >= SCATTER_MIN_REMAINING_MS &&
+                                      ai::pvp::DrAllows(unit, DIMINISHING_DISORIENT);
+                           });
+}
+
+Unit* FindPvpViperStingTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "viper sting"))
+        return nullptr;
+
+    // Not the current target: the hunter keeps Serpent Sting there (one sting per hunter on a target).
+    Unit* current = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    return FindEnemyPlayer(botAI, VIPER_STING_RANGE, [botAI, current](Unit* unit)
+                           {
+                               Player* enemy = unit->ToPlayer();
+                               return enemy && unit != current && enemy->getPowerType() == POWER_MANA &&
+                                      enemy->GetPowerPct(POWER_MANA) >= VIPER_STING_MIN_TARGET_MANA &&
+                                      PlayerbotAI::IsHeal(enemy) &&
+                                      !botAI->HasAura("viper sting", unit, false, true);
+                           });
+}
+
+bool ScatterFreezingArrowTrigger::IsActive() { return FindScatteredForFreezingArrow(botAI) != nullptr; }
+
+bool HunterPvpMeleeTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_PVP_MELEE_RANGE);
+    return melee && !ai::pvp::IsHardControlled(melee);
+}
+
+bool HunterKiteTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
+}
+
+bool MastersCallPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "master's call"))
+        return false;
+
+    Pet* pet = bot->GetPet();
+    if (!pet || !pet->IsAlive())
+        return false;
+
+    if (!bot->HasRootAura() && !bot->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, MASTERS_CALL_THREAT_RANGE) != nullptr;
+}
+
+bool ViperStingPvpTrigger::IsActive() { return FindPvpViperStingTarget(botAI) != nullptr; }

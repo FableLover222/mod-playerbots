@@ -99,4 +99,7 @@ void ElementalShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvP only (the finder checks ai::pvp::IsInPvpCombat): snare a melee on the bot, above Thunderstorm (19).
+    triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 20.0f) }));
 }
