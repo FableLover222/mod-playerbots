@@ -5310,6 +5310,26 @@ bool ArenaTactics::Execute(Event /*event*/)
                 return MoveTo(bg->GetMapId(), cx, cy, cz, false, true);
         }
 
+        // LoS chase (restored from the pre-0005 upstream block): without it two caster teams stand
+        // behind pillars and the match times out (bench: warlock+shadow mirrors, 6/12 timeouts
+        // with zero casts). Melee already in range does not need it.
+        if (!bot->IsWithinMeleeRange(kill))
+        {
+            bool losBlocked =
+                !bot->IsWithinLOSInMap(kill) || fabs(bot->GetPositionZ() - kill->GetPositionZ()) > 5.0f;
+            if (losBlocked)
+            {
+                PathGenerator path(bot);
+                path.CalculatePath(kill->GetPositionX(), kill->GetPositionY(), kill->GetPositionZ(), false);
+                if (path.GetPathType() != PATHFIND_NOPATH)
+                {
+                    bot->CastStop();
+                    return MoveTo(kill->GetMapId(), kill->GetPositionX() + frand(-1, +1),
+                                  kill->GetPositionY() + frand(-1, +1), kill->GetPositionZ(), false, true);
+                }
+            }
+        }
+
         if (!bot->IsInCombat())
             bot->Attack(kill, bot->IsWithinMeleeRange(kill) || !PlayerbotAI::IsRanged(bot));
 

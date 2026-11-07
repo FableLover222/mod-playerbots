@@ -171,7 +171,8 @@ Unit* ArenaKillTargetValue::Calculate()
     if (!bg || !bg->isArena())
         return nullptr;
 
-    return TargetModeFor(bot) == 1 ? CalculateCompAware(bg) : CalculateHealerFirst(bg);
+    uint8 mode = TargetModeFor(bot);
+    return mode == 0 ? CalculateHealerFirst(bg) : CalculateCompAware(bg, mode == 2);
 }
 
 ArenaKillTargetValue::TargetModeHook ArenaKillTargetValue::targetModeHook = nullptr;
@@ -189,7 +190,7 @@ uint8 ArenaKillTargetValue::TargetModeFor(Player* bot)
     return cfg;
 }
 
-Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg)
+Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg, bool armorFirst)
 {
     static float const executePct = sConfigMgr->GetOption<float>("ArenaCoord.ExecutePct", 30.0f);
     static float const healerLowPct = sConfigMgr->GetOption<float>("ArenaCoord.HealerLowPct", 40.0f);
@@ -223,7 +224,10 @@ Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg)
         bool healer = IsHealerSpec(enemy);
         uint8 exec = hp <= executePct ? 0 : 1;
         uint8 role = (healer && anyDps && hp > healerLowPct) ? 1 : 0;
-        RankKey key{HasTurtleAura(enemy), exec, role, SquishRank(enemy->getClass()), enemy->GetGUID()};
+        // Mode 2 (armorFirst): squishiest first, role only breaks armor ties (DPS before healer).
+        RankKey key = armorFirst
+                          ? RankKey{HasTurtleAura(enemy), exec, SquishRank(enemy->getClass()), uint8(healer ? 1 : 0), enemy->GetGUID()}
+                          : RankKey{HasTurtleAura(enemy), exec, role, SquishRank(enemy->getClass()), enemy->GetGUID()};
         if (!best || key < bestKey)
         {
             best = enemy;

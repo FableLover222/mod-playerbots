@@ -44,7 +44,8 @@ public:
     // worldserver restart, `.reload config` does not re-read them.
     static std::vector<uint32> ParseBands(char const* key, std::vector<uint32> const& defaults);
 
-    // Target selection mode: 0 = healer first (original patch 0005), 1 = composition-aware
+    // Target selection mode: 0 = healer first (original patch 0005), 2 = armor first (role breaks
+    // ties, DPS before healer, + execute), 1 = composition-aware
     // (vs a healer comp kill a DPS and hit the healer only when it is low; execute anything
     // under ArenaCoord.ExecutePct). Optional per-bot hook set by another module (mod-bot-tactics);
     // a negative result or no hook => config ArenaCoord.TargetMode. The mode must be the same
@@ -55,7 +56,7 @@ public:
 
 private:
     Unit* CalculateHealerFirst(Battleground* bg);
-    Unit* CalculateCompAware(Battleground* bg);
+    Unit* CalculateCompAware(Battleground* bg, bool armorFirst);
 };
 
 #endif
