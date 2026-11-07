@@ -164,6 +164,11 @@ public:
     uint32 GetTradeDiscount(Player* bot, Player* master);
     void Refresh(Player* bot);
     void RandomTeleportForLevel(Player* bot);
+    // Thread-safe: callable from map-update threads; the teleport runs later on the world thread
+    // (UpdateAIInternal). Map threads must not teleport cross-map or read other maps (crash 2026-11-07).
+    void QueueTeleportForLevel(ObjectGuid guid);
+    std::mutex _teleportQueueLock;
+    std::vector<ObjectGuid> _teleportQueue;
     void RandomTeleportGrindForLevel(Player* bot);
     void RandomTeleportForRpg(Player* bot);
     uint32 GetMaxAllowedBotCount();

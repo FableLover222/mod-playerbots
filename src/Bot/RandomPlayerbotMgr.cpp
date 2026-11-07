@@ -284,6 +284,18 @@ void RandomPlayerbotMgr::LogPlayerLocation()
 
 void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 {
+    {
+        std::vector<ObjectGuid> queued;
+        {
+            std::lock_guard<std::mutex> lock(_teleportQueueLock);
+            queued.swap(_teleportQueue);
+        }
+        for (ObjectGuid const& g : queued)
+            if (Player* qb = ObjectAccessor::FindPlayer(g))
+                if (qb->IsInWorld() && !qb->IsBeingTeleported() && qb->IsAlive() && !qb->IsInCombat() && !qb->InBattleground())
+                    RandomTeleportForLevel(qb);
+    }
+
     if (totalPmo)
         totalPmo->finish();
 
@@ -1992,6 +2004,12 @@ void RandomPlayerbotMgr::InitArenaTeams()
              RandomPlayerbotFactory::GetBotArenaTeamCount(ARENA_TYPE_5v5), sPlayerbotAIConfig.RandomBotArenaTeam5v5Count);
 }
 
+void RandomPlayerbotMgr::QueueTeleportForLevel(ObjectGuid guid)
+{
+    std::lock_guard<std::mutex> lock(_teleportQueueLock);
+    _teleportQueue.push_back(guid);
+}
+
 void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
 {
     if (bot->InBattleground())
@@ -2079,7 +2097,33 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
         if (playerMaps.find(loc.GetMapId()) == playerMaps.end())
             continue;
 
-        uint32 zoneId = sMapMgr->GetZoneId(PHASEMASK_NORMAL, loc);
+        // Thread safety: this runs on the bot's map-update thread (e.g. AutoMaintenanceOnLevelupAction).
+        // Computing the zone of a point on ANOTHER map walks that map's dynamic collision tree while
+        // its own thread updates it -> access violation (crash 2026-11-07 20:16 in
+        // DynamicMapTree::GetAreaAndLiquidData). Compute only for the bot's own map (owned by this
+        // thread) and cache; points on other maps use the cache or are skipped until known.
+        uint32 zoneId = 0;
+        {
+            static std::mutex zoneCacheLock;
+            static std::unordered_map<uint64, uint32> zoneCache;
+            uint64 key = (uint64(loc.GetMapId()) << 48) ^ (uint64(uint32(int32(loc.GetPositionX()))) << 24) ^
+                         uint64(uint32(int32(loc.GetPositionY())) & 0xFFFFFF);
+            {
+                std::lock_guard<std::mutex> lock(zoneCacheLock);
+                auto it = zoneCache.find(key);
+                if (it != zoneCache.end())
+                    zoneId = it->second;
+            }
+            if (!zoneId)
+            {
+                if (!bot->IsInWorld() || bot->GetMapId() != loc.GetMapId() || bot->GetMap()->Instanceable())
+                    continue;
+                zoneId = bot->GetMap()->GetZoneId(PHASEMASK_NORMAL, loc.GetPositionX(), loc.GetPositionY(),
+                                                  loc.GetPositionZ());
+                std::lock_guard<std::mutex> lock(zoneCacheLock);
+                zoneCache[key] = zoneId;
+            }
+        }
         if (playerMapZones.find(std::make_pair(loc.GetMapId(), zoneId)) == playerMapZones.end())
             continue;
 

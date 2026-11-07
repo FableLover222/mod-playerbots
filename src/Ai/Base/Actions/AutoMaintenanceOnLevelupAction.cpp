@@ -30,7 +30,7 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
     if (botAI->HasGameClientMaster())
         return;
 
-    sRandomPlayerbotMgr.RandomTeleportForLevel(bot);
+    sRandomPlayerbotMgr.QueueTeleportForLevel(bot->GetGUID());  // map thread: defer to the world thread
     return;
 }
 
