@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "ServerFacade.h"
 #include "Timer.h"
 #include "Unit.h"
@@ -104,6 +105,18 @@ bool CastImmolationAuraAction::isUseful()
         return false;
 
     return bot->IsWithinCombatRange(target, 5.0f);  // 5 yard AoE radius
+}
+
+bool CastWarlockDeathCoilAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    if (ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    Unit* target = GetTarget();
+    return target && target->GetVictim() == bot;
 }
 
 // Checks if the "warlock tank" strategy is active, and if so, prevents the use of Soulshatter

@@ -42,7 +42,9 @@ bool AttackEnemyFlagCarrierAction::isUseful()
                        ServerFacade::instance().GetDistance2d(bot, target), 100.0f))
         return false;
 
-    return PlayerHasFlag::IsCapturingFlag(bot);
+    // Inverted before: in Eye of the Storm (the only other flag BG) the bot capturing the single flag means no enemy can
+    // carry it, so the action was never useful and bots ignored the enemy flag carrier.
+    return !PlayerHasFlag::IsCapturingFlag(bot);
 }
 
 bool AggressiveTargetAction::isUseful()

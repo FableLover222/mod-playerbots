@@ -29,8 +29,6 @@ public:
         creators["frostbolt"] = &frostbolt;
         creators["frostfire bolt"] = &frostfire_bolt;
         creators["scorch"] = &scorch;
-        creators["remove curse"] = &remove_curse;
-        creators["remove curse on party"] = &remove_curse_on_party;
         creators["fireball"] = &fireball;
     }
 
@@ -59,21 +57,6 @@ private:
                               /*C*/ {});
     }
 
-    static ActionNode* remove_curse([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode("remove curse",
-                              /*P*/ {},
-                              /*A*/ { NextAction("remove lesser curse") },
-                              /*C*/ {});
-    }
-
-    static ActionNode* remove_curse_on_party([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode("remove curse on party",
-                              /*P*/ {},
-                              /*A*/ { NextAction("remove lesser curse on party") },
-                              /*C*/ {});
-    }
     static ActionNode* fireball([[maybe_unused]] PlayerbotAI* botAI)
     {
         return new ActionNode("fireball",
@@ -93,11 +76,12 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     RangedCombatStrategy::InitTriggers(triggers);
 
     // Threat Triggers
-    triggers.push_back(new TriggerNode("high threat", { NextAction("mirror image", 60.0f) }));
-    triggers.push_back(new TriggerNode("medium threat", { NextAction("invisibility", 30.0f) }));
+    // "high threat" is not a registered trigger; "medium threat" (2+ mobs on the mage while a tank exists) is.
+    triggers.push_back(new TriggerNode("medium threat", { NextAction("mirror image", 60.0f), NextAction("invisibility", 30.0f) }));
 
     // Defensive Triggers
     triggers.push_back(new TriggerNode("critical health", { NextAction("ice block", 90.0f) }));
+    triggers.push_back(new TriggerNode("blink stunned", { NextAction("blink back", 89.0f) }));
     triggers.push_back(new TriggerNode("low health", { NextAction("mana shield", 85.0f) }));
     triggers.push_back(new TriggerNode("fire ward", { NextAction("fire ward", 90.0f) }));
     triggers.push_back(new TriggerNode("frost ward", { NextAction("frost ward", 90.0f) }));
@@ -124,6 +108,7 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Counterspell / Spellsteal Triggers
     triggers.push_back(new TriggerNode("spellsteal", { NextAction("spellsteal", 40.0f) }));
     triggers.push_back(new TriggerNode("counterspell on enemy healer", { NextAction("counterspell on enemy healer", 40.0f) }));
+    triggers.push_back(new TriggerNode("counterspell", { NextAction("counterspell", 40.0f) }));
 }
 
 void MageCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

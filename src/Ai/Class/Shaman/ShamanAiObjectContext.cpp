@@ -26,6 +26,7 @@ public:
         creators["cure"] = &ShamanStrategyFactoryInternal::cure;
         creators["healer dps"] = &ShamanStrategyFactoryInternal::healer_dps;
         creators["boost"] = &ShamanStrategyFactoryInternal::boost;
+        creators["cc"] = &ShamanStrategyFactoryInternal::cc;
     }
 
 private:
@@ -34,6 +35,7 @@ private:
     static Strategy* cure(PlayerbotAI* botAI) { return new ShamanCureStrategy(botAI); }
     static Strategy* healer_dps(PlayerbotAI* botAI) { return new ShamanHealerDpsStrategy(botAI); }
     static Strategy* boost(PlayerbotAI* botAI) { return new ShamanBoostStrategy(botAI); }
+    static Strategy* cc(PlayerbotAI* botAI) { return new ShamanCcStrategy(botAI); }
 };
 
 class ShamanCombatStrategyFactoryInternal : public NamedObjectContext<Strategy>
@@ -193,6 +195,8 @@ public:
         creators["set windfury totem"] = &ShamanATriggerFactoryInternal::set_windfury_totem;
         creators["set nature resistance totem"] = &ShamanATriggerFactoryInternal::set_nature_resistance_totem;
         creators["set grounding totem"] = &ShamanATriggerFactoryInternal::set_grounding_totem;
+        creators["nature's swiftness active"] = &ShamanATriggerFactoryInternal::natures_swiftness_active;
+        creators["hex"] = &ShamanATriggerFactoryInternal::hex;
     }
 
 private:
@@ -253,6 +257,8 @@ private:
     static Trigger* set_windfury_totem(PlayerbotAI* botAI) { return new SetWindfuryTotemTrigger(botAI); }
     static Trigger* set_nature_resistance_totem(PlayerbotAI* botAI) { return new SetNatureResistanceTotemTrigger(botAI); }
     static Trigger* set_grounding_totem(PlayerbotAI* botAI) { return new SetGroundingTotemTrigger(botAI); }
+    static Trigger* natures_swiftness_active(PlayerbotAI* botAI) { return new ShamanNaturesSwiftnessActiveTrigger(botAI); }
+    static Trigger* hex(PlayerbotAI* botAI) { return new ShamanHexTrigger(botAI); }
 };
 
 class ShamanAiObjectContextInternal : public NamedObjectContext<Action>
@@ -331,6 +337,9 @@ public:
         creators["wrath of air totem"] = &ShamanAiObjectContextInternal::wrath_of_air_totem;
         creators["windfury totem"] = &ShamanAiObjectContextInternal::windfury_totem;
         creators["nature resistance totem"] = &ShamanAiObjectContextInternal::nature_resistance_totem;
+        creators["grounding totem"] = &ShamanAiObjectContextInternal::grounding_totem;
+        creators["nature's swiftness"] = &ShamanAiObjectContextInternal::natures_swiftness;
+        creators["hex"] = &ShamanAiObjectContextInternal::hex;
         creators["set strength of earth totem"] = &ShamanAiObjectContextInternal::set_strength_of_earth_totem;
         creators["set stoneskin totem"] = &ShamanAiObjectContextInternal::set_stoneskin_totem;
         creators["set tremor totem"] = &ShamanAiObjectContextInternal::set_tremor_totem;
@@ -422,6 +431,9 @@ private:
     static Action* wrath_of_air_totem(PlayerbotAI* botAI) { return new CastWrathOfAirTotemAction(botAI); }
     static Action* windfury_totem(PlayerbotAI* botAI) { return new CastWindfuryTotemAction(botAI); }
     static Action* nature_resistance_totem(PlayerbotAI* botAI) { return new CastNatureResistanceTotemAction(botAI); }
+    static Action* grounding_totem(PlayerbotAI* botAI) { return new CastGroundingTotemAction(botAI); }
+    static Action* natures_swiftness(PlayerbotAI* botAI) { return new CastShamanNaturesSwiftnessAction(botAI); }
+    static Action* hex(PlayerbotAI* botAI) { return new CastShamanHexAction(botAI); }
     static Action* set_strength_of_earth_totem(PlayerbotAI* botAI) { return new SetStrengthOfEarthTotemAction(botAI); }
     static Action* set_stoneskin_totem(PlayerbotAI* botAI) { return new SetStoneskinTotemAction(botAI); }
     static Action* set_tremor_totem(PlayerbotAI* botAI) { return new SetTremorTotemAction(botAI); }

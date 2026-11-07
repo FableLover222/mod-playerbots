@@ -85,7 +85,7 @@ class WaterWalkingOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
     WaterWalkingOnPartyTrigger(PlayerbotAI* botAI)
-        : BuffOnPartyTrigger(botAI, "water walking on party", 4 * IN_MILLISECONDS) {}
+        : BuffOnPartyTrigger(botAI, "water walking", 4 * IN_MILLISECONDS) {}
 
     bool IsActive() override;
 };
@@ -94,24 +94,36 @@ class WaterBreathingOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
     WaterBreathingOnPartyTrigger(PlayerbotAI* botAI)
-        : BuffOnPartyTrigger(botAI, "water breathing on party", 4 * IN_MILLISECONDS) {}
+        : BuffOnPartyTrigger(botAI, "water breathing", 4 * IN_MILLISECONDS) {}
 
     bool IsActive() override;
 };
 
 // Boost Triggers
 
+// Skip while the caster still has the lockout debuff: the cast would burn the cooldown without buffing the bot.
 class HeroismTrigger : public BoostTrigger
 {
 public:
     HeroismTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "heroism") {}
+    bool IsActive() override { return BoostTrigger::IsActive() && !botAI->HasAura("exhaustion", bot); }
 };
 
 class BloodlustTrigger : public BoostTrigger
 {
 public:
     BloodlustTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "bloodlust") {}
+    bool IsActive() override { return BoostTrigger::IsActive() && !botAI->HasAura("sated", bot); }
 };
+
+class ShamanNaturesSwiftnessActiveTrigger : public HasAuraTrigger
+{
+public:
+    ShamanNaturesSwiftnessActiveTrigger(PlayerbotAI* botAI) : HasAuraTrigger(botAI, "nature's swiftness") {}
+    bool IsActive() override { return botAI->HasAura("nature's swiftness", bot); }
+};
+
+CC_TRIGGER(ShamanHexTrigger, "hex");
 
 class ElementalMasteryTrigger : public BuffTrigger
 {

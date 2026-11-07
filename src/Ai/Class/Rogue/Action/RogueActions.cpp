@@ -17,10 +17,15 @@ constexpr uint32 BG_WS_SPELL_WARSONG_FLAG = 23333;
 constexpr uint32 BG_WS_SPELL_SILVERWING_FLAG = 23335;
 constexpr uint32 BG_EY_NETHERSTORM_FLAG_SPELL = 34976;
 constexpr uint32 SPELL_MASTER_POISONER_RANK_3 = 58410;
+constexpr uint32 SPELL_STEALTH = 1784;
 }
 
 bool CastStealthAction::isUseful()
 {
+    // Already stealthed: recasting is pointless (and in combat the "enemy out of melee" trigger kept retrying it).
+    if (bot->HasAura(SPELL_STEALTH))
+        return false;
+
     Unit* target = AI_VALUE(Unit*, "current target");
     if (target && bot->GetDistance(target) >= sPlayerbotAIConfig.SpellDistance)
         return false;
@@ -29,9 +34,11 @@ bool CastStealthAction::isUseful()
 
 bool CastStealthAction::isPossible()
 {
-    // do not use with WSG flag or EYE flag
+    // do not use with WSG flag or EYE flag. CastBuffSpellAction::isPossible() adds the real can-cast check
+    // (cooldown, not in combat); without it the action was "possible" in combat and failed every tick.
     return !bot->HasAura(BG_WS_SPELL_WARSONG_FLAG) && !bot->HasAura(BG_WS_SPELL_SILVERWING_FLAG) &&
-           !bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL);
+           !bot->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL) &&
+           CastBuffSpellAction::isPossible();
 }
 
 bool UnstealthAction::Execute(Event /*event*/)

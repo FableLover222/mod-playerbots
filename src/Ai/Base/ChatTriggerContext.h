@@ -106,6 +106,8 @@ public:
         creators["who"] = &ChatTriggerContext::who;
         creators["save mana"] = &ChatTriggerContext::save_mana;
         creators["max dps"] = &ChatTriggerContext::max_dps;
+        creators["naxx"] = &ChatTriggerContext::naxx;
+        creators["bwl"] = &ChatTriggerContext::bwl;
         creators["attackers"] = &ChatTriggerContext::attackers;
         creators["target"] = &ChatTriggerContext::target;
         creators["target me"] = &ChatTriggerContext::target_me;
@@ -187,6 +189,8 @@ private:
     static Trigger* target(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "target"); }
     static Trigger* target_me(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "target me"); }
     static Trigger* max_dps(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "max dps"); }
+    static Trigger* naxx(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "naxx"); }
+    static Trigger* bwl(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "bwl"); }
     static Trigger* save_mana(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "save mana"); }
     static Trigger* who(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "who"); }
     static Trigger* summon(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "summon"); }

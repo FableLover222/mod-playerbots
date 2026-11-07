@@ -44,7 +44,8 @@ private:
         return new ActionNode(
             "piercing howl",
             /*P*/ {},
-            /*A*/ { NextAction("mocking blow") },
+            // Straight to Hamstring: Mocking Blow (a taunt, no snare) used to be tried first and wasted the snare GCD.
+            /*A*/ { NextAction("hamstring") },
             /*C*/ {}
         );
     }

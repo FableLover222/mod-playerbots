@@ -14,6 +14,7 @@
 #include "SpellAuraEffects.h"
 #include "TargetValue.h"
 #include "Value.h"
+#include "PvpUtils.h"
 
 bool NoManaGemTrigger::IsActive()
 {
@@ -42,7 +43,9 @@ bool ArcaneIntellectTrigger::IsActive()
 bool MageArmorTrigger::IsActive()
 {
     Unit* target = GetTarget();
-    return botAI->HasSpell("mage armor") && !botAI->HasAura("mage armor", target) &&
+    // Below level 34 there is no Mage Armor: the action falls back to Ice Armor, then Frost Armor.
+    bool knowsArmor = botAI->HasSpell("mage armor") || botAI->HasSpell("ice armor") || botAI->HasSpell("frost armor");
+    return knowsArmor && !botAI->HasAura("mage armor", target) &&
            !botAI->HasAura("ice armor", target) && !botAI->HasAura("frost armor", target) &&
            !botAI->HasAura("molten armor", target);
 }
@@ -50,7 +53,10 @@ bool MageArmorTrigger::IsActive()
 bool MoltenArmorTrigger::IsActive()
 {
     Unit* target = GetTarget();
-    return botAI->HasSpell("molten armor") && !botAI->HasAura("molten armor", target) &&
+    // Below level 62 there is no Molten Armor: the action falls back to Mage, Ice, then Frost Armor.
+    bool knowsArmor = botAI->HasSpell("molten armor") || botAI->HasSpell("mage armor") ||
+                      botAI->HasSpell("ice armor") || botAI->HasSpell("frost armor");
+    return knowsArmor && !botAI->HasAura("molten armor", target) &&
            !botAI->HasAura("ice armor", target) && !botAI->HasAura("frost armor", target) &&
            !botAI->HasAura("mage armor", target);
 }
@@ -165,6 +171,21 @@ bool BlizzardChannelCheckTrigger::IsActive()
         spell && BLIZZARD_SPELL_IDS.count(spell->m_spellInfo->Id))
     {
         return !HasEnoughAoeTargets(botAI, bot->GetPosition(), sPlayerbotAIConfig.SightDistance, minEnemies);
+    }
+
+    return false;
+}
+
+bool BlinkStunnedTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || !bot->HasAuraType(SPELL_AURA_MOD_STUN))
+        return false;
+
+    // Only worth the cooldown when someone is actually on the mage.
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker && attacker->IsAlive() && bot->GetExactDist2d(attacker) <= BLINK_STUNNED_ATTACKER_RANGE)
+            return true;
     }
 
     return false;

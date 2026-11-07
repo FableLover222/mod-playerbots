@@ -113,7 +113,9 @@ public:
 
     bool IsActive() override
     {
-        return botAI->HasAura("lock and load", botAI->GetBot());
+        // checkDuration=true skips the permanent passive talent aura, which is also named "Lock and Load";
+        // without it the trigger was always active for a talented Survival hunter.
+        return botAI->HasAura("lock and load", botAI->GetBot(), false, false, -1, true);
     }
 };
 
@@ -141,6 +143,12 @@ class SilencingShotTrigger : public InterruptSpellTrigger
 {
 public:
     SilencingShotTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "silencing shot") {}
+};
+
+class SilencingShotOnEnemyHealerTrigger : public InterruptEnemyHealerTrigger
+{
+public:
+    SilencingShotOnEnemyHealerTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "silencing shot") {}
 };
 
 // DoT/Debuff Triggers

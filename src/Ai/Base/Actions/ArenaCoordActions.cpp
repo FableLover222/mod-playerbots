@@ -7,6 +7,7 @@
 #include "ArenaCoordActions.h"
 
 #include <algorithm>
+#include <limits>
 
 #include "ArenaCoordValues.h"
 #include "Battleground.h"
@@ -18,6 +19,9 @@
 #include "Playerbots.h"
 #include "SharedDefines.h"
 #include "SpellAuraDefines.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
+#include "Timer.h"
 #include "WorldPacket.h"
 
 namespace
@@ -130,5 +134,95 @@ bool ArenaPvpTrinketAction::Execute(Event /*event*/)
     bot->GetSession()->HandleUseItemOpcode(packet);
 
     LOG_DEBUG("playerbots", "[ArenaCoord] {} trinkets out of CC (sharp={})", bot->GetName(), sharp);
+    return true;
+}
+
+namespace
+{
+// Battleground flag auras: Warsong Flag (23333, Horde flag held by Alliance), Silverwing Flag (23335), Netherstorm
+// Flag (34976, Eye of the Storm).
+bool CarriesFlag(Player* p) { return p->HasAura(23333) || p->HasAura(23335) || p->HasAura(34976); }
+
+// Every Man for Himself shares its 2-min cooldown with the medallion. The core only mirrors category cooldowns onto
+// spells the player knows, so the item spell (42292) never shows it: check EMFH itself.
+constexpr uint32 SPELL_EVERY_MAN_FOR_HIMSELF = 59752;
+}  // namespace
+
+bool PvpTrinketAction::isUseful()
+{
+    // Arenas keep ArenaPvpTrinketAction's team-aware logic.
+    return !bot->InArena() && IsCCd(bot) && FindPvpTrinket(bot) != nullptr;
+}
+
+bool PvpTrinketAction::Execute(Event /*event*/)
+{
+    if (bot->InArena())
+        return false;
+
+    if (bot->HasSpell(SPELL_EVERY_MAN_FOR_HIMSELF) && bot->HasSpellCooldown(SPELL_EVERY_MAN_FOR_HIMSELF))
+        return false;
+
+    // A refused use (shared cooldown, CC the medallion cannot break) leaves nothing on the bot to see, so do not resend
+    // the packet every tick.
+    uint32 const now = getMSTime();
+    if (lastAttemptMs && getMSTimeDiff(lastAttemptMs, now) < 2 * uint32(IN_MILLISECONDS))
+        return false;
+
+    // Only control applied by a player (or a player's pet, guardian or totem). Longest remaining duration decides.
+    bool fromPlayer = false;
+    int32 longestRemainingMs = 0;
+    int32 heldMs = 0;
+    for (AuraType type : {SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_CHARM})
+    {
+        for (AuraEffect const* eff : bot->GetAuraEffectsByType(type))
+        {
+            Unit* caster = eff ? eff->GetCaster() : nullptr;
+            if (!caster || caster == bot || !caster->GetCharmerOrOwnerPlayerOrPlayerItself())
+                continue;
+
+            fromPlayer = true;
+            Aura const* aura = eff->GetBase();
+            int32 const remaining = aura->GetDuration() < 0 ? std::numeric_limits<int32>::max() : aura->GetDuration();
+            if (remaining >= longestRemainingMs)
+            {
+                longestRemainingMs = remaining;
+                heldMs = aura->GetMaxDuration() > 0 ? aura->GetMaxDuration() - aura->GetDuration() : 0;
+            }
+        }
+    }
+    if (!fromPlayer)
+        return false;
+
+    bool const matters = bot->GetHealthPct() < 50.0f || CarriesFlag(bot) || longestRemainingMs >= 5 * IN_MILLISECONDS;
+    if (!matters)
+        return false;
+
+    // Human-like reaction: let the CC sit ~0.5 s before breaking it (unless the bot is about to die).
+    if (heldMs < 500 && bot->GetHealthPct() >= 30.0f)
+        return false;
+
+    Item* item = FindPvpTrinket(bot);
+    if (!item)
+        return false;
+
+    lastAttemptMs = now;
+
+    // Same client-equivalent CMSG_USE_ITEM path as ArenaPvpTrinketAction: the core's CheckCast honours the
+    // medallion's usable-while-controlled attributes.
+    uint8 bagIndex = item->GetBagSlot();
+    uint8 slot = item->GetSlot();
+    uint8 castCount = 1;
+    ObjectGuid itemGuid = item->GetGUID();
+    uint32 glyphIndex = 0;
+    uint8 castFlags = 0;
+    uint32 targetFlag = TARGET_FLAG_NONE;
+
+    WorldPacket packet(CMSG_USE_ITEM);
+    packet << bagIndex << slot << castCount << PVP_TRINKET_SPELL << itemGuid << glyphIndex << castFlags;
+    packet << targetFlag << bot->GetPackGUID();
+
+    bot->GetSession()->HandleUseItemOpcode(packet);
+
+    LOG_DEBUG("playerbots", "[PvP] {} trinkets out of player CC ({} ms left)", bot->GetName(), longestRemainingMs);
     return true;
 }

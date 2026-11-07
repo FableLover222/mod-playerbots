@@ -271,7 +271,7 @@ bool GuildManageNearbyAction::Execute(Event /*event*/)
                     bot->Say(line, (bot->GetTeamId() == TEAM_ALLIANCE ? LANG_COMMON : LANG_ORCISH));*/
         }
 
-        if (botAI->DoSpecificAction("guild invite", Event("guild management", guid), true))
+        if (botAI->DoSpecificAction("ginvite", Event("guild management", guid), true))
         {
             if (sPlayerbotAIConfig.InviteChat)
                 return true;

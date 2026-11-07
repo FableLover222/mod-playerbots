@@ -58,7 +58,12 @@ BUFF_ACTION(CastPowerInfusionAction, "power infusion");
 BUFF_PARTY_ACTION(CastPowerInfusionOnPartyAction, "power infusion");
 BUFF_ACTION(CastInnerFocusAction, "inner focus");
 // disc 2.4.3 talents
-BUFF_ACTION(CastPainSuppressionAction, "pain suppression");
+// Pain Suppression (33206) carries SPELL_ATTR5_ALLOW_WHILE_STUNNED: keep it castable on self while stunned.
+class CastPainSuppressionAction : public CastBuffUsableWhileControlledAction
+{
+public:
+    CastPainSuppressionAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "pain suppression") {}
+};
 PROTECT_ACTION(CastPainSuppressionProtectAction, "pain suppression");
 
 // holy
@@ -176,12 +181,11 @@ public:
     bool isUseful() override;
 };
 
-class CastDispersionAction : public CastSpellAction
+// Dispersion (47585) carries SPELL_ATTR5_ALLOW_WHILE_STUNNED | ALLOW_WHILE_FLEEING: keep it usable under stun/fear.
+class CastDispersionAction : public CastBuffUsableWhileControlledAction
 {
 public:
-    CastDispersionAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "dispersion") {}
-
-    virtual std::string const GetTargetName() { return "self target"; }
+    CastDispersionAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "dispersion") {}
 };
 
 class CastPenanceOnPartyAction : public HealPartyMemberAction

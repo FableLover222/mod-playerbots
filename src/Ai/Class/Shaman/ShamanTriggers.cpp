@@ -95,7 +95,9 @@ bool WaterBreathingOnPartyTrigger::IsActive()
 // and not on Chain Lightning (1.5 second cast with talents).
 bool ElementalMasteryTrigger::IsActive()
 {
-    return bot->HasSpellCooldown(421);
+    // The cooldown sits on the rank actually cast (highest known), not on rank 1 (421).
+    uint32 const chainLightningId = AI_VALUE2(uint32, "spell id", "chain lightning");
+    return chainLightningId && bot->HasSpellCooldown(chainLightningId);
 }
 
 // Checks if Sprit Wolves are out/if Spirit Walk buff is not on the bot/if the cooldown for Spirit Walk is ready.
@@ -429,12 +431,12 @@ bool NoAirTotemTrigger::IsActive()
     }
 
     // Define supported air totem strategies for this slot:
-    static char const* names[] = {"wrath of air", "windfury", "nature resistance", "grounding totem"};
+    static char const* names[] = {"wrath of air", "windfury", "nature resistance", "grounding"};
     static uint32 const* spells[] = {WRATH_OF_AIR_TOTEM, WINDFURY_TOTEM, NATURE_RESISTANCE_TOTEM, GROUNDING_TOTEM};
     static const size_t counts[] = {WRATH_OF_AIR_TOTEM_COUNT, WINDFURY_TOTEM_COUNT, NATURE_RESISTANCE_TOTEM_COUNT,
                                     GROUNDING_TOTEM_COUNT};
 
-    uint32 requiredSpell = GetRequiredTotemSpellId(botAI, names, spells, counts, 3);
+    uint32 requiredSpell = GetRequiredTotemSpellId(botAI, names, spells, counts, 4);
 
     // If no relevant strategy, only care if the slot is empty or totem is too far away
     if (!requiredSpell)

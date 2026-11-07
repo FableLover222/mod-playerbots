@@ -45,7 +45,7 @@ class UnendingBreathOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
     UnendingBreathOnPartyTrigger(PlayerbotAI* botAI)
-        : BuffOnPartyTrigger(botAI, "unending breath on party", 4 * IN_MILLISECONDS) {}
+        : BuffOnPartyTrigger(botAI, "unending breath", 4 * IN_MILLISECONDS) {}
     bool IsActive() override;
 };
 
@@ -156,6 +156,24 @@ class SpellLockInterruptSpellTrigger : public InterruptSpellTrigger
 {
 public:
     SpellLockInterruptSpellTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "spell lock") {}
+};
+
+class SpellLockOnEnemyHealerTrigger : public InterruptEnemyHealerTrigger
+{
+public:
+    SpellLockOnEnemyHealerTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "spell lock") {}
+};
+
+// PvP: an attacker in melee reach of the warlock and Howl of Terror ready.
+class HowlOfTerrorTrigger : public Trigger
+{
+public:
+    HowlOfTerrorTrigger(PlayerbotAI* botAI) : Trigger(botAI, "howl of terror") {}
+
+    bool IsActive() override;
+
+private:
+    static constexpr float HOWL_OF_TERROR_RADIUS = 9.0f;  // spell radius is 10 yd
 };
 
 class DevourMagicPurgeTrigger : public TargetAuraDispelTrigger

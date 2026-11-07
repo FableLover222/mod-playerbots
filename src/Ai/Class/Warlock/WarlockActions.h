@@ -10,6 +10,7 @@
 #include "Action.h"
 #include "GenericSpellActions.h"
 #include "InventoryAction.h"
+#include "SharedDefines.h"
 #include "UseItemAction.h"
 
 class PlayerbotAI;
@@ -189,6 +190,29 @@ public:
     CastSpellLockAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "spell lock") {}
 };
 
+class CastSpellLockOnEnemyHealerAction : public CastSpellOnEnemyHealerAction
+{
+public:
+    CastSpellLockOnEnemyHealerAction(PlayerbotAI* botAI) : CastSpellOnEnemyHealerAction(botAI, "spell lock") {}
+};
+
+// Damage + self-heal + 3 sec horror. In PvE only on a target that is hitting the warlock, so it does not send
+// an untouched mob running into other packs.
+class CastWarlockDeathCoilAction : public CastSpellAction
+{
+public:
+    CastWarlockDeathCoilAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "death coil") {}
+    bool isUseful() override;
+};
+
+// PvP only: area fear around the warlock to peel melee.
+class CastHowlOfTerrorAction : public CastSpellAction
+{
+public:
+    CastHowlOfTerrorAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "howl of terror") {}
+    std::string const GetTargetName() override { return "self target"; }
+};
+
 class CastDevourMagicPurgeAction : public CastSpellAction
 {
 public:
@@ -197,11 +221,11 @@ public:
     std::string const GetTargetName() override { return "current target"; }
 };
 
-class CastDevourMagicCleanseAction : public CastSpellAction
+// Felhunter Devour Magic on a party member with a magic debuff ("devour magic cleanse" is no spell name).
+class CastDevourMagicCleanseAction : public CurePartyMemberAction
 {
 public:
-    CastDevourMagicCleanseAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "devour magic cleanse") {}
-    std::string const getName() override { return "cleanse magic on party"; }
+    CastDevourMagicCleanseAction(PlayerbotAI* botAI) : CurePartyMemberAction(botAI, "devour magic", DISPEL_MAGIC) {}
 };
 
 // Utility Spells

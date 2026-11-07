@@ -105,4 +105,10 @@ void RacialsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode(
         "generic boost", { NextAction("use trinket", ACTION_NORMAL + 4) }));
+
+    // PvP medallion outside arenas (the "arena" strategy has its own). The generic "use trinket" path cannot fire it:
+    // CanCastSpell refuses every cast while control is lost. isUseful gates on CC'd + medallion equipped, so
+    // bots without one pay only the trigger check.
+    triggers.push_back(new TriggerNode(
+        "loss of control", { NextAction("pvp trinket", ACTION_EMERGENCY + 1) }));
 }

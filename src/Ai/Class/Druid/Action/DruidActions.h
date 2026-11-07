@@ -261,10 +261,11 @@ public:
     std::vector<NextAction> getAlternatives() override;
 };
 
-class CastBarkskinAction : public CastBuffSpellAction
+// Barkskin (22812) carries SPELL_ATTR5_ALLOW_WHILE_STUNNED | ALLOW_WHILE_FLEEING: keep it usable under stun/fear.
+class CastBarkskinAction : public CastBuffUsableWhileControlledAction
 {
 public:
-    CastBarkskinAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "barkskin") {}
+    CastBarkskinAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "barkskin") {}
 };
 
 class CastInnervateAction : public CastSpellAction

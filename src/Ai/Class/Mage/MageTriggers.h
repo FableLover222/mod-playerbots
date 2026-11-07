@@ -197,6 +197,18 @@ public:
     CounterspellInterruptSpellTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "counterspell") {}
 };
 
+// PvP: stunned with an attacker on the mage. Blink breaks the stun (it grants stun immunity).
+class BlinkStunnedTrigger : public Trigger
+{
+public:
+    BlinkStunnedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "blink stunned") {}
+
+    bool IsActive() override;
+
+private:
+    static constexpr float BLINK_STUNNED_ATTACKER_RANGE = 10.0f;
+};
+
 // Damage and Debuff Triggers
 
 class LivingBombTrigger : public DebuffTrigger

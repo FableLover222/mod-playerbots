@@ -149,6 +149,11 @@ void ShamanBoostStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     }
 }
 
+void ShamanCcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
+{
+    triggers.push_back(new TriggerNode("hex", { NextAction("hex", 31.0f) }));
+}
+
 void ShamanAoeStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
 

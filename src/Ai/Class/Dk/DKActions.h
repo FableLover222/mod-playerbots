@@ -245,6 +245,8 @@ class CastHornOfWinterAction : public CastSpellAction
 {
 public:
     CastHornOfWinterAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "horn of winter") {}
+    // Party buff around the DK: on the enemy target it never fired out of combat (no target there).
+    std::string const GetTargetName() override { return "self target"; }
 };
 
 class CastImprovedIcyTalonsAction : public CastBuffSpellAction
@@ -373,16 +375,19 @@ public:
     CastMindFreezeOnEnemyHealerAction(PlayerbotAI* botAI) : CastSpellOnEnemyHealerAction(botAI, "mind freeze") {}
 };
 
-class CastRuneTapAction : public CastMeleeSpellAction
+// Rune Tap and Blood Tap are self-cast: no melee range to the target needed (e.g. while kited).
+class CastRuneTapAction : public CastSpellAction
 {
 public:
-    CastRuneTapAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "rune tap") {}
+    CastRuneTapAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "rune tap") {}
+    std::string const GetTargetName() override { return "self target"; }
 };
 
-class CastBloodTapAction : public CastMeleeSpellAction
+class CastBloodTapAction : public CastSpellAction
 {
 public:
-    CastBloodTapAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "blood tap") {}
+    CastBloodTapAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "blood tap") {}
+    std::string const GetTargetName() override { return "self target"; }
 };
 
 class CastHysteriaAction : public CastSpellAction

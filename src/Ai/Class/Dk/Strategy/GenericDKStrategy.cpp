@@ -67,8 +67,8 @@ void GenericDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("low health", { NextAction("icebound fortitude", ACTION_HIGH + 5),
                                                         NextAction("rune tap", ACTION_HIGH + 4) }));
-    triggers.push_back(new TriggerNode("icebound fortitude stunned",
-                                       { NextAction("icebound fortitude", ACTION_EMERGENCY + 3) }));
+    // "icebound fortitude stunned" disabled: in this server's Spell.dbc IBF (48792) has no usable-while-stunned flag,
+    // so the cast is refused while stunned and the trigger would waste every tick. Low-health IBF above stays.
     triggers.push_back(
         new TriggerNode("anti magic shell", { NextAction("anti magic shell", ACTION_EMERGENCY + 2) }));
     triggers.push_back(new TriggerNode("fear charm sleep", { NextAction("lichborne", ACTION_EMERGENCY + 3) }));

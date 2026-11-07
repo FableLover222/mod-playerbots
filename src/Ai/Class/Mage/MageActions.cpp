@@ -10,6 +10,7 @@
 #include "ServerFacade.h"
 #include "SharedDefines.h"
 #include "UseItemAction.h"
+#include "GenericBuffUtils.h"
 #include <cmath>
 
 std::vector<NextAction> CastMoltenArmorAction::getAlternatives()
@@ -26,6 +27,20 @@ std::vector<NextAction> CastMageArmorAction::getAlternatives()
         return NextAction::merge({ NextAction("ice armor") }, CastBuffSpellAction::getAlternatives());
 
     return CastBuffSpellAction::getAlternatives();
+}
+
+std::vector<NextAction> CastIceArmorAction::getAlternatives()
+{
+    if (!botAI->HasSpell("ice armor"))
+        return NextAction::merge({ NextAction("frost armor") }, CastBuffSpellAction::getAlternatives());
+
+    return CastBuffSpellAction::getAlternatives();
+}
+
+bool CastIceBlockAction::isUseful()
+{
+    constexpr uint32 SPELL_HYPOTHERMIA = 41425;  // blocks Ice Block; casting into it only fails
+    return CastBuffUsableWhileControlledAction::isUseful() && !bot->HasAura(SPELL_HYPOTHERMIA);
 }
 
 bool UseManaSapphireAction::isUseful()
@@ -156,4 +171,13 @@ bool CastBlinkBackAction::Execute(Event event)
 
     bot->SetOrientation(bot->GetAngle(target) + M_PI);
     return CastSpellAction::Execute(event);
+}
+
+bool CastBlinkBackAction::isPossible()
+{
+    if (!bot->HasUnitState(UNIT_STATE_STUNNED))
+        return CastSpellAction::isPossible();
+
+    uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
+    return spellId && !ai::spell::HasSpellOrCategoryCooldown(bot, spellId);
 }

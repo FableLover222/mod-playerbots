@@ -117,8 +117,11 @@ public:
 class CastScareBeastCcAction : public CastSpellAction
 {
 public:
+    // The spell must be "scare beast": with "scare beast on cc" as spell name the can-cast check resolved no
+    // spell id and the action was never possible.
     CastScareBeastCcAction(PlayerbotAI* botAI) :
-        CastSpellAction(botAI, "scare beast on cc") {}
+        CastSpellAction(botAI, "scare beast") {}
+    std::string const getName() override { return "scare beast on cc"; }
     Value<Unit*>* GetTargetValue() override;
     bool Execute(Event event) override;
 };
@@ -143,6 +146,13 @@ class CastSilencingShotAction : public CastSpellAction
 public:
     CastSilencingShotAction(PlayerbotAI* botAI) :
         CastSpellAction(botAI, "silencing shot") {}
+};
+
+class CastSilencingShotOnEnemyHealerAction : public CastSpellOnEnemyHealerAction
+{
+public:
+    CastSilencingShotOnEnemyHealerAction(PlayerbotAI* botAI) :
+        CastSpellOnEnemyHealerAction(botAI, "silencing shot") {}
 };
 
 class CastConcussiveShotAction : public CastSnareSpellAction
@@ -229,11 +239,13 @@ public:
     }
 };
 
-class CastBestialWrathAction : public CastBuffSpellAction
+// The core lets Bestial Wrath (19574) be cast while stunned/feared (it is a CC break with The Beast Within),
+// but the generic can-cast check refused every cast under loss of control.
+class CastBestialWrathAction : public CastBuffUsableWhileControlledAction
 {
 public:
     CastBestialWrathAction(PlayerbotAI* botAI) :
-        CastBuffSpellAction(botAI, "bestial wrath", false, 5000) {}
+        CastBuffUsableWhileControlledAction(botAI, "bestial wrath") {}
     std::string const GetTargetName() override
     {
         return "pet target";

@@ -138,9 +138,14 @@ private:
 class WarlockTriggerFactoryInternal : public NamedObjectContext<Trigger>
 {
 public:
+    static Trigger* conflagrate_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "conflagrate"); }
+    static Trigger* chaos_bolt_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "chaos bolt"); }
+
     WarlockTriggerFactoryInternal()
     {
         creators["shadow trance"] = &WarlockTriggerFactoryInternal::shadow_trance;
+        creators["conflagrate"] = &WarlockTriggerFactoryInternal::conflagrate_ready;  // local: Destruction strategy used these triggers, never registered
+        creators["chaos bolt"] = &WarlockTriggerFactoryInternal::chaos_bolt_ready;
         creators["demon armor"] = &WarlockTriggerFactoryInternal::demon_armor;
         creators["soul link"] = &WarlockTriggerFactoryInternal::soul_link;
         creators["unending breath"] = &WarlockTriggerFactoryInternal::unending_breath;
@@ -157,6 +162,8 @@ public:
         creators["banish"] = &WarlockTriggerFactoryInternal::banish;
         creators["fear"] = &WarlockTriggerFactoryInternal::fear;
         creators["spell lock"] = &WarlockTriggerFactoryInternal::spell_lock;
+        creators["spell lock on enemy healer"] = &WarlockTriggerFactoryInternal::spell_lock_on_enemy_healer;
+        creators["howl of terror"] = &WarlockTriggerFactoryInternal::howl_of_terror;
         creators["devour magic purge"] = &WarlockTriggerFactoryInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockTriggerFactoryInternal::devour_magic_cleanse;
         creators["backlash"] = &WarlockTriggerFactoryInternal::backlash;
@@ -207,6 +214,8 @@ private:
     static Trigger* banish(PlayerbotAI* botAI) { return new BanishTrigger(botAI); }
     static Trigger* fear(PlayerbotAI* botAI) { return new FearTrigger(botAI); }
     static Trigger* spell_lock(PlayerbotAI* botAI) { return new SpellLockInterruptSpellTrigger(botAI); }
+    static Trigger* spell_lock_on_enemy_healer(PlayerbotAI* botAI) { return new SpellLockOnEnemyHealerTrigger(botAI); }
+    static Trigger* howl_of_terror(PlayerbotAI* botAI) { return new HowlOfTerrorTrigger(botAI); }
     static Trigger* devour_magic_purge(PlayerbotAI* botAI) { return new DevourMagicPurgeTrigger(botAI); }
     static Trigger* devour_magic_cleanse(PlayerbotAI* botAI) { return new DevourMagicCleanseTrigger(botAI); }
     static Trigger* backlash(PlayerbotAI* botAI) { return new BacklashTrigger(botAI); }
@@ -275,6 +284,9 @@ public:
         creators["banish on cc"] = &WarlockAiObjectContextInternal::banish_on_cc;
         creators["fear on cc"] = &WarlockAiObjectContextInternal::fear_on_cc;
         creators["spell lock"] = &WarlockAiObjectContextInternal::spell_lock;
+        creators["spell lock on enemy healer"] = &WarlockAiObjectContextInternal::spell_lock_on_enemy_healer;
+        creators["death coil"] = &WarlockAiObjectContextInternal::death_coil;
+        creators["howl of terror"] = &WarlockAiObjectContextInternal::howl_of_terror;
         creators["devour magic purge"] = &WarlockAiObjectContextInternal::devour_magic_purge;
         creators["devour magic cleanse"] = &WarlockAiObjectContextInternal::devour_magic_cleanse;
         creators["seed of corruption"] = &WarlockAiObjectContextInternal::seed_of_corruption;
@@ -348,6 +360,9 @@ private:
     static Action* banish_on_cc(PlayerbotAI* botAI) { return new CastBanishOnCcAction(botAI); }
     static Action* fear_on_cc(PlayerbotAI* botAI) { return new CastFearOnCcAction(botAI); }
     static Action* spell_lock(PlayerbotAI* botAI) { return new CastSpellLockAction(botAI); }
+    static Action* spell_lock_on_enemy_healer(PlayerbotAI* botAI) { return new CastSpellLockOnEnemyHealerAction(botAI); }
+    static Action* death_coil(PlayerbotAI* botAI) { return new CastWarlockDeathCoilAction(botAI); }
+    static Action* howl_of_terror(PlayerbotAI* botAI) { return new CastHowlOfTerrorAction(botAI); }
     static Action* devour_magic_purge(PlayerbotAI* botAI) { return new CastDevourMagicPurgeAction(botAI); }
     static Action* devour_magic_cleanse(PlayerbotAI* botAI) { return new CastDevourMagicCleanseAction(botAI); }
     static Action* seed_of_corruption(PlayerbotAI* botAI) { return new CastSeedOfCorruptionAction(botAI); }

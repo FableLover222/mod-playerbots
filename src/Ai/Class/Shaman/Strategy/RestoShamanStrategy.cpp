@@ -30,6 +30,9 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                                                                          NextAction("healing wave on party", 24.0f),
                                                                          NextAction("lesser healing wave on party", 23.0f) }));
 
+    // Nature's Swiftness -> instant Healing Wave on a critical party member (same pattern as resto druid)
+    triggers.push_back(new TriggerNode("party member critical health", { NextAction("nature's swiftness", 26.0f) }));
+    triggers.push_back(new TriggerNode("nature's swiftness active", { NextAction("healing wave on party", 25.5f) }));
     triggers.push_back(new TriggerNode("party member low health", { NextAction("riptide on party", 19.0f),
                                                                     NextAction("healing wave on party", 18.0f),
                                                                     NextAction("lesser healing wave on party", 17.0f) }));

@@ -131,7 +131,7 @@ private:
     static Trigger* intercept_can_cast(PlayerbotAI* botAI) { return new InterceptCanCastTrigger(botAI); }
     static Trigger* intercept_and_far_enemy(PlayerbotAI* botAI)
     {
-        return new TwoTriggers(botAI, "enemy is out of melee", "intercept can cast");
+        return new TwoTriggers(botAI, "enemy out of melee", "intercept can cast");
     }
     static Trigger* intercept_and_rage(PlayerbotAI* botAI)
     {

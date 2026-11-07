@@ -17,7 +17,9 @@ private:
     {
         return new ActionNode(
             "berserker rage",
-            /*P*/ { NextAction("berserker stance") },
+            // No stance prerequisite: in 3.3.5 Berserker Rage (18499) has no stance requirement, and switching
+            // stance first cost the rage of a stance dance (and failed anyway while feared/sapped).
+            /*P*/ {},
             /*A*/ {},
             /*C*/ {}
         );

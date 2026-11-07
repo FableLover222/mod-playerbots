@@ -46,6 +46,30 @@ void GenericWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     );
     triggers.push_back(
         new TriggerNode(
+            "spell lock on enemy healer",
+            {
+                NextAction("spell lock on enemy healer", 40.0f)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
+            "low health",
+            {
+                NextAction("death coil", 60.0f)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
+            "howl of terror",
+            {
+                NextAction("howl of terror", 58.0f)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
             "no soul shard",
             {
                 NextAction("create soul shard", 60.0f)

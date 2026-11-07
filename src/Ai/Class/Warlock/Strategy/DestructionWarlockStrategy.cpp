@@ -57,6 +57,17 @@ void DestructionWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
         )
     );
 
+    // Backlash proc: the next Incinerate or Shadow Bolt is instant
+    triggers.push_back(
+        new TriggerNode(
+            "backlash",
+            {
+                NextAction("incinerate", 18.6f),
+                NextAction("shadow bolt", 18.5f)
+            }
+        )
+    );
+
     // Note: Corruption won't be used after the character learns Incinerate at level 64
     triggers.push_back(
         new TriggerNode(

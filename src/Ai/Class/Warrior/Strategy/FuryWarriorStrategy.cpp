@@ -118,6 +118,24 @@ void FuryWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+    // Healer casting out of Pummel range (8-25 yd): Intercept stuns and interrupts. Berserker stance only.
+    triggers.push_back(
+        new TriggerNode(
+            "intercept on enemy healer",
+            {
+                NextAction("intercept on enemy healer", ACTION_INTERRUPT - 1)
+            }
+        )
+    );
+    // Fury had no snare at all (the piercing howl -> hamstring node existed but no trigger used it).
+    triggers.push_back(
+        new TriggerNode(
+            "hamstring",
+            {
+                NextAction("piercing howl", ACTION_HIGH)
+            }
+        )
+    );
     triggers.push_back(
         new TriggerNode(
             "victory rush",

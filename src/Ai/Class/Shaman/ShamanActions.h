@@ -130,12 +130,22 @@ public:
         CastBuffSpellAction(botAI, "elemental mastery") {}
 };
 
-class CastShamanisticRageAction : public CastBuffSpellAction
+// Shamanistic Rage (30823) carries SPELL_ATTR5_ALLOW_WHILE_STUNNED: keep it usable while stunned.
+class CastShamanisticRageAction : public CastBuffUsableWhileControlledAction
 {
 public:
     CastShamanisticRageAction(PlayerbotAI* botAI) :
-        CastBuffSpellAction(botAI, "shamanistic rage") {}
+        CastBuffUsableWhileControlledAction(botAI, "shamanistic rage") {}
 };
+
+class CastShamanNaturesSwiftnessAction : public CastBuffSpellAction
+{
+public:
+    CastShamanNaturesSwiftnessAction(PlayerbotAI* botAI) :
+        CastBuffSpellAction(botAI, "nature's swiftness") {}
+};
+
+CC_ACTION(CastShamanHexAction, "hex");
 
 class CastFeralSpiritAction : public CastSpellAction
 {
@@ -572,6 +582,13 @@ class CastNatureResistanceTotemAction : public CastTotemAction
 public:
     CastNatureResistanceTotemAction(PlayerbotAI* botAI) :
         CastTotemAction(botAI, "nature resistance totem", "nature resistance") {}
+};
+
+class CastGroundingTotemAction : public CastTotemAction
+{
+public:
+    CastGroundingTotemAction(PlayerbotAI* botAI) :
+        CastTotemAction(botAI, "grounding totem", "") {}
 };
 
 // Set Strategy Assigned Totems

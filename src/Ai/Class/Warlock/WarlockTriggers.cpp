@@ -10,6 +10,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "TargetValue.h"
 
 static const uint32 SOUL_SHARD_ITEM_ID = 6265;
@@ -253,5 +254,19 @@ bool RainOfFireChannelCheckTrigger::IsActive()
     }
 
     // Not channeling Rain of Fire
+    return false;
+}
+
+bool HowlOfTerrorTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    for (Unit* attacker : bot->getAttackers())
+    {
+        if (attacker && attacker->IsAlive() && bot->GetExactDist2d(attacker) <= HOWL_OF_TERROR_RADIUS)
+            return true;
+    }
+
     return false;
 }

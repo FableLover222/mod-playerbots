@@ -13,9 +13,22 @@ namespace
 constexpr uint32 SPELL_RETALIATION = 20230;
 constexpr uint32 SPELL_DIVINE_SHIELD = 642;
 constexpr uint32 SPELL_ICE_BLOCK = 45438;
-constexpr uint32 SPELL_BLESSING_OF_PROTECTION = 41450;
+// Hand of Protection ranks 1-3 (41450 is an NPC-only "Blessing of Protection", never seen on players in 3.3.5)
+constexpr uint32 SPELL_HAND_OF_PROTECTION_RANKS[] = { 1022, 5599, 10278 };
 constexpr uint32 SPELL_VIGILANCE = 50720;
 constexpr uint32 SPELL_SHATTERING_THROW = 64382;
+
+bool HasShatterableImmunity(Unit* unit)
+{
+    if (unit->HasAura(SPELL_DIVINE_SHIELD) || unit->HasAura(SPELL_ICE_BLOCK))
+        return true;
+
+    for (uint32 spellId : SPELL_HAND_OF_PROTECTION_RANKS)
+        if (unit->HasAura(spellId))
+            return true;
+
+    return false;
+}
 }
 
 bool CastBerserkerRageAction::isPossible()
@@ -170,9 +183,7 @@ Unit* CastShatteringThrowAction::GetTarget()
             continue;
 
         if (bot->IsWithinDistInMap(enemy, 25.0f) &&
-            (enemy->HasAura(SPELL_DIVINE_SHIELD) ||
-             enemy->HasAura(SPELL_ICE_BLOCK) ||
-             enemy->HasAura(SPELL_BLESSING_OF_PROTECTION)))
+            HasShatterableImmunity(enemy))
         {
             return enemy;
         }
@@ -204,9 +215,7 @@ bool CastShatteringThrowAction::isUseful()
             continue;
 
         if (bot->IsWithinDistInMap(enemy, 25.0f) &&
-            (enemy->HasAura(SPELL_DIVINE_SHIELD) ||
-             enemy->HasAura(SPELL_ICE_BLOCK) ||
-             enemy->HasAura(SPELL_BLESSING_OF_PROTECTION)))
+            HasShatterableImmunity(enemy))
         {
             return true;
         }

@@ -33,6 +33,7 @@ class CastIceArmorAction : public CastBuffSpellAction
 {
 public:
     CastIceArmorAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "ice armor") {}
+    std::vector<NextAction> getAlternatives() override;
 };
 
 class CastFrostArmorAction : public CastBuffSpellAction
@@ -124,10 +125,12 @@ class CastInvisibilityAction : public CastBuffSpellAction
 public:
     CastInvisibilityAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "invisibility") {}
 };
-class CastIceBlockAction : public CastBuffSpellAction
+// Ice Block grants immunity, so the server allows it while stunned.
+class CastIceBlockAction : public CastBuffUsableWhileControlledAction
 {
 public:
-    CastIceBlockAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "ice block") {}
+    CastIceBlockAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "ice block") {}
+    bool isUseful() override;
 };
 
 class CastMirrorImageAction : public CastBuffSpellAction
@@ -141,6 +144,8 @@ class CastBlinkBackAction : public CastSpellAction
 public:
     CastBlinkBackAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "blink") {}
     bool Execute(Event event) override;
+    // Blink grants stun immunity, so the server allows it while stunned.
+    bool isPossible() override;
 };
 
 class CastManaShieldAction : public CastBuffSpellAction
@@ -264,23 +269,10 @@ public:
     CastRemoveCurseAction(PlayerbotAI* botAI) : CastCureSpellAction(botAI, "remove curse") {}
 };
 
-class CastRemoveLesserCurseAction : public CastCureSpellAction
-{
-public:
-    CastRemoveLesserCurseAction(PlayerbotAI* botAI) : CastCureSpellAction(botAI, "remove lesser curse") {}
-};
-
 class CastRemoveCurseOnPartyAction : public CurePartyMemberAction
 {
 public:
     CastRemoveCurseOnPartyAction(PlayerbotAI* botAI) : CurePartyMemberAction(botAI, "remove curse", DISPEL_CURSE) {}
-};
-
-class CastRemoveLesserCurseOnPartyAction : public CurePartyMemberAction
-{
-public:
-    CastRemoveLesserCurseOnPartyAction(PlayerbotAI* botAI)
-        : CurePartyMemberAction(botAI, "remove lesser curse", DISPEL_CURSE) {}
 };
 
 // Damage and Debuff Actions

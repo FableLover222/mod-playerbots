@@ -29,10 +29,11 @@ public:
     }
 };
 
-class CastCowerAction : public CastBuffSpellAction
+// Cower (effect THREAT, TARGET_UNIT_TARGET_ENEMY, melee range) is cast on the enemy, not on self.
+class CastCowerAction : public CastMeleeSpellAction
 {
 public:
-    CastCowerAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "cower") {}
+    CastCowerAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "cower") {}
     bool isUseful() override;
 };
 

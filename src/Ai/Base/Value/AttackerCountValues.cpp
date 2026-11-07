@@ -73,6 +73,8 @@ uint8 BalancePercentValue::Calculate()
         else
             playerLevel *= 10;
     }
+    else
+        playerLevel = bot->GetLevel();  // solo: was 0, so any fight read as balance 0 and fired every "boost" cooldown
     GuidVector v = context->GetValue<GuidVector>("attackers")->Get();
     for (ObjectGuid const guid : v)
     {

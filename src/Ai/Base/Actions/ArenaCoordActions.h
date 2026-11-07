@@ -22,4 +22,20 @@ public:
     bool isUseful() override;
 };
 
+// Same medallion outside arenas (battlegrounds, world PvP, duels). ArenaPvpTrinketAction only runs inside arenas, and
+// the generic "use trinket" path can never fire it: CanCastSpell refuses every cast while control is lost and 42292
+// applies no aura. Breaks player-applied CC (players, their pets and totems) once it has held ~0.5 s, when the bot is
+// below 50% HP, carries a flag, or the CC still has >= 5 s to run. Mob CC in PvE is left alone.
+class PvpTrinketAction : public Action
+{
+public:
+    PvpTrinketAction(PlayerbotAI* botAI) : Action(botAI, "pvp trinket") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+
+private:
+    uint32 lastAttemptMs = 0;
+};
+
 #endif

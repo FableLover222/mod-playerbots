@@ -57,6 +57,7 @@ public:
     DeathKnightTriggerFactoryInternal()
     {
         creators["bone shield"] = &DeathKnightTriggerFactoryInternal::bone_shield;
+        creators["rune strike"] = &DeathKnightTriggerFactoryInternal::rune_strike_ready;  // local: Blood strategy used it, never registered
         creators["pestilence glyph"] = &DeathKnightTriggerFactoryInternal::pestilence_glyph;
         creators["blood strike"] = &DeathKnightTriggerFactoryInternal::blood_strike;
         creators["plague strike"] = &DeathKnightTriggerFactoryInternal::plague_strike;
@@ -102,6 +103,7 @@ private:
     static Trigger* bone_shield(PlayerbotAI* botAI) { return new BoneShieldTrigger(botAI); }
     static Trigger* pestilence_glyph(PlayerbotAI* botAI) { return new PestilenceGlyphTrigger(botAI); }
     static Trigger* blood_strike(PlayerbotAI* botAI) { return new BloodStrikeTrigger(botAI); }
+    static Trigger* rune_strike_ready(PlayerbotAI* botAI) { return new RuneStrikeTrigger(botAI); }
     static Trigger* plague_strike(PlayerbotAI* botAI) { return new PlagueStrikeDebuffTrigger(botAI); }
     static Trigger* plague_strike_3s(PlayerbotAI* botAI) { return new PlagueStrike3sDebuffTrigger(botAI); }
     static Trigger* dd_cd_and_plague_strike_3s(PlayerbotAI* botAI)
