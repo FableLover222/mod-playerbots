@@ -5,6 +5,7 @@
  */
 
 #include "Aq40ViscidusHelpers.h"
+#include "Config.h"
 
 #include <algorithm>
 #include <list>
@@ -285,6 +286,11 @@ bool IsViscidusGlob(Unit* unit)
 Creature* FindViscidus(Player* bot, PlayerbotAI* botAI)
 {
     if (!bot || bot->GetMapId() != AQ40_MAP_ID)
+        return nullptr;
+    // Home-server simple mode (core boss_viscidus.cpp, AQ40.Viscidus.Simple = 1): no shatter/globs, he dies to plain
+    // damage, so the special freeze/shatter/glob logic is switched off and bots just fight normally.
+    static bool const simpleViscidus = sConfigMgr->GetOption<bool>("AQ40.Viscidus.Simple", true);
+    if (simpleViscidus)
         return nullptr;
 
     // Cheapest first: he is usually the current target.
