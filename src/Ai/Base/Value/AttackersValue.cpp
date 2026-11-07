@@ -62,6 +62,36 @@ GuidVector AttackersValue::Calculate()
                 result.push_back(unit->GetGUID());
         }
     }
+    else
+    {
+        // Local change (2026-11-07): open-world PvP. Players are never on threat lists, so without this a group's
+        // bots (dps assist) ignore enemy players their master is fighting and only the "pvp" strategy reacts.
+        // Add enemy players in PvP combat with this bot or a nearby group member, and each member's own victim.
+        std::unordered_set<Unit*> pvp;
+        auto addPvpOf = [&](Player* m)
+        {
+            if (!m || !m->IsInWorld() || m->GetMapId() != bot->GetMapId() ||
+                ServerFacade::instance().GetDistance2d(bot, m) > sPlayerbotAIConfig.SightDistance)
+                return;
+            for (auto const& [guid, ref] : m->GetCombatManager().GetPvPCombatRefs())
+                if (Unit* u = ref->GetOther(m))
+                    if (u->IsPlayer())
+                        pvp.insert(u);
+            if (Unit* v = m->GetVictim())
+                if (v->IsPlayer())
+                    pvp.insert(v);
+        };
+        addPvpOf(bot);
+        if (Group* group = bot->GetGroup())
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* m = ref->GetSource())
+                    if (m != bot && m->IsAlive())
+                        addPvpOf(m);
+        for (Unit* u : pvp)
+            if (u->IsAlive() && u != bot && IsValidTarget(u, bot) &&
+                std::find(result.begin(), result.end(), u->GetGUID()) == result.end())
+                result.push_back(u->GetGUID());
+    }
 
     return result;
 }
