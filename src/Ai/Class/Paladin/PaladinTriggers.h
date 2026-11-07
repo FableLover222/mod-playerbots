@@ -193,6 +193,62 @@ public:
     bool IsActive() override;
 };
 
+// Targets shared by the PvP triggers and their actions; null when nothing should be cast.
+Unit* FindHandOfSacrificeTarget(PlayerbotAI* botAI);
+Unit* FindPvpBeaconTarget(PlayerbotAI* botAI);
+Unit* FindPvpSacredShieldTarget(PlayerbotAI* botAI);
+
+// A party member (never the paladin) below 45% in PvP, or a tank, while the paladin itself is healthy.
+class HandOfSacrificeOnPartyTrigger : public Trigger
+{
+public:
+    HandOfSacrificeOnPartyTrigger(PlayerbotAI* botAI) : Trigger(botAI, "hand of sacrifice on party") {}
+
+    bool IsActive() override;
+};
+
+class DivineShieldStunnedTrigger : public Trigger
+{
+public:
+    DivineShieldStunnedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "divine shield stunned") {}
+
+    bool IsActive() override;
+};
+
+// Low health under attack while Divine Shield is on cooldown: both cause Forbearance, so the shield goes first.
+class DivineProtectionPressureTrigger : public Trigger
+{
+public:
+    DivineProtectionPressureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "divine protection pressure") {}
+
+    bool IsActive() override;
+};
+
+// PvP heal push under Concentration Aura: silence and interrupt immunity while someone is low.
+class AuraMasteryTrigger : public Trigger
+{
+public:
+    AuraMasteryTrigger(PlayerbotAI* botAI) : Trigger(botAI, "aura mastery") {}
+
+    bool IsActive() override;
+};
+
+class BeaconOfLightOnPvpPartnerTrigger : public Trigger
+{
+public:
+    BeaconOfLightOnPvpPartnerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "beacon of light on pvp partner", 2) {}
+
+    bool IsActive() override { return FindPvpBeaconTarget(botAI) != nullptr; }
+};
+
+class SacredShieldOnPvpTargetTrigger : public Trigger
+{
+public:
+    SacredShieldOnPvpTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "sacred shield on pvp target", 2) {}
+
+    bool IsActive() override { return FindPvpSacredShieldTarget(botAI) != nullptr; }
+};
+
 class AvengingWrathTrigger : public BoostTrigger
 {
 public:

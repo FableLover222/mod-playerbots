@@ -118,6 +118,17 @@ public:
     bool Execute(Event event) override;
 };
 
+// Self buff the core allows under stun or fear (Icebound Fortitude, Divine Shield, Lichborne). CanCastSpell refuses
+// every cast while control is lost, so there only the cooldown is checked and the core's CheckCast decides.
+class CastBuffUsableWhileControlledAction : public CastBuffSpellAction
+{
+public:
+    CastBuffUsableWhileControlledAction(PlayerbotAI* botAI, std::string const spell)
+        : CastBuffSpellAction(botAI, spell) {}
+
+    bool isPossible() override;
+};
+
 class GroupBuffSpellAction : public CastBuffSpellAction
 {
 public:

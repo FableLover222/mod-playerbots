@@ -61,12 +61,24 @@ void GenericDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode(
         "horn of winter", { NextAction("horn of winter", ACTION_NORMAL + 1) }));
     triggers.push_back(new TriggerNode("critical health",
-                                       { NextAction("raise dead", ACTION_HIGH + 6),
-                                         NextAction("death pact", ACTION_HIGH + 5) }));
+                                       { NextAction("raise dead", ACTION_EMERGENCY + 1),
+                                         NextAction("death pact", ACTION_EMERGENCY) }));
 
     triggers.push_back(
         new TriggerNode("low health", { NextAction("icebound fortitude", ACTION_HIGH + 5),
                                                         NextAction("rune tap", ACTION_HIGH + 4) }));
+    triggers.push_back(new TriggerNode("icebound fortitude stunned",
+                                       { NextAction("icebound fortitude", ACTION_EMERGENCY + 3) }));
+    triggers.push_back(
+        new TriggerNode("anti magic shell", { NextAction("anti magic shell", ACTION_EMERGENCY + 2) }));
+    triggers.push_back(new TriggerNode("fear charm sleep", { NextAction("lichborne", ACTION_EMERGENCY + 3) }));
+    triggers.push_back(new TriggerNode("lichborne incoming cc", { NextAction("lichborne", ACTION_EMERGENCY + 1) }));
+    triggers.push_back(new TriggerNode("lichborne low health", { NextAction("lichborne", ACTION_EMERGENCY) }));
+    triggers.push_back(new TriggerNode("lichborne heal", { NextAction("death coil on self", ACTION_EMERGENCY + 1) }));
+    triggers.push_back(new TriggerNode("strangulate on enemy healer",
+                                       { NextAction("strangulate on enemy healer", ACTION_INTERRUPT) }));
+    triggers.push_back(
+        new TriggerNode("death grip kill target", { NextAction("death grip", ACTION_HIGH + 3) }));
     triggers.push_back(
         new TriggerNode("medium aoe", { NextAction("death and decay", ACTION_HIGH + 9),
                                                         NextAction("pestilence", ACTION_NORMAL + 4),

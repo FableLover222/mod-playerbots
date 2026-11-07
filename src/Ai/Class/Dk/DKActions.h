@@ -159,11 +159,20 @@ public:
 BEGIN_MELEE_SPELL_ACTION(CastCorpseExplosionAction, "corpse explosion")
 END_SPELL_ACTION()
 
-BEGIN_MELEE_SPELL_ACTION(CastAntiMagicShellAction, "anti magic shell")
-END_SPELL_ACTION()
+// The spell names are hyphenated; "anti magic shell" never resolved to a spell id.
+class CastAntiMagicShellAction : public CastBuffSpellAction
+{
+public:
+    CastAntiMagicShellAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "anti-magic shell") {}
+    std::string const getName() override { return "anti magic shell"; }
+};
 
-BEGIN_MELEE_SPELL_ACTION(CastAntiMagicZoneAction, "anti magic zone")
-END_SPELL_ACTION()
+class CastAntiMagicZoneAction : public CastBuffSpellAction
+{
+public:
+    CastAntiMagicZoneAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "anti-magic zone") {}
+    std::string const getName() override { return "anti magic zone"; }
+};
 
 class CastChainsOfIceAction : public CastSpellAction
 {
@@ -293,10 +302,28 @@ public:
     CastKillingMachineAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "killing machine") {}
 };
 
-class CastIceboundFortitudeAction : public CastBuffSpellAction
+class CastIceboundFortitudeAction : public CastBuffUsableWhileControlledAction
 {
 public:
-    CastIceboundFortitudeAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "icebound fortitude") {}
+    CastIceboundFortitudeAction(PlayerbotAI* botAI)
+        : CastBuffUsableWhileControlledAction(botAI, "icebound fortitude") {}
+};
+
+class CastLichborneAction : public CastBuffUsableWhileControlledAction
+{
+public:
+    CastLichborneAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "lichborne") {}
+};
+
+// Lichborne makes the DK undead, so its own Death Coil heals it.
+class CastDeathCoilOnSelfAction : public CastSpellAction
+{
+public:
+    CastDeathCoilOnSelfAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "death coil") {}
+
+    std::string const GetTargetName() override { return "self target"; }
+    std::string const getName() override { return "death coil on self"; }
+    bool isUseful() override;
 };
 
 class CastUnbreakableArmorAction : public CastBuffSpellAction
@@ -317,10 +344,27 @@ public:
     CastMindFreezeAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "mind freeze") {}
 };
 
-class CastStrangulateAction : public CastMeleeSpellAction
+// 30-yard silence, not a melee ability.
+class CastStrangulateAction : public CastSpellAction
 {
 public:
-    CastStrangulateAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "strangulate") {}
+    CastStrangulateAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "strangulate") {}
+};
+
+class CastStrangulateOnEnemyHealerAction : public CastSpellOnEnemyHealerAction
+{
+public:
+    CastStrangulateOnEnemyHealerAction(PlayerbotAI* botAI) : CastSpellOnEnemyHealerAction(botAI, "strangulate") {}
+};
+
+// The ghoul's Gnaw, ordered by the DK: PlayerbotAI::CastSpell on a pet spell only toggles its autocast.
+class CastGnawAction : public Action
+{
+public:
+    CastGnawAction(PlayerbotAI* botAI) : Action(botAI, "gnaw") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 class CastMindFreezeOnEnemyHealerAction : public CastSpellOnEnemyHealerAction

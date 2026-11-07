@@ -29,7 +29,12 @@ void GenericPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("divine shield low health",
         { NextAction("flash of light", ACTION_EMERGENCY + 3), NextAction("holy light", ACTION_EMERGENCY + 2)}));
     triggers.push_back(new TriggerNode("protect party member",
-        { NextAction("blessing of protection on party", ACTION_EMERGENCY + 3) }));
+        { NextAction("hand of protection on party", ACTION_EMERGENCY + 3) }));
+    triggers.push_back(new TriggerNode("hand of sacrifice on party",
+        { NextAction("hand of sacrifice on party", ACTION_EMERGENCY) }));
+    triggers.push_back(new TriggerNode("divine shield stunned", { NextAction("divine shield", ACTION_EMERGENCY + 4) }));
+    triggers.push_back(new TriggerNode("divine protection pressure",
+        { NextAction("divine protection", ACTION_EMERGENCY) }));
     triggers.push_back(new TriggerNode("high mana", { NextAction("divine plea", ACTION_HIGH) }));
     triggers.push_back(new TriggerNode("hand of freedom on party",
         { NextAction("hand of freedom on party", ACTION_HIGH + 4) }));

@@ -8,6 +8,106 @@
 #include "GenericBuffUtils.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
+
+namespace
+{
+constexpr float HAND_OF_SACRIFICE_TARGET_HEALTH = 45.0f;
+constexpr float HAND_OF_SACRIFICE_SELF_HEALTH = 60.0f;
+constexpr float HAND_RANGE = 30.0f;
+constexpr float BEACON_RANGE = 40.0f;
+constexpr uint8 DIVINE_SHIELD_STUNNED_HEALTH = 40;
+constexpr float AURA_MASTERY_HEAL_PUSH_HEALTH = 40.0f;
+constexpr float SACRED_SHIELD_KEEP_HEALTH = 80.0f;
+constexpr float SACRED_SHIELD_MOVE_HEALTH = 50.0f;
+}  // namespace
+
+Unit* FindHandOfSacrificeTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!bot->IsInCombat() || bot->GetHealthPct() < HAND_OF_SACRIFICE_SELF_HEALTH)
+        return nullptr;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal")->Get();
+    if (!target || target == bot || !target->IsPlayer() || !target->IsAlive() ||
+        target->GetHealthPct() >= HAND_OF_SACRIFICE_TARGET_HEALTH || bot->GetExactDist2d(target) > HAND_RANGE)
+        return nullptr;
+
+    if (!ai::pvp::IsInPvpCombat(bot) && !PlayerbotAI::IsTank(target->ToPlayer()))
+        return nullptr;
+
+    if (ai::paladin::HasHandFromCaster(target, bot, {ai::paladin::SPELL_HAND_OF_SACRIFICE}) ||
+        botAI->HasAura("hand of protection", target) || botAI->HasAura("divine shield", target))
+        return nullptr;
+
+    return target;
+}
+
+Unit* FindPvpBeaconTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) ||
+        ai::paladin::FindGroupMemberWithAuraFromCaster(bot, ai::paladin::SPELL_BEACON_OF_LIGHT, false))
+        return nullptr;
+
+    return ai::paladin::FindPvpPartner(bot, BEACON_RANGE);
+}
+
+Unit* FindPvpSacredShieldTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("party member to heal")->Get();
+    if (!target || !target->IsAlive() || bot->GetExactDist2d(target) > BEACON_RANGE)
+        return nullptr;
+
+    // One Sacred Shield per paladin: keep it up, and move it only when its holder is healthy and someone is focused.
+    Player* holder = ai::paladin::FindGroupMemberWithAuraFromCaster(bot, ai::paladin::SPELL_SACRED_SHIELD, true);
+    if (!holder)
+        return target;
+
+    if (holder != target && holder->GetHealthPct() > SACRED_SHIELD_KEEP_HEALTH &&
+        target->GetHealthPct() < SACRED_SHIELD_MOVE_HEALTH)
+        return target;
+
+    return nullptr;
+}
+
+bool HandOfSacrificeOnPartyTrigger::IsActive() { return FindHandOfSacrificeTarget(botAI) != nullptr; }
+
+bool DivineShieldStunnedTrigger::IsActive()
+{
+    return bot->IsInCombat() && bot->HasAuraType(SPELL_AURA_MOD_STUN) &&
+           AI_VALUE2(uint8, "health", "self target") < DIVINE_SHIELD_STUNNED_HEALTH &&
+           !botAI->HasAura("forbearance", bot);
+}
+
+bool DivineProtectionPressureTrigger::IsActive()
+{
+    if (!bot->IsInCombat() || AI_VALUE2(uint8, "health", "self target") >= sPlayerbotAIConfig.LowHealth)
+        return false;
+
+    if (!ai::pvp::IsInPvpCombat(bot) && bot->getAttackers().empty())
+        return false;
+
+    if (botAI->HasAura("forbearance", bot) || botAI->HasAura("divine shield", bot) ||
+        botAI->HasAura("divine protection", bot))
+        return false;
+
+    uint32 divineShieldId = AI_VALUE2(uint32, "spell id", "divine shield");
+    return !divineShieldId || bot->HasSpellCooldown(divineShieldId);
+}
+
+bool AuraMasteryTrigger::IsActive()
+{
+    if (!bot->IsInCombat() || !ai::pvp::IsInPvpCombat(bot) || !botAI->HasAura("concentration aura", bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "party member to heal");
+    return target && target->IsAlive() && target->GetHealthPct() < AURA_MASTERY_HEAL_PUSH_HEALTH;
+}
 
 bool SealTrigger::IsActive()
 {

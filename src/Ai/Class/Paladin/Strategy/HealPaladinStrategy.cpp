@@ -117,4 +117,10 @@ void HealPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         }
     )
 );
+
+    triggers.push_back(new TriggerNode("aura mastery", { NextAction("aura mastery", ACTION_CRITICAL_HEAL + 8) }));
+    triggers.push_back(new TriggerNode("beacon of light on pvp partner",
+                                       { NextAction("beacon of light on pvp partner", ACTION_MEDIUM_HEAL + 8) }));
+    triggers.push_back(new TriggerNode("sacred shield on pvp target",
+                                       { NextAction("sacred shield on pvp target", ACTION_MEDIUM_HEAL + 7) }));
 }

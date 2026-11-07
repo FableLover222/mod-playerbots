@@ -506,6 +506,15 @@ bool CastWillOfTheForsakenAction::isPossible()
     return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
 }
 
+bool CastBuffUsableWhileControlledAction::isPossible()
+{
+    if (!bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return CastBuffSpellAction::isPossible();
+
+    uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
+    return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
+}
+
 bool UseTrinketAction::Execute(Event /*event*/)
 {
     Item* trinket1 = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_TRINKET1);

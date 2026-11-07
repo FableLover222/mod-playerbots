@@ -5,11 +5,30 @@
  */
 
 #include "DKActions.h"
+#include "DKTriggers.h"
 #include "Duration.h"
 #include "GenericSpellActions.h"
+#include "Pet.h"
 #include "Playerbots.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
+
+bool CastDeathCoilOnSelfAction::isUseful()
+{
+    return botAI->HasAura("lichborne", bot) && CastSpellAction::isUseful();
+}
+
+bool CastGnawAction::isUseful() { return FindGnawTarget(botAI) != nullptr; }
+
+bool CastGnawAction::Execute(Event /*event*/)
+{
+    Unit* target = FindGnawTarget(botAI);
+    Pet* pet = bot->GetPet();
+    if (!target || !pet)
+        return false;
+
+    return pet->CastSpell(target, SPELL_GHOUL_GNAW, false) == SPELL_CAST_OK;
+}
 
 std::vector<NextAction> CastDeathchillAction::getPrerequisites()
 {

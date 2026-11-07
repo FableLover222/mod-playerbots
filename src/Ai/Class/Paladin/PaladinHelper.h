@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PALADINHELPER_H
 #define PLAYERBOTS_PALADINHELPER_H
 
+#include "Group.h"
 #include "Player.h"
 #include "Unit.h"
 #include <initializer_list>
@@ -36,6 +37,52 @@ inline bool HasAnyPaladinHandFromCaster(Unit* target, Unit* caster)
 {
     return HasHandFromCaster(target, caster,
         { SPELL_HAND_OF_PROTECTION, SPELL_HAND_OF_SALVATION, SPELL_HAND_OF_FREEDOM, SPELL_HAND_OF_SACRIFICE });
+}
+
+static constexpr uint32 SPELL_BEACON_OF_LIGHT = 53563;
+static constexpr uint32 SPELL_SACRED_SHIELD = 53601;
+
+// Living group member in range (the paladin included when `includeSelf`) carrying `spellId` from the paladin.
+inline Player* FindGroupMemberWithAuraFromCaster(Player* bot, uint32 spellId, bool includeSelf)
+{
+    if (includeSelf && bot->HasAura(spellId, bot->GetGUID()))
+        return bot;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && member->IsInMap(bot) &&
+            member->HasAura(spellId, bot->GetGUID()))
+            return member;
+    }
+
+    return nullptr;
+}
+
+// The paladin's PvP partner: the living group member in range, other than the paladin, with the lowest health.
+inline Player* FindPvpPartner(Player* bot, float range)
+{
+    Group* group = bot->GetGroup();
+    if (!group)
+        return nullptr;
+
+    Player* partner = nullptr;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot) ||
+            bot->GetExactDist2d(member) > range)
+            continue;
+
+        if (!partner || member->GetHealthPct() < partner->GetHealthPct())
+            partner = member;
+    }
+
+    return partner;
 }
 }
 

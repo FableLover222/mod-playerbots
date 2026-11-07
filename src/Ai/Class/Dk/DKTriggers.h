@@ -139,10 +139,79 @@ public:
     ChainsOfIceSnareTrigger(PlayerbotAI* botAI) : SnareTargetTrigger(botAI, "chains of ice") {}
 };
 
+// In PvP the 2-minute silence waits for a kill window on the current target.
 class StrangulateOnEnemyHealerTrigger : public InterruptEnemyHealerTrigger
 {
 public:
     StrangulateOnEnemyHealerTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "strangulate") {}
+
+    bool IsActive() override;
+};
+
+// An enemy casts a harmful magic spell at the DK, or magic DoTs stack up (PvP, or below medium health in PvE).
+class AntiMagicShellTrigger : public Trigger
+{
+public:
+    AntiMagicShellTrigger(PlayerbotAI* botAI) : Trigger(botAI, "anti magic shell") {}
+
+    bool IsActive() override;
+};
+
+class IceboundFortitudeStunnedTrigger : public Trigger
+{
+public:
+    IceboundFortitudeStunnedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "icebound fortitude stunned") {}
+
+    bool IsActive() override;
+};
+
+// An enemy casts a fear, charm or sleep at the DK.
+class LichborneIncomingCcTrigger : public Trigger
+{
+public:
+    LichborneIncomingCcTrigger(PlayerbotAI* botAI) : Trigger(botAI, "lichborne incoming cc") {}
+
+    bool IsActive() override;
+};
+
+// PvP: low health with enough runic power for the Lichborne + Death Coil self-heal.
+class LichborneLowHealthTrigger : public Trigger
+{
+public:
+    LichborneLowHealthTrigger(PlayerbotAI* botAI) : Trigger(botAI, "lichborne low health") {}
+
+    bool IsActive() override;
+};
+
+class LichborneHealTrigger : public Trigger
+{
+public:
+    LichborneHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "lichborne heal") {}
+
+    bool IsActive() override;
+};
+
+constexpr uint32 SPELL_GHOUL_GNAW = 47481;
+
+// Target for the ghoul's Gnaw: a caster within its reach, or in PvP a low player kill target. Null when the ghoul
+// cannot Gnaw now.
+Unit* FindGnawTarget(PlayerbotAI* botAI);
+
+class GnawTrigger : public Trigger
+{
+public:
+    GnawTrigger(PlayerbotAI* botAI) : Trigger(botAI, "gnaw") {}
+
+    bool IsActive() override;
+};
+
+// PvP: the player kill target runs or casts out of melee reach.
+class DeathGripKillTargetTrigger : public Trigger
+{
+public:
+    DeathGripKillTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "death grip kill target") {}
+
+    bool IsActive() override;
 };
 
 class HighBloodRuneTrigger : public Trigger

@@ -89,6 +89,13 @@ public:
         creators["death and decay cooldown"] = &DeathKnightTriggerFactoryInternal::death_and_decay_cooldown;
         creators["army of the dead"] = &DeathKnightTriggerFactoryInternal::army_of_the_dead;
         creators["hysteria no cd"] = &DeathKnightTriggerFactoryInternal::hysteria_no_cd;
+        creators["anti magic shell"] = &DeathKnightTriggerFactoryInternal::anti_magic_shell;
+        creators["icebound fortitude stunned"] = &DeathKnightTriggerFactoryInternal::icebound_fortitude_stunned;
+        creators["lichborne incoming cc"] = &DeathKnightTriggerFactoryInternal::lichborne_incoming_cc;
+        creators["lichborne low health"] = &DeathKnightTriggerFactoryInternal::lichborne_low_health;
+        creators["lichborne heal"] = &DeathKnightTriggerFactoryInternal::lichborne_heal;
+        creators["gnaw"] = &DeathKnightTriggerFactoryInternal::gnaw;
+        creators["death grip kill target"] = &DeathKnightTriggerFactoryInternal::death_grip_kill_target;
     }
 
 private:
@@ -142,6 +149,16 @@ private:
     static Trigger* death_and_decay_cooldown(PlayerbotAI* botAI) { return new DeathAndDecayCooldownTrigger(botAI); }
     static Trigger* army_of_the_dead(PlayerbotAI* botAI) { return new ArmyOfTheDeadTrigger(botAI); }
     static Trigger* hysteria_no_cd(PlayerbotAI* botAI) { return new HysteriaNoCooldownTrigger(botAI); }
+    static Trigger* anti_magic_shell(PlayerbotAI* botAI) { return new AntiMagicShellTrigger(botAI); }
+    static Trigger* icebound_fortitude_stunned(PlayerbotAI* botAI)
+    {
+        return new IceboundFortitudeStunnedTrigger(botAI);
+    }
+    static Trigger* lichborne_incoming_cc(PlayerbotAI* botAI) { return new LichborneIncomingCcTrigger(botAI); }
+    static Trigger* lichborne_low_health(PlayerbotAI* botAI) { return new LichborneLowHealthTrigger(botAI); }
+    static Trigger* lichborne_heal(PlayerbotAI* botAI) { return new LichborneHealTrigger(botAI); }
+    static Trigger* gnaw(PlayerbotAI* botAI) { return new GnawTrigger(botAI); }
+    static Trigger* death_grip_kill_target(PlayerbotAI* botAI) { return new DeathGripKillTargetTrigger(botAI); }
 };
 
 class DeathKnightAiObjectContextInternal : public NamedObjectContext<Action>
@@ -202,6 +219,11 @@ public:
         creators["hysteria"] = &DeathKnightAiObjectContextInternal::hysteria;
         creators["dancing rune weapon"] = &DeathKnightAiObjectContextInternal::dancing_rune_weapon;
         creators["dark command"] = &DeathKnightAiObjectContextInternal::dark_command;
+        creators["lichborne"] = &DeathKnightAiObjectContextInternal::lichborne;
+        creators["death coil on self"] = &DeathKnightAiObjectContextInternal::death_coil_on_self;
+        creators["strangulate on enemy healer"] = &DeathKnightAiObjectContextInternal::strangulate_on_enemy_healer;
+        creators["gnaw"] = &DeathKnightAiObjectContextInternal::gnaw;
+        creators["mind freeze on enemy healer"] = &DeathKnightAiObjectContextInternal::mind_freeze_on_enemy_healer;
     }
 
 private:
@@ -258,6 +280,13 @@ private:
     static Action* hysteria(PlayerbotAI* botAI) { return new CastHysteriaAction(botAI); }
     static Action* dancing_rune_weapon(PlayerbotAI* botAI) { return new CastDancingRuneWeaponAction(botAI); }
     static Action* dark_command(PlayerbotAI* botAI) { return new CastDarkCommandAction(botAI); }
+    static Action* lichborne(PlayerbotAI* botAI) { return new CastLichborneAction(botAI); }
+    static Action* death_coil_on_self(PlayerbotAI* botAI) { return new CastDeathCoilOnSelfAction(botAI); }
+    static Action* strangulate_on_enemy_healer(PlayerbotAI* botAI)
+    {
+        return new CastStrangulateOnEnemyHealerAction(botAI);
+    }
+    static Action* gnaw(PlayerbotAI* botAI) { return new CastGnawAction(botAI); }
     static Action* mind_freeze_on_enemy_healer(PlayerbotAI* botAI)
     {
         return new CastMindFreezeOnEnemyHealerAction(botAI);

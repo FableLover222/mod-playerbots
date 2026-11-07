@@ -8,9 +8,16 @@
 #include "AiFactory.h"
 #include "Event.h"
 #include "PaladinHelper.h"
+#include "PaladinTriggers.h"
 #include "Pet.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "SharedDefines.h"
+
+namespace
+{
+constexpr float HAND_OF_PROTECTION_KILL_TARGET_HEALTH = 25.0f;
+}
 
 bool CastSealSpellAction::isUseful()
 {
@@ -56,6 +63,36 @@ bool CastHandOfFreedomOnPartyAction::isUseful()
     return CastBuffSpellAction::isUseful() &&
            !ai::paladin::HasAnyPaladinHandFromCaster(target, bot);
 }
+
+bool CastHandOfProtectionOnPartyAction::isUseful()
+{
+    Unit* target = GetTarget();
+    if (!target || !CastProtectSpellAction::isUseful() || botAI->HasAura("forbearance", target))
+        return false;
+
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    // Physical immunity only answers melee or stun pressure, and it stops the target attacking: keep it off a
+    // partner about to finish the kill.
+    if (!ai::pvp::IsUnderPhysicalAttack(target) && !target->HasAuraType(SPELL_AURA_MOD_STUN))
+        return false;
+
+    Unit* victim = target->GetVictim();
+    return !victim || victim->GetHealthPct() >= HAND_OF_PROTECTION_KILL_TARGET_HEALTH;
+}
+
+Unit* CastHandOfSacrificeOnPartyAction::GetTarget() { return FindHandOfSacrificeTarget(botAI); }
+
+bool CastHandOfSacrificeOnPartyAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+Unit* CastBeaconOfLightOnPvpPartnerAction::GetTarget() { return FindPvpBeaconTarget(botAI); }
+
+bool CastBeaconOfLightOnPvpPartnerAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+Unit* CastSacredShieldOnPvpTargetAction::GetTarget() { return FindPvpSacredShieldTarget(botAI); }
+
+bool CastSacredShieldOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
 
 Unit* CastRighteousDefenseAction::GetTarget()
 {

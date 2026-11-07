@@ -136,10 +136,10 @@ public:
     std::string const getName() override { return "divine protection on party"; }
 };
 
-class CastDivineShieldAction : public CastBuffSpellAction
+class CastDivineShieldAction : public CastBuffUsableWhileControlledAction
 {
 public:
-    CastDivineShieldAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "divine shield") {}
+    CastDivineShieldAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "divine shield") {}
 };
 
 class CastHolyWrathAction : public CastMeleeSpellAction
@@ -301,7 +301,50 @@ public:
     bool isUseful() override;
 };
 
-PROTECT_ACTION(CastBlessingOfProtectionProtectAction, "blessing of protection");
+// 3.3.5 name; "blessing of protection" never resolved to a spell id. In PvP only against physical pressure.
+class CastHandOfProtectionOnPartyAction : public CastProtectSpellAction
+{
+public:
+    CastHandOfProtectionOnPartyAction(PlayerbotAI* botAI) : CastProtectSpellAction(botAI, "hand of protection") {}
+
+    std::string const getName() override { return "hand of protection on party"; }
+    bool isUseful() override;
+};
+
+class CastHandOfSacrificeOnPartyAction : public CastSpellAction
+{
+public:
+    CastHandOfSacrificeOnPartyAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hand of sacrifice") {}
+
+    Unit* GetTarget() override;
+    std::string const getName() override { return "hand of sacrifice on party"; }
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+BUFF_ACTION(CastAuraMasteryAction, "aura mastery");
+
+class CastBeaconOfLightOnPvpPartnerAction : public CastSpellAction
+{
+public:
+    CastBeaconOfLightOnPvpPartnerAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "beacon of light") {}
+
+    Unit* GetTarget() override;
+    std::string const getName() override { return "beacon of light on pvp partner"; }
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+class CastSacredShieldOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastSacredShieldOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "sacred shield") {}
+
+    Unit* GetTarget() override;
+    std::string const getName() override { return "sacred shield on pvp target"; }
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
 
 class CastDivinePleaAction : public CastBuffSpellAction
 {

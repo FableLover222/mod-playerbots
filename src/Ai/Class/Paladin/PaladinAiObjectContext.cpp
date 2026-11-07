@@ -149,6 +149,12 @@ public:
         creators["beacon of light on main tank"] = &PaladinTriggerFactoryInternal::beacon_of_light_on_main_tank;
         creators["sacred shield on main tank"] = &PaladinTriggerFactoryInternal::sacred_shield_on_main_tank;
         creators["hand of freedom on party"] = &PaladinTriggerFactoryInternal::hand_of_freedom_on_party;
+        creators["hand of sacrifice on party"] = &PaladinTriggerFactoryInternal::hand_of_sacrifice_on_party;
+        creators["divine shield stunned"] = &PaladinTriggerFactoryInternal::divine_shield_stunned;
+        creators["divine protection pressure"] = &PaladinTriggerFactoryInternal::divine_protection_pressure;
+        creators["aura mastery"] = &PaladinTriggerFactoryInternal::aura_mastery;
+        creators["beacon of light on pvp partner"] = &PaladinTriggerFactoryInternal::beacon_of_light_on_pvp_partner;
+        creators["sacred shield on pvp target"] = &PaladinTriggerFactoryInternal::sacred_shield_on_pvp_target;
 
         creators["avenging wrath"] = &PaladinTriggerFactoryInternal::avenging_wrath;
         creators["blessing needed"] = &PaladinTriggerFactoryInternal::blessing_needed;
@@ -210,6 +216,21 @@ private:
     static Trigger* beacon_of_light_on_main_tank(PlayerbotAI* botAI) { return new BeaconOfLightOnMainTankTrigger(botAI); }
     static Trigger* sacred_shield_on_main_tank(PlayerbotAI* botAI) { return new SacredShieldOnMainTankTrigger(botAI); }
     static Trigger* hand_of_freedom_on_party(PlayerbotAI* botAI) { return new HandOfFreedomOnPartyTrigger(botAI); }
+    static Trigger* hand_of_sacrifice_on_party(PlayerbotAI* botAI) { return new HandOfSacrificeOnPartyTrigger(botAI); }
+    static Trigger* divine_shield_stunned(PlayerbotAI* botAI) { return new DivineShieldStunnedTrigger(botAI); }
+    static Trigger* divine_protection_pressure(PlayerbotAI* botAI)
+    {
+        return new DivineProtectionPressureTrigger(botAI);
+    }
+    static Trigger* aura_mastery(PlayerbotAI* botAI) { return new AuraMasteryTrigger(botAI); }
+    static Trigger* beacon_of_light_on_pvp_partner(PlayerbotAI* botAI)
+    {
+        return new BeaconOfLightOnPvpPartnerTrigger(botAI);
+    }
+    static Trigger* sacred_shield_on_pvp_target(PlayerbotAI* botAI)
+    {
+        return new SacredShieldOnPvpTargetTrigger(botAI);
+    }
 
     static Trigger* avenging_wrath(PlayerbotAI* botAI) { return new AvengingWrathTrigger(botAI); }
     static Trigger* blessing_needed(PlayerbotAI* botAI)
@@ -280,7 +301,11 @@ public:
         creators["divine favor"] = &PaladinAiObjectContextInternal::divine_favor;
         creators["sense undead"] = &PaladinAiObjectContextInternal::sense_undead;
         creators["turn undead"] = &PaladinAiObjectContextInternal::turn_undead;
-        creators["blessing of protection on party"] = &PaladinAiObjectContextInternal::blessing_of_protection_on_party;
+        creators["hand of protection on party"] = &PaladinAiObjectContextInternal::hand_of_protection_on_party;
+        creators["hand of sacrifice on party"] = &PaladinAiObjectContextInternal::hand_of_sacrifice_on_party;
+        creators["aura mastery"] = &PaladinAiObjectContextInternal::aura_mastery;
+        creators["beacon of light on pvp partner"] = &PaladinAiObjectContextInternal::beacon_of_light_on_pvp_partner;
+        creators["sacred shield on pvp target"] = &PaladinAiObjectContextInternal::sacred_shield_on_pvp_target;
         creators["righteous defense"] = &PaladinAiObjectContextInternal::righteous_defense;
         creators["repentance"] = &PaladinAiObjectContextInternal::repentance;
         creators["repentance on snare target"] = &PaladinAiObjectContextInternal::repentance_on_snare_target;
@@ -301,9 +326,22 @@ public:
     }
 
 private:
-    static Action* blessing_of_protection_on_party(PlayerbotAI* botAI)
+    static Action* hand_of_protection_on_party(PlayerbotAI* botAI)
     {
-        return new CastBlessingOfProtectionProtectAction(botAI);
+        return new CastHandOfProtectionOnPartyAction(botAI);
+    }
+    static Action* hand_of_sacrifice_on_party(PlayerbotAI* botAI)
+    {
+        return new CastHandOfSacrificeOnPartyAction(botAI);
+    }
+    static Action* aura_mastery(PlayerbotAI* botAI) { return new CastAuraMasteryAction(botAI); }
+    static Action* beacon_of_light_on_pvp_partner(PlayerbotAI* botAI)
+    {
+        return new CastBeaconOfLightOnPvpPartnerAction(botAI);
+    }
+    static Action* sacred_shield_on_pvp_target(PlayerbotAI* botAI)
+    {
+        return new CastSacredShieldOnPvpTargetAction(botAI);
     }
     static Action* sense_undead(PlayerbotAI* botAI) { return new CastSenseUndeadAction(botAI); }
     static Action* turn_undead(PlayerbotAI* botAI) { return new CastTurnUndeadAction(botAI); }
