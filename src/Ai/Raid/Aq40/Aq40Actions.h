@@ -224,10 +224,10 @@ public:
     bool Execute(Event event) override;
 };
 
-class Aq40ViscidusFrostAction : public Action
+class Aq40ViscidusFrostAction : public MovementAction
 {
 public:
-    Aq40ViscidusFrostAction(PlayerbotAI* botAI) : Action(botAI, "aq40 viscidus frost") {}
+    Aq40ViscidusFrostAction(PlayerbotAI* botAI) : MovementAction(botAI, "aq40 viscidus frost") {}
     bool Execute(Event event) override;
 };
 

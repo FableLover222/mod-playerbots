@@ -20,7 +20,7 @@ using namespace TempleOfAhnQirajHelpers;
 
 float Aq40ViscidusMultiplier::GetValue(Action* action)
 {
-    if (!action || bot->GetMapId() != AQ40_MAP_ID || !bot->IsInCombat())
+    if (!action || bot->GetMapId() != AQ40_MAP_ID)
         return 1.0f;
 
     std::string const& name = action->getName();
@@ -49,6 +49,10 @@ float Aq40ViscidusMultiplier::GetValue(Action* action)
             return 0.0f;
         return 1.0f;
     }
+
+    // Pre-staged melee: nothing may walk them back out to their ranged / formation spots.
+    if (phase == ViscidusPhase::FROST && isMover && ViscidusIsPrestaged(bot, botAI))
+        return 0.0f;
 
     if (phase == ViscidusPhase::GLOBS && isTargetChooser)
     {

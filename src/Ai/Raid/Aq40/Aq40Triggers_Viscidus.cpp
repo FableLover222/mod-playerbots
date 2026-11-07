@@ -11,7 +11,8 @@
 
 using namespace TempleOfAhnQirajHelpers;
 
-bool Aq40ViscidusToxinTrigger::IsActive() { return GetViscidusToxinNearBot(bot) != nullptr; }
+bool Aq40ViscidusToxinTrigger::IsActive() { return ViscidusShouldAvoidToxin(bot, botAI); }
 bool Aq40ViscidusFrostTrigger::IsActive() { return ViscidusShouldCastFrost(bot, botAI); }
 bool Aq40ViscidusShatterTrigger::IsActive() { return ViscidusShouldShatter(bot, botAI); }
+bool Aq40ViscidusPrestageTrigger::IsActive() { return ViscidusShouldPrestage(bot, botAI); }
 bool Aq40ViscidusGlobsTrigger::IsActive() { return ViscidusShouldSwitchToGlob(bot, botAI); }

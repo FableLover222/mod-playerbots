@@ -43,6 +43,7 @@ public:
         creators["aq40 viscidus toxin"] = &RaidAq40TriggerContext::viscidus_toxin;
         creators["aq40 viscidus frost"] = &RaidAq40TriggerContext::viscidus_frost;
         creators["aq40 viscidus shatter"] = &RaidAq40TriggerContext::viscidus_shatter;
+        creators["aq40 viscidus prestage"] = &RaidAq40TriggerContext::viscidus_prestage;
         creators["aq40 viscidus globs"] = &RaidAq40TriggerContext::viscidus_globs;
     }
 
@@ -75,6 +76,7 @@ private:
     static Trigger* viscidus_toxin(PlayerbotAI* b) { return new Aq40ViscidusToxinTrigger(b); }
     static Trigger* viscidus_frost(PlayerbotAI* b) { return new Aq40ViscidusFrostTrigger(b); }
     static Trigger* viscidus_shatter(PlayerbotAI* b) { return new Aq40ViscidusShatterTrigger(b); }
+    static Trigger* viscidus_prestage(PlayerbotAI* b) { return new Aq40ViscidusPrestageTrigger(b); }
     static Trigger* viscidus_globs(PlayerbotAI* b) { return new Aq40ViscidusGlobsTrigger(b); }
 };
 

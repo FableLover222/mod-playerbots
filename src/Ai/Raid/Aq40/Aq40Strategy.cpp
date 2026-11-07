@@ -149,6 +149,11 @@ void RaidAq40Strategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("aq40 viscidus shatter", {
         NextAction("aq40 viscidus shatter", ACTION_EMERGENCY + 1) }));
 
+    // Slowed More (150+ of 200 frost hits): non-frost DPS and tanks get into melee early and swing, so
+    // the 15 s window is spent hitting, not walking. Below the frost row's casters it does not touch.
+    triggers.push_back(new TriggerNode("aq40 viscidus prestage", {
+        NextAction("aq40 viscidus shatter", ACTION_RAID + 4) }));
+
     // Glob phase: every glob killed is 5% he does not get back.
     triggers.push_back(new TriggerNode("aq40 viscidus globs", {
         NextAction("aq40 viscidus kill globs", ACTION_RAID + 3) }));

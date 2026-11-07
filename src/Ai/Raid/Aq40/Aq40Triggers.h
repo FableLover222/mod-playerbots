@@ -233,6 +233,14 @@ public:
     bool IsActive() override;
 };
 
+// Frost phase at Slowed More (150+ frost hits): non-frost, non-healer bot not yet swinging in melee.
+class Aq40ViscidusPrestageTrigger : public Trigger
+{
+public:
+    Aq40ViscidusPrestageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "aq40 viscidus prestage") {}
+    bool IsActive() override;
+};
+
 // Glob phase: the bot is not on a glob.
 class Aq40ViscidusGlobsTrigger : public Trigger
 {
