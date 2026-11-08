@@ -5,6 +5,7 @@
  */
 
 #include "GenericTriggers.h"
+#include "PvpMovement.h"
 #include "PvpUtils.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
@@ -518,6 +519,24 @@ bool IsNotBehindTargetTrigger::IsActive()
 
     Unit* target = AI_VALUE(Unit*, "current target");
     return target && !AI_VALUE2(bool, "behind", "current target");
+}
+
+bool PvpRearOrbitTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) ||
+        ai::pvp::GetRearOrbitClass(bot) == ai::pvp::RearOrbitClass::None)
+        return false;
+
+    return ai::pvp::WantsRearOrbit(bot, AI_VALUE(Unit*, "current target"));
+}
+
+bool PvpCasterKiteTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !ai::pvp::IsCasterKiteClass(bot) ||
+        bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true) != nullptr;
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

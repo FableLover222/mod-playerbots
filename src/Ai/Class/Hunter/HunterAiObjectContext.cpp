@@ -98,6 +98,7 @@ public:
         creators["scatter freezing arrow"] = &HunterTriggerFactoryInternal::scatter_freezing_arrow;
         creators["hunter pvp melee"] = &HunterTriggerFactoryInternal::hunter_pvp_melee;
         creators["hunter kite melee"] = &HunterTriggerFactoryInternal::hunter_kite_melee;
+        creators["pvp hunter melee closing"] = &HunterTriggerFactoryInternal::pvp_hunter_melee_closing;
         creators["pvp master's call"] = &HunterTriggerFactoryInternal::pvp_masters_call;
         creators["pvp viper sting"] = &HunterTriggerFactoryInternal::pvp_viper_sting;
         creators["pvp aimed shot"] = &HunterTriggerFactoryInternal::pvp_aimed_shot;
@@ -146,6 +147,7 @@ private:
     static Trigger* scatter_freezing_arrow(PlayerbotAI* botAI) { return new ScatterFreezingArrowTrigger(botAI); }
     static Trigger* hunter_pvp_melee(PlayerbotAI* botAI) { return new HunterPvpMeleeTrigger(botAI); }
     static Trigger* hunter_kite_melee(PlayerbotAI* botAI) { return new HunterKiteTrigger(botAI); }
+    static Trigger* pvp_hunter_melee_closing(PlayerbotAI* botAI) { return new HunterMeleeClosingPvpTrigger(botAI); }
     static Trigger* pvp_masters_call(PlayerbotAI* botAI) { return new MastersCallPvpTrigger(botAI); }
     static Trigger* pvp_viper_sting(PlayerbotAI* botAI) { return new ViperStingPvpTrigger(botAI); }
     static Trigger* pvp_aimed_shot(PlayerbotAI* botAI) { return new AimedShotPvpTrigger(botAI); }
@@ -223,6 +225,7 @@ public:
         creators["disengage from melee"] = &HunterAiObjectContextInternal::disengage_from_melee;
         creators["master's call"] = &HunterAiObjectContextInternal::masters_call;
         creators["hunter kite"] = &HunterAiObjectContextInternal::hunter_kite;
+        creators["concussive shot on melee"] = &HunterAiObjectContextInternal::concussive_shot_on_melee;
         creators["scare beast on feral"] = &HunterAiObjectContextInternal::scare_beast_on_feral;
     }
 
@@ -291,6 +294,7 @@ private:
     static Action* disengage_from_melee(PlayerbotAI* botAI) { return new CastDisengageFromMeleeAction(botAI); }
     static Action* masters_call(PlayerbotAI* botAI) { return new CastMastersCallAction(botAI); }
     static Action* hunter_kite(PlayerbotAI* botAI) { return new HunterKiteAction(botAI); }
+    static Action* concussive_shot_on_melee(PlayerbotAI* botAI) { return new CastConcussiveShotOnMeleeAction(botAI); }
     static Action* scare_beast_on_feral(PlayerbotAI* botAI) { return new CastScareBeastPvpAction(botAI); }
 };
 

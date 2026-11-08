@@ -45,6 +45,9 @@ void GenericPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // below "divine shield stunned" (+ 4).
     triggers.push_back(new TriggerNode("pvp lay on hands",
         { NextAction("lay on hands on pvp target", ACTION_EMERGENCY + 3) }));
+    // PvP movement: angled step away (line-of-sight break preferred, arena healer range kept) from a rooted / snared /
+    // controlled melee player on this caster. Above "flee" (34), below interrupts / defensives; rate-limited in the action.
+    triggers.push_back(new TriggerNode("pvp caster kite", { NextAction("pvp caster kite", ACTION_MOVE + 5) }));
 }
 
 void PaladinCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

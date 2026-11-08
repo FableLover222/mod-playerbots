@@ -80,6 +80,8 @@ void GenericDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         // hitting the druid before "enemy too close for spell" -> flee (39) walks out.
         triggers.push_back(new TriggerNode("pvp barkskin", { NextAction("barkskin", 41.0f) }));
         triggers.push_back(new TriggerNode("pvp roots melee", { NextAction("entangling roots on pvp melee", 39.5f) }));
+        // PvP movement: angled step away from the rooted / snared melee (see GenericPriestStrategy).
+        triggers.push_back(new TriggerNode("pvp caster kite", { NextAction("pvp caster kite", ACTION_MOVE + 5) }));
     }
 
     triggers.push_back(new TriggerNode("being attacked",

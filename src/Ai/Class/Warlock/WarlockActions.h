@@ -258,6 +258,9 @@ public:
 
     bool Execute(Event event) override;
     bool isUseful() override;
+
+private:
+    uint32 nextStepMs = 0;  // rate limit (ai::pvp::KITE_STEP_INTERVAL_MS)
 };
 
 // PvP: Curse of Tongues on the enemy healer / caster from FindWarlockTonguesTarget (not the kill target).

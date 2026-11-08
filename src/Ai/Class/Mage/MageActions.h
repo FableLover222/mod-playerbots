@@ -288,6 +288,9 @@ public:
 
     bool Execute(Event event) override;
     bool isUseful() override;
+
+private:
+    uint32 nextStepMs = 0;  // rate limit (ai::pvp::KITE_STEP_INTERVAL_MS)
 };
 
 class CastDeepFreezeAction : public CastSpellAction

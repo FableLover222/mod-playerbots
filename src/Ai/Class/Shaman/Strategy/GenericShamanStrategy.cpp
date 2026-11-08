@@ -125,6 +125,9 @@ void GenericShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp grounding totem", { NextAction("grounding totem", ACTION_EMERGENCY) }));
     triggers.push_back(new TriggerNode("pvp tremor totem", { NextAction("tremor totem", ACTION_INTERRUPT + 5) }));
     triggers.push_back(new TriggerNode("pvp purge", { NextAction("purge on pvp target", ACTION_DISPEL + 1) }));
+    // PvP movement: angled step away (line-of-sight break preferred, arena healer range kept) from a rooted / snared /
+    // controlled melee player on this caster. Above "flee" (34), below interrupts / defensives; rate-limited in the action.
+    triggers.push_back(new TriggerNode("pvp caster kite", { NextAction("pvp caster kite", ACTION_MOVE + 5) }));
 }
 
 void ShamanCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

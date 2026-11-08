@@ -153,6 +153,8 @@ public:
         creators["move out of enemy contact"] = &ActionContext::move_out_of_enemy_contact;
         creators["set facing"] = &ActionContext::set_facing;
         creators["set behind"] = &ActionContext::set_behind;
+        creators["pvp rear orbit"] = &ActionContext::pvp_rear_orbit;
+        creators["pvp caster kite"] = &ActionContext::pvp_caster_kite;
         creators["attack duel opponent"] = &ActionContext::attack_duel_opponent;
         creators["drop target"] = &ActionContext::drop_target;
         creators["attack enemy totem"] = &ActionContext::attack_enemy_totem;
@@ -378,6 +380,8 @@ private:
     static Action* move_out_of_enemy_contact(PlayerbotAI* botAI) { return new MoveOutOfEnemyContactAction(botAI); }
     static Action* set_facing(PlayerbotAI* botAI) { return new SetFacingTargetAction(botAI); }
     static Action* set_behind(PlayerbotAI* botAI) { return new SetBehindTargetAction(botAI); }
+    static Action* pvp_rear_orbit(PlayerbotAI* botAI) { return new PvpRearOrbitAction(botAI); }
+    static Action* pvp_caster_kite(PlayerbotAI* botAI) { return new PvpCasterKiteAction(botAI); }
     static Action* say(PlayerbotAI* botAI) { return new SayAction(botAI); }
     static Action* reveal_gathering_item(PlayerbotAI* botAI) { return new RevealGatheringItemAction(botAI); }
     static Action* outfit(PlayerbotAI* botAI) { return new OutfitAction(botAI); }

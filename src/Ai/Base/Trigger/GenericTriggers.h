@@ -667,6 +667,25 @@ public:
     bool IsActive() override;
 };
 
+// PvP: an agile melee bot is in the frontal arc of the standing enemy player it attacks (PvpRearOrbitAction steps
+// round to its back; the action holds the rate limit).
+class PvpRearOrbitTrigger : public Trigger
+{
+public:
+    PvpRearOrbitTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp rear orbit") {}
+
+    bool IsActive() override;
+};
+
+// PvP: a caster without a class kite has a rooted / snared / controlled enemy player in melee on it.
+class PvpCasterKiteTrigger : public Trigger
+{
+public:
+    PvpCasterKiteTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp caster kite") {}
+
+    bool IsActive() override;
+};
+
 class IsNotFacingTargetTrigger : public Trigger
 {
 public:

@@ -21,4 +21,9 @@ void SetBehindCombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("not behind target",
                                        { NextAction("set behind", ACTION_MOVE + 7) }));
+
+    // PvP rear orbit (agile melee in the frontal arc of the enemy player it attacks): above fillers / builders
+    // (ACTION_NORMAL + 3/4), below finishers, interrupts and defensives. The action only moves inside a running GCD or
+    // while resource-starved and at most every 1.5-3 s (warriors / DKs 3.5-6 s, every other chance).
+    triggers.push_back(new TriggerNode("pvp rear orbit", { NextAction("pvp rear orbit", ACTION_NORMAL + 5) }));
 }

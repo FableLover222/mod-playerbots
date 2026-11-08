@@ -82,7 +82,19 @@ public:
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 
-// PvP: run away from a rooted / snared / controlled enemy player near the hunter.
+// PvP: Concussive Shot on the unslowed melee player closing on the hunter (outside the 5 yd minimum range).
+class CastConcussiveShotOnMeleeAction : public CastSpellAction
+{
+public:
+    CastConcussiveShotOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "concussive shot") {}
+
+    std::string const getName() override { return "concussive shot on melee"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+};
+
+// PvP: step away at an angle (keeping line of sight to the kill target) from a rooted / snared / controlled enemy
+// player near the hunter, one 8 yd step at most every 1.8 s so shots land between steps.
 class HunterKiteAction : public MovementAction
 {
 public:
@@ -90,6 +102,9 @@ public:
 
     bool Execute(Event event) override;
     bool isUseful() override;
+
+private:
+    uint32 nextStepMs = 0;
 };
 
 // Buff and Out of Combat Spells

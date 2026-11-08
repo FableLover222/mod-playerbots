@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpMovement.h"
 #include "PvpUtils.h"
 #include "ServerFacade.h"
 #include "Timer.h"
@@ -85,7 +86,7 @@ constexpr float WARLOCK_KITE_STEP = 10.0f;
 
 bool WarlockKiteAction::isUseful()
 {
-    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+    if (getMSTime() < nextStepMs || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
         bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
         return false;
 
@@ -94,7 +95,17 @@ bool WarlockKiteAction::isUseful()
 
 bool WarlockKiteAction::Execute(Event /*event*/)
 {
-    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_KITE_RANGE, true), WARLOCK_KITE_STEP);
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, WARLOCK_KITE_RANGE, true);
+    if (!melee)
+        return false;
+
+    // Angled, validated step preferring a line-of-sight break; the old straight step only outside arenas (it knows
+    // nothing about the healer's range).
+    nextStepMs = getMSTime() + ai::pvp::KITE_STEP_INTERVAL_MS;
+    if (PvpRetreatStep(melee, WARLOCK_KITE_STEP, true, nullptr))
+        return true;
+
+    return !bot->InArena() && MoveAway(melee, WARLOCK_KITE_STEP);
 }
 
 Value<Unit*>* CastBanishOnCcAction::GetTargetValue() { return context->GetValue<Unit*>("rti cc target"); }

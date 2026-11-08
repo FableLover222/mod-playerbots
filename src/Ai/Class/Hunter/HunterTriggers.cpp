@@ -178,7 +178,8 @@ bool VolleyChannelCheckTrigger::IsActive()
 namespace
 {
 constexpr float HUNTER_PVP_MELEE_RANGE = 5.0f;
-constexpr float HUNTER_KITE_RANGE = 12.0f;
+constexpr float HUNTER_KITE_RANGE = 20.0f;         // kite a slowed melee out to 20 yd (shoot from 20-35)
+constexpr float HUNTER_CLOSING_RANGE = 25.0f;      // melee on the hunter this close: Concussive / Disengage
 constexpr float MASTERS_CALL_THREAT_RANGE = 10.0f;
 constexpr float FREEZING_ARROW_RANGE = 35.0f;
 constexpr int32 SCATTER_MIN_REMAINING_MS = 1000;  // the arrow flies and the trap arms inside the disorient
@@ -272,6 +273,16 @@ bool HunterKiteTrigger::IsActive()
         return false;
 
     return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
+}
+
+bool HunterMeleeClosingPvpTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_CLOSING_RANGE);
+    Player* player = melee ? melee->ToPlayer() : nullptr;
+    return player && PlayerbotAI::IsMelee(player, true) && !ai::pvp::IsHardControlled(melee);
 }
 
 bool MastersCallPvpTrigger::IsActive()

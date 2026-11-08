@@ -12,6 +12,7 @@
 #include "UseItemAction.h"
 #include "GenericBuffUtils.h"
 #include "MageTriggers.h"
+#include "PvpMovement.h"
 #include "PvpUtils.h"
 #include "SpellMgr.h"
 #include <cmath>
@@ -187,7 +188,7 @@ bool CastFrostNovaPeelAction::isUseful()
 
 bool MageKiteAction::isUseful()
 {
-    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+    if (getMSTime() < nextStepMs || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
         bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
         return false;
 
@@ -196,7 +197,17 @@ bool MageKiteAction::isUseful()
 
 bool MageKiteAction::Execute(Event /*event*/)
 {
-    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_KITE_RANGE, true), MAGE_KITE_STEP);
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, MAGE_KITE_RANGE, true);
+    if (!melee)
+        return false;
+
+    // Angled, validated step preferring a line-of-sight break; the old straight step only outside arenas (it knows
+    // nothing about the healer's range).
+    nextStepMs = getMSTime() + ai::pvp::KITE_STEP_INTERVAL_MS;
+    if (PvpRetreatStep(melee, MAGE_KITE_STEP, true, nullptr))
+        return true;
+
+    return !bot->InArena() && MoveAway(melee, MAGE_KITE_STEP);
 }
 
 bool CastBlinkBackAction::Execute(Event event)

@@ -23,6 +23,7 @@
 #include "Playerbots.h"
 #include "Position.h"
 #include "PositionValue.h"
+#include "PvpMovement.h"
 #include "Random.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
@@ -34,10 +35,12 @@
 #include "Vehicle.h"
 #include "WaypointMovementGenerator.h"
 #include "G3D/Vector3.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iomanip>
 #include <string>
+#include <vector>
 
 MovementAction::MovementAction(PlayerbotAI* botAI, std::string const name) : Action(botAI, name)
 {
@@ -2744,6 +2747,239 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
     Position nearest = GetNearestPosition(availablePos);
     return MoveTo(bot->GetMapId(), nearest.GetPositionX(), nearest.GetPositionY(), nearest.GetPositionZ(), false, false,
                   false, true, MovementPriority::MOVEMENT_COMBAT);
+}
+
+// ---- PvP movement ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr float PVP_MOVE_MAX_HEIGHT_STEP = 5.0f;  // no ledge drops / climbs for a short juke or kite step
+constexpr float ARENA_HEAL_RANGE = 40.0f;
+constexpr float ARENA_HEAL_KEEP = 36.0f;          // a little margin under the 40 yd heal range
+constexpr float REAR_ORBIT_MIN_ARC = 2.0f;        // sidestep length along the melee circle
+constexpr float REAR_ORBIT_MAX_ARC = 4.0f;
+constexpr float REAR_ORBIT_GOAL = 0.75f * static_cast<float>(M_PI);  // aim 135 degrees off the target's facing
+
+// Per-bot preferred side (+1 / -1). `periodMs` > 0 flips it on a per-bot schedule so kites do not always cut one way.
+float PvpSide(Player* bot, uint32 periodMs)
+{
+    uint32 const seed = bot->GetGUID().GetCounter() + (periodMs ? getMSTime() / periodMs : 0);
+    return (seed & 1) ? 1.0f : -1.0f;
+}
+}  // namespace
+
+bool MovementAction::IsSafePvpMovePoint(float& x, float& y, float& z, float maxPathFactor)
+{
+    Map* map = bot->GetMap();
+    if (!map || !map->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                      bot->GetPositionZ(), x, y, z))
+        return false;
+
+    if (std::fabs(z - bot->GetPositionZ()) > PVP_MOVE_MAX_HEIGHT_STEP)
+        return false;
+
+    if (map->IsInWater(bot->GetPhaseMask(), x, y, z, bot->GetCollisionHeight()))
+        return false;
+
+    float const straight = bot->GetExactDist(x, y, z);
+    if (straight < 1.0f)
+        return false;
+
+    PathGenerator path(bot);
+    path.CalculatePath(x, y, z, false);
+    uint32 const type = path.GetPathType();
+    if (type & PATHFIND_NOT_USING_PATH)
+        return true;  // no navmesh here: the collision / height / water checks above are all we have
+
+    if (!(type & PATHFIND_NORMAL) ||
+        (type & (PATHFIND_SHORTCUT | PATHFIND_INCOMPLETE | PATHFIND_NOPATH | PATHFIND_FARFROMPOLY_END)))
+        return false;
+
+    return path.getPathLength() <= straight * maxPathFactor + 2.0f;
+}
+
+bool MovementAction::KeepsArenaHealerRange(float x, float y, float z)
+{
+    if (!bot->InArena())
+        return true;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return true;
+
+    bool const selfHealer = PlayerbotAI::IsHeal(bot, true);
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+            continue;
+
+        // A DPS keeps its healer; a healer keeps every partner.
+        if (!selfHealer && !PlayerbotAI::IsHeal(member, true))
+            continue;
+
+        float const now = bot->GetExactDist(member);
+        if (now > ARENA_HEAL_RANGE)
+            continue;  // already out of range: other movement brings it back
+
+        float const after = member->GetExactDist(x, y, z);
+        if (after > ARENA_HEAL_KEEP && after > now)
+            return false;
+
+        if (bot->IsWithinLOSInMap(member) && !member->IsWithinLOS(x, y, z))
+            return false;
+    }
+
+    return true;
+}
+
+bool MovementAction::PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak, Unit* keepLosTo)
+{
+    if (!enemy || !enemy->IsInWorld() || enemy->GetMapId() != bot->GetMapId() || bot->IsInWater() ||
+        bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    struct Candidate
+    {
+        float x, y, z, score;
+    };
+
+    // Angles off straight-away: angled first (a straight run is the easiest to chase and to hit).
+    static constexpr float OFFSETS[] = {0.61f, 0.96f, 0.35f, 1.31f, 0.0f};  // 35, 55, 20, 75, 0 degrees
+    float const away = enemy->GetAngle(bot);
+    float const side = PvpSide(bot, 8000);
+
+    std::vector<Candidate> candidates;
+    for (float const offset : OFFSETS)
+    {
+        for (float const sign : {side, -side})
+        {
+            float const angle = away + sign * offset;
+            float x = bot->GetPositionX() + std::cos(angle) * step;
+            float y = bot->GetPositionY() + std::sin(angle) * step;
+            float z = bot->GetPositionZ();
+            if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                bot->GetPositionZ(), x, y, z))
+                continue;
+
+            if (!KeepsArenaHealerRange(x, y, z))
+                continue;
+
+            // Farther from the enemy is better; the per-bot side and an angled line are slightly preferred.
+            float score = enemy->GetExactDist2d(x, y);
+            if (sign != side)
+                score -= 1.0f;
+            if (offset == 0.0f)
+                score -= 3.0f;
+            if (preferLosBreak && !enemy->IsWithinLOS(x, y, z))
+                score += 15.0f;
+            if (keepLosTo && keepLosTo != enemy && !keepLosTo->IsWithinLOS(x, y, z))
+                score -= 15.0f;
+
+            candidates.push_back({x, y, z, score});
+
+            if (offset == 0.0f)
+                break;  // +0 and -0 are the same line
+        }
+    }
+
+    std::sort(candidates.begin(), candidates.end(),
+              [](Candidate const& a, Candidate const& b) { return a.score > b.score; });
+
+    // Pathfinding is the expensive check: only the best few.
+    uint8 tries = 0;
+    for (Candidate& c : candidates)
+    {
+        if (++tries > 4)
+            break;
+
+        if (!IsSafePvpMovePoint(c.x, c.y, c.z, 1.6f))
+            continue;
+
+        if (MoveTo(bot->GetMapId(), c.x, c.y, c.z, false, false, false, true, MovementPriority::MOVEMENT_COMBAT))
+            return true;
+    }
+
+    return false;
+}
+
+bool PvpRearOrbitAction::isUseful()
+{
+    if (botAI->IsLegacyPvp() || getMSTime() < nextOrbitMs || !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    if (ai::pvp::GetRearOrbitClass(bot) == ai::pvp::RearOrbitClass::None)
+        return false;
+
+    // Never at the cost of an ability: only inside a running GCD or with nothing to press.
+    if (!ai::pvp::IsGcdRunning(bot) && !ai::pvp::IsResourceStarved(bot))
+        return false;
+
+    return ai::pvp::WantsRearOrbit(bot, AI_VALUE(Unit*, "current target"));
+}
+
+bool PvpRearOrbitAction::Execute(Event /*event*/)
+{
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target)
+        return false;
+
+    bool const occasional = ai::pvp::GetRearOrbitClass(bot) == ai::pvp::RearOrbitClass::Occasional;
+    uint32 const now = getMSTime();
+    nextOrbitMs = now + (occasional ? urand(3500, 6000) : urand(1500, 3000));
+
+    // Warriors / DKs: only every other chance.
+    if (occasional && urand(0, 1))
+        return false;
+
+    // Bot angle relative to the target's facing, -PI..PI (0 = straight in front).
+    float rel = Position::NormalizeOrientation(target->GetAngle(bot) - target->GetOrientation());
+    if (rel > static_cast<float>(M_PI))
+        rel -= 2.0f * static_cast<float>(M_PI);
+
+    // Continue round the near side when already off-centre, else the per-bot side.
+    float const side = std::fabs(rel) > 0.45f ? (rel > 0.0f ? 1.0f : -1.0f) : PvpSide(bot, 0);
+    float const goal = side * REAR_ORBIT_GOAL;
+    float const delta = goal - rel;  // same sign as `side`
+
+    float const meleeRange = bot->GetMeleeRange(target);
+    float const radius = std::clamp(bot->GetExactDist2d(target), 1.5f, std::max(1.5f, meleeRange * 0.75f));
+    float const arc = std::clamp(radius * std::fabs(delta), REAR_ORBIT_MIN_ARC,
+                                 frand(REAR_ORBIT_MIN_ARC + 1.0f, REAR_ORBIT_MAX_ARC));
+    float const turn = std::min(std::fabs(delta), arc / radius);
+    float const angle = target->GetAngle(bot) + (delta > 0.0f ? turn : -turn);
+
+    float x = target->GetPositionX() + std::cos(angle) * radius;
+    float y = target->GetPositionY() + std::sin(angle) * radius;
+    float z = target->GetPositionZ();
+    if (!IsSafePvpMovePoint(x, y, z, 2.5f) || !target->IsWithinLOS(x, y, z))
+        return false;
+
+    return MoveTo(bot->GetMapId(), x, y, z, false, false, false, true, MovementPriority::MOVEMENT_COMBAT);
+}
+
+bool PvpCasterKiteAction::isUseful()
+{
+    if (botAI->IsLegacyPvp() || getMSTime() < nextStepMs || !ai::pvp::IsInPvpCombat(bot) ||
+        !ai::pvp::IsCasterKiteClass(bot))
+        return false;
+
+    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true) != nullptr;
+}
+
+bool PvpCasterKiteAction::Execute(Event /*event*/)
+{
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true);
+    if (!melee)
+        return false;
+
+    // Healers: longer gaps, so heals still finish between steps.
+    nextStepMs = getMSTime() +
+                 (PlayerbotAI::IsHeal(bot) ? ai::pvp::HEALER_KITE_INTERVAL_MS : ai::pvp::CASTER_KITE_INTERVAL_MS);
+    return PvpRetreatStep(melee, ai::pvp::CASTER_KITE_STEP, true, nullptr);
 }
 
 bool MoveOutOfCollisionAction::Execute(Event /*event*/)

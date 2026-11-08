@@ -52,6 +52,9 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp offensive dispel", { NextAction("dispel magic on enemy", ACTION_LIGHT_HEAL + 8) }));
     // PvP round 2: Desperate Prayer already at 45% while enemy players are on the priest (instant, off the heal queue).
     triggers.push_back(new TriggerNode("pvp desperate prayer", { NextAction("desperate prayer", ACTION_CRITICAL_HEAL + 9) }));
+    // PvP movement: angled step away (line-of-sight break preferred, arena healer range kept) from a rooted / snared /
+    // controlled melee player on this caster. Above "flee" (34), below interrupts / defensives; rate-limited in the action.
+    triggers.push_back(new TriggerNode("pvp caster kite", { NextAction("pvp caster kite", ACTION_MOVE + 5) }));
 }
 
 PriestCureStrategy::PriestCureStrategy(PlayerbotAI* botAI) : Strategy(botAI)

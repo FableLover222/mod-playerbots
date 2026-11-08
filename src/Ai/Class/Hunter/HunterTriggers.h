@@ -250,6 +250,16 @@ public:
     bool IsActive() override;
 };
 
+// An enemy player is on the hunter (within 25 yd, auto-attacking it) and not hard-controlled: Concussive Shot while
+// it closes (5 yd minimum range), Disengage once it is slowed inside 8 yd.
+class HunterMeleeClosingPvpTrigger : public Trigger
+{
+public:
+    HunterMeleeClosingPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hunter melee closing") {}
+
+    bool IsActive() override;
+};
+
 // Rooted or snared with an enemy player on the hunter and the pet up -> Master's Call.
 class MastersCallPvpTrigger : public Trigger
 {

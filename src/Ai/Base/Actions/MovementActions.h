@@ -67,6 +67,18 @@ protected:
     bool FleePosition(Position pos, float radius, uint32 minInterval = 1000);
     bool CheckLastFlee(float curAngle, std::list<FleeInfo>& infoList);
 
+    // PvP movement (enemy players only; callers gate on ai::pvp::IsInPvpCombat and !IsLegacyPvp). A short move to
+    // (x, y, z) is safe when collision-adjusted, out of water, without a big height step and reachable on the navmesh
+    // by a path at most `maxPathFactor` times the straight distance (+2 yd).
+    bool IsSafePvpMovePoint(float& x, float& y, float& z, float maxPathFactor);
+    // Arena: the point keeps our healer (a healer bot: every partner) that is in heal range / line of sight now in heal
+    // range / line of sight. Always true outside arenas.
+    bool KeepsArenaHealerRange(float x, float y, float z);
+    // One validated `step`-yd retreat from `enemy` at an angle (35/55/20/75 degrees off straight-away, per-bot side
+    // first; straight only when nothing angled is valid). `preferLosBreak`: favour a point the enemy cannot see;
+    // `keepLosTo`: avoid points without line of sight to that unit (a hunter keeps shooting).
+    bool PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak, Unit* keepLosTo);
+
 protected:
     struct CheckAngle
     {
@@ -237,6 +249,35 @@ public:
     bool Execute(Event event) override;
     bool isUseful() override;
     bool isPossible() override;
+};
+
+// PvP "rear orbit" (agile melee vs an enemy player that faces it): a 2-4 yd sidestep along the melee circle towards
+// the target's back. Rate-limited per bot (1.5-3 s; warriors / DKs only occasionally), only inside a running GCD or
+// while resource-starved, never while casting / channelling.
+class PvpRearOrbitAction : public MovementAction
+{
+public:
+    PvpRearOrbitAction(PlayerbotAI* botAI) : MovementAction(botAI, "pvp rear orbit") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 nextOrbitMs = 0;
+};
+
+// PvP: a caster without a class kite (priest, caster druid, caster shaman, holy paladin) takes distance at an angle,
+// preferring a line-of-sight break, from a rooted / snared / controlled enemy player in melee on it.
+class PvpCasterKiteAction : public MovementAction
+{
+public:
+    PvpCasterKiteAction(PlayerbotAI* botAI) : MovementAction(botAI, "pvp caster kite") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 nextStepMs = 0;
 };
 
 class SetBehindTargetAction : public CombatFormationMoveAction

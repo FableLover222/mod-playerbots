@@ -10,14 +10,34 @@
 #include "HunterTriggers.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpMovement.h"
 #include "PvpUtils.h"
 
 namespace
 {
 constexpr float HUNTER_MELEE_RANGE = 5.0f;
-constexpr float HUNTER_KITE_RANGE = 12.0f;
-constexpr float HUNTER_KITE_STEP = 10.0f;
+constexpr float HUNTER_KITE_RANGE = 20.0f;       // keep a slowed melee 20+ yd out (shoot from 20-35)
+constexpr float HUNTER_KITE_STEP = 8.0f;
+constexpr float HUNTER_DISENGAGE_RANGE = 8.0f;   // slowed melee inside this: Disengage
+constexpr float CONCUSSIVE_MIN_RANGE = 5.0f;     // 3.3.5 ranged-shot minimum range
+constexpr float CONCUSSIVE_MAX_RANGE = 25.0f;
 }  // namespace
+
+Unit* CastConcussiveShotOnMeleeAction::GetTarget()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, CONCUSSIVE_MAX_RANGE);
+    Player* player = melee ? melee->ToPlayer() : nullptr;
+    if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsMovementImpaired(melee) ||
+        bot->GetDistance(melee) < CONCUSSIVE_MIN_RANGE || !bot->IsWithinLOSInMap(melee))
+        return nullptr;
+
+    return melee;
+}
+
+bool CastConcussiveShotOnMeleeAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
 
 Unit* CastFreezingArrowOnScatteredAction::GetTarget() { return FindScatteredForFreezingArrow(botAI); }
 
@@ -43,7 +63,8 @@ Unit* CastDisengageFromMeleeAction::GetTarget()
     if (!ai::pvp::IsInPvpCombat(bot))
         return nullptr;
 
-    return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_MELEE_RANGE, true);
+    float const range = botAI->IsLegacyPvp() ? HUNTER_MELEE_RANGE : HUNTER_DISENGAGE_RANGE;
+    return ai::pvp::FindEnemyPlayerOnBot(bot, range, true);
 }
 
 bool CastDisengageFromMeleeAction::isUseful()
@@ -59,13 +80,16 @@ bool CastDisengageFromMeleeAction::Execute(Event event)
 
     // Disengage leaps backwards: face the melee first.
     bot->SetOrientation(bot->GetAngle(melee));
+    // Stop any kite step and turn on the client too (the leap goes opposite to the facing the server sends).
+    if (!botAI->IsLegacyPvp())
+        bot->SetFacingTo(bot->GetAngle(melee));
     return CastSpellAction::Execute(event);
 }
 
 bool HunterKiteAction::isUseful()
 {
-    if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
-        bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+    if (getMSTime() < nextStepMs || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->IsNonMeleeSpellCast(false, false, true))
         return false;
 
     return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
@@ -73,7 +97,18 @@ bool HunterKiteAction::isUseful()
 
 bool HunterKiteAction::Execute(Event /*event*/)
 {
-    return MoveAway(ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true), HUNTER_KITE_STEP);
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true);
+    if (!melee)
+        return false;
+
+    nextStepMs = getMSTime() + ai::pvp::HUNTER_KITE_INTERVAL_MS;
+
+    // Angled, validated step that keeps the kill target in sight; the old straight step only outside arenas (it
+    // knows nothing about the healer's range).
+    if (PvpRetreatStep(melee, HUNTER_KITE_STEP, false, AI_VALUE(Unit*, "current target")))
+        return true;
+
+    return !bot->InArena() && MoveAway(melee, HUNTER_KITE_STEP);
 }
 
 bool CastViperStingAction::isUseful()

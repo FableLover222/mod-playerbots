@@ -91,6 +91,11 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp master's call", { NextAction("master's call", 39.0f) }));
     triggers.push_back(new TriggerNode("hunter pvp melee", { NextAction("wing clip on melee", 38.0f),
                                                              NextAction("disengage from melee", 37.5f) }));
+    // PvP movement: a melee player closing on the hunter (25 yd) eats Concussive Shot (5 yd minimum range), then
+    // Disengage once slowed inside 8 yd; "hunter kite" (rate-limited, angled, kill target kept in sight) walks it out
+    // to 20 yd.
+    triggers.push_back(new TriggerNode("pvp hunter melee closing", { NextAction("concussive shot on melee", 37.6f),
+                                                                     NextAction("disengage from melee", 37.5f) }));
     triggers.push_back(new TriggerNode("hunter kite melee", { NextAction("hunter kite", 36.0f) }));
     triggers.push_back(new TriggerNode("pvp viper sting", { NextAction("viper sting on healer", 17.8f) }));
 
