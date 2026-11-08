@@ -8,6 +8,7 @@
 #include "CreatureAI.h"
 #include "Event.h"
 #include "GenericSpellActions.h"
+#include "HunterPvpMove.h"
 #include "HunterPvpVideo.h"
 #include "HunterTriggers.h"
 #include "Pet.h"
@@ -37,7 +38,16 @@ Unit* CastConcussiveShotOnMeleeAction::GetTarget()
     Player* player = melee ? melee->ToPlayer() : nullptr;
     if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsMovementImpaired(melee) ||
         bot->GetDistance(melee) < CONCUSSIVE_MIN_RANGE || !bot->IsWithinLOSInMap(melee))
+    {
+        // v52: else the melee beating our healer (peel; "pvp hunter peel healer").
+        Unit* healerMelee = ai::pvp::hunter::move::FindHealerMelee(botAI);
+        if (healerMelee && !ai::pvp::IsMovementImpaired(healerMelee) &&
+            bot->GetDistance(healerMelee) >= CONCUSSIVE_MIN_RANGE &&
+            bot->GetDistance(healerMelee) <= ai::pvp::hunter::move::HEALER_PEEL_RANGE)
+            return healerMelee;
+
         return nullptr;
+    }
 
     return melee;
 }
@@ -54,7 +64,12 @@ Unit* CastWingClipOnMeleeAction::GetTarget()
         return nullptr;
 
     Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_MELEE_RANGE);
-    return melee && !ai::pvp::IsHardControlled(melee) ? melee : nullptr;
+    if (melee && !ai::pvp::IsHardControlled(melee))
+        return melee;
+
+    // v52 (not legacy): the melee beating our healer when it stands in the hunter's melee reach.
+    Unit* healerMelee = ai::pvp::hunter::move::FindHealerMelee(botAI);
+    return healerMelee && bot->IsWithinMeleeRange(healerMelee) ? healerMelee : nullptr;
 }
 
 bool CastWingClipOnMeleeAction::isUseful()
@@ -83,7 +98,10 @@ bool CastDisengageFromMeleeAction::Execute(Event event)
     if (!melee)
         return false;
 
-    // Disengage leaps backwards: face the melee first.
+    // Disengage leaps backwards: face the melee first. v52: a kite step in progress is stopped first (the step's spline
+    // would otherwise keep the run direction as the facing the leap uses).
+    if (!botAI->IsLegacyPvp() && bot->isMoving())
+        bot->StopMoving();
     bot->SetOrientation(bot->GetAngle(melee));
     // Stop any kite step and turn on the client too (the leap goes opposite to the facing the server sends).
     if (!botAI->IsLegacyPvp())
@@ -93,15 +111,24 @@ bool CastDisengageFromMeleeAction::Execute(Event event)
 
 bool HunterKiteAction::isUseful()
 {
+    // Never starts a step during a cast (a cast in progress is always finished).
     if (getMSTime() < nextStepMs || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
         bot->IsNonMeleeSpellCast(false, false, true))
         return false;
+
+    // v52: constant movement against melee (HunterPvpMove.h).
+    if (ai::pvp::hunter::move::Active(botAI))
+        return ai::pvp::hunter::move::FindMoveThreat(botAI) != nullptr && !ai::pvp::IsStealthed(bot) &&
+               !bot->HasAura(ai::pvp::SPELL_DETERRENCE) && !bot->HasAuraType(SPELL_AURA_FEIGN_DEATH);
 
     return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
 }
 
 bool HunterKiteAction::Execute(Event /*event*/)
 {
+    if (ai::pvp::hunter::move::Active(botAI))
+        return ZigzagStep();
+
     Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true);
     if (!melee)
         return false;
@@ -114,6 +141,56 @@ bool HunterKiteAction::Execute(Event /*event*/)
         return true;
 
     return !bot->InArena() && MoveAway(melee, HUNTER_KITE_STEP);
+}
+
+// v52: one zigzag step away from the move threat - alternating left / right arcs backwards relative to it, within
+// 35 yd / line of sight of the kill target, in range of our healer, clear of the other enemies.
+bool HunterKiteAction::ZigzagStep()
+{
+    using namespace ai::pvp::hunter::move;
+
+    Unit* melee = FindMoveThreat(botAI);
+    if (!melee)
+        return false;
+
+    float const distance = bot->GetDistance(melee);
+    bool const impaired = ai::pvp::IsMovementImpaired(melee);
+    bool const contact = distance <= CONTACT_RANGE && !impaired;
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (target && (!target->IsAlive() || !target->IsInMap(bot)))
+        target = nullptr;
+
+    zigzagSide = zigzagSide > 0.0f ? -1.0f : 1.0f;
+    nextStepMs = getMSTime() + (contact ? CONTACT_STEP_INTERVAL_MS : STEP_INTERVAL_MS);
+
+    PvpStepOptions options;
+    options.step = contact ? CONTACT_STEP : STEP;
+    options.keepLosTo = target;
+    options.keepRange = target && target != melee ? KILL_TARGET_RANGE : 0.0f;
+    options.side = zigzagSide;
+    options.sidePenalty = 4.0f;
+    options.lateral = contact;
+    options.avoidEnemies = true;
+    // A full-speed melee in contact cannot be outrun: backpedal when the kill target stays in front (instants go out
+    // without turning). Against a slowed / rooted melee run forwards (distance is what counts).
+    options.faceWhileMoving = !impaired && distance <= DEAD_ZONE ? target : nullptr;
+    if (PvpRetreatStep(melee, options))
+        return true;
+
+    // The chosen side is blocked (wall, pillar edge, healer range): try the other one at once.
+    options.side = -zigzagSide;
+    return PvpRetreatStep(melee, options);
+}
+
+bool CastAimedShotAction::isUseful()
+{
+    // v52 (PvP, not legacy): only when the hunter may stand for the cast (no melee can reach it meanwhile).
+    return !ai::pvp::hunter::move::HoldHardcast(botAI, spell) && CastSpellAction::isUseful();
+}
+
+bool CastSteadyShotAction::isUseful()
+{
+    return !ai::pvp::hunter::move::HoldHardcast(botAI, spell) && CastSpellAction::isUseful();
 }
 
 bool CastViperStingAction::isUseful()

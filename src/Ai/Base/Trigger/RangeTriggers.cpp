@@ -73,6 +73,12 @@ bool EnemyTooCloseForAutoShotTrigger::IsActive()
     if (!target)
         return false;
 
+    // v52 (PvP, not legacy): the hunter's own movement ("hunter kite", HunterPvpMove.h) handles every melee in the
+    // dead zone; the generic flee here ran off in its own direction (out of the healer's range) between kite steps.
+    if (bot->getClass() == CLASS_HUNTER && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) &&
+        target->IsPlayer())
+        return false;
+
     // hunter move away after casting immolation/explosive trap
     bool trapToCast = bot->getClass() == CLASS_HUNTER;
     uint32 spellId = AI_VALUE2(uint32, "spell id", "immolation trap");

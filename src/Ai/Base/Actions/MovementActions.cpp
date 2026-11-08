@@ -2836,6 +2836,15 @@ bool MovementAction::KeepsArenaHealerRange(float x, float y, float z)
 
 bool MovementAction::PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak, Unit* keepLosTo)
 {
+    PvpStepOptions options;
+    options.step = step;
+    options.preferLosBreak = preferLosBreak;
+    options.keepLosTo = keepLosTo;
+    return PvpRetreatStep(enemy, options);
+}
+
+bool MovementAction::PvpRetreatStep(Unit* enemy, PvpStepOptions const& options)
+{
     if (!enemy || !enemy->IsInWorld() || enemy->GetMapId() != bot->GetMapId() || bot->IsInWater() ||
         bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return false;
@@ -2843,16 +2852,39 @@ bool MovementAction::PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak
     struct Candidate
     {
         float x, y, z, score;
+        bool backwards;
     };
 
-    // Angles off straight-away: angled first (a straight run is the easiest to chase and to hit).
-    static constexpr float OFFSETS[] = {0.61f, 0.96f, 0.35f, 1.31f, 0.0f};  // 35, 55, 20, 75, 0 degrees
+    // Angles off straight-away: angled first (a straight run is the easiest to chase and to hit). Lateral (v52, a melee
+    // already in contact): wide arcs round it - distance cannot be gained on a full-speed melee anyway.
+    static constexpr float OFFSETS[] = {0.61f, 0.96f, 0.35f, 1.31f, 0.0f};          // 35, 55, 20, 75, 0 degrees
+    static constexpr float LATERAL_OFFSETS[] = {0.96f, 1.31f, 0.61f, 1.57f, 0.0f};  // 55, 75, 35, 90, 0 degrees
+    float const* const offsets = options.lateral ? LATERAL_OFFSETS : OFFSETS;
     float const away = enemy->GetAngle(bot);
-    float const side = PvpSide(bot, 8000);
+    float const side = options.side != 0.0f ? options.side : PvpSide(bot, 8000);
+    float const step = options.step;
+    Unit* const keepLosTo = options.keepLosTo;
+
+    // v52: other enemy players (not `enemy`) a step should not run into.
+    std::vector<Unit*> others;
+    if (options.avoidEnemies)
+    {
+        GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+        for (ObjectGuid const& guid : enemies)
+        {
+            Unit* unit = botAI->GetUnit(guid);
+            if (unit && unit != enemy && unit->IsAlive() && unit->IsInMap(bot) && bot->GetDistance(unit) < 30.0f)
+                others.push_back(unit);
+        }
+    }
+
+    float const keepRangeNow = keepLosTo && options.keepRange > 0.0f ? bot->GetExactDist2d(keepLosTo) : 0.0f;
+    float const preferNearNow = options.preferNear ? bot->GetExactDist2d(options.preferNear) : 0.0f;
 
     std::vector<Candidate> candidates;
-    for (float const offset : OFFSETS)
+    for (uint8 i = 0; i < 5; ++i)
     {
+        float const offset = offsets[i];
         for (float const sign : {side, -side})
         {
             float const angle = away + sign * offset;
@@ -2866,18 +2898,43 @@ bool MovementAction::PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak
             if (!KeepsArenaHealerRange(x, y, z))
                 continue;
 
-            // Farther from the enemy is better; the per-bot side and an angled line are slightly preferred.
+            // Farther from the enemy is better; the chosen side and an angled line are preferred.
             float score = enemy->GetExactDist2d(x, y);
             if (sign != side)
-                score -= 1.0f;
+                score -= options.sidePenalty;
             if (offset == 0.0f)
                 score -= 3.0f;
-            if (preferLosBreak && !enemy->IsWithinLOS(x, y, z))
+            if (options.preferLosBreak && !enemy->IsWithinLOS(x, y, z))
                 score += 15.0f;
             if (keepLosTo && keepLosTo != enemy && !keepLosTo->IsWithinLOS(x, y, z))
                 score -= 15.0f;
+            // v52: stay in shooting range of the kill target (a point that loses it is only taken when nothing else
+            // is valid; already beyond it, a point that does not get closer).
+            if (keepLosTo && options.keepRange > 0.0f)
+            {
+                float const after = keepLosTo->GetExactDist2d(x, y);
+                if (after > options.keepRange && after > keepRangeNow)
+                    score -= 20.0f;
+            }
+            for (Unit* other : others)
+                if (other->GetExactDist2d(x, y) < 8.0f)
+                    score -= 10.0f;
+            if (options.preferNear)
+                score += 0.75f * (preferNearNow - options.preferNear->GetExactDist2d(x, y));
 
-            candidates.push_back({x, y, z, score});
+            // v52: backpedal while the unit we keep shooting stays in the cast arc facing back (instants go out without
+            // turning, which would cut the step short); run forwards otherwise.
+            bool backwards = false;
+            if (Unit* face = options.faceWhileMoving)
+            {
+                float const backFacing = Position::NormalizeOrientation(angle + static_cast<float>(M_PI));
+                float diff = std::fabs(Position::NormalizeOrientation(bot->GetAngle(face) - backFacing));
+                if (diff > static_cast<float>(M_PI))
+                    diff = 2.0f * static_cast<float>(M_PI) - diff;
+                backwards = diff < CAST_ANGLE_IN_FRONT / 2.0f - 0.1f;
+            }
+
+            candidates.push_back({x, y, z, score, backwards});
 
             if (offset == 0.0f)
                 break;  // +0 and -0 are the same line
@@ -2897,7 +2954,8 @@ bool MovementAction::PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak
         if (!IsSafePvpMovePoint(c.x, c.y, c.z, 1.6f))
             continue;
 
-        if (MoveTo(bot->GetMapId(), c.x, c.y, c.z, false, false, false, true, MovementPriority::MOVEMENT_COMBAT))
+        if (MoveTo(bot->GetMapId(), c.x, c.y, c.z, false, false, false, true, MovementPriority::MOVEMENT_COMBAT,
+                   false, c.backwards))
             return true;
     }
 
@@ -2968,20 +3026,34 @@ bool PvpCasterKiteAction::isUseful()
     if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false))
         return false;
 
-    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr ||
+           ai::pvp::FindHealerRegroupMelee(botAI) != nullptr;
 }
 
 bool PvpCasterKiteAction::Execute(Event /*event*/)
 {
     Unit* melee = ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE);
     if (!melee)
+        melee = ai::pvp::FindHealerRegroupMelee(botAI);
+    if (!melee)
         return false;
 
     // Healers: longer gaps, so heals still finish between steps.
-    nextStepMs = getMSTime() +
-                 (PlayerbotAI::IsHeal(bot) ? ai::pvp::HEALER_KITE_INTERVAL_MS : ai::pvp::CASTER_KITE_INTERVAL_MS);
-    // Keep line of sight to our own kill target (a LoS-breaking step must not lose it).
-    return PvpRetreatStep(melee, ai::pvp::CASTER_KITE_STEP, true, AI_VALUE(Unit*, "current target"));
+    bool const healer = PlayerbotAI::IsHeal(bot);
+    nextStepMs = getMSTime() + (healer ? ai::pvp::HEALER_KITE_INTERVAL_MS : ai::pvp::CASTER_KITE_INTERVAL_MS);
+
+    // Keep line of sight to our own kill target (a LoS-breaking step must not lose it). v52: a healer steps towards
+    // its damage partner (the hunter peels the melee there) and keeps out of the other enemies.
+    PvpStepOptions options;
+    options.step = ai::pvp::CASTER_KITE_STEP;
+    options.preferLosBreak = true;
+    options.keepLosTo = AI_VALUE(Unit*, "current target");
+    if (healer)
+    {
+        options.preferNear = ai::pvp::FindHealerPartner(bot);
+        options.avoidEnemies = true;
+    }
+    return PvpRetreatStep(melee, options);
 }
 
 bool MoveOutOfCollisionAction::Execute(Event /*event*/)

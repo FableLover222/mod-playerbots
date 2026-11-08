@@ -154,6 +154,17 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("pvp tranquilizing shot freedom", { NextAction("tranquilizing shot on freedom", 38.5f) }));
     triggers.push_back(new TriggerNode("pvp hunter pet release", { NextAction("hunter pet release", 36.8f) }));
     triggers.push_back(new TriggerNode("pvp hunter pet recall", { NextAction("hunter pet recall", 36.7f) }));
+
+    // v52 (HunterPvpMove.h, never for legacy bots). Movement: "hunter kite melee" (36, above) now zigzags away from any
+    // melee that can reach the hunter during an Aimed Shot; Aimed / Steady Shot wait while it must move. Peel for our
+    // healer: Freezing Arrow on its melee below 75% (below the kill-window healer Arrow 44, above Wyvern Sting 43.5);
+    // Wing Clip / Concussive Shot on it at any pressure (just below the hunter's own melee peels 38 / 37.6). Auto Shot
+    // and the pet stop hitting an enemy in our own breakable CC (Psychic Scream) above every damage action.
+    triggers.push_back(new TriggerNode("pvp freezing arrow on healer melee",
+                                       { NextAction("freezing arrow on healer melee", 43.8f) }));
+    triggers.push_back(new TriggerNode("pvp hunter peel healer", { NextAction("wing clip on melee", 37.7f),
+                                                                   NextAction("concussive shot on melee", 37.55f) }));
+    triggers.push_back(new TriggerNode("pvp hunter hold fire", { NextAction("pvp hunter hold fire", 36.9f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

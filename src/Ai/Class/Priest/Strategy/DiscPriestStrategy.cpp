@@ -124,8 +124,13 @@ void DiscPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp inner focus emergency", { NextAction("inner focus", ACTION_CRITICAL_HEAL + 9) }));
     // v48: Flash Heal between the instants on a member below 70% (shield / Weakened Soul on it, Penance on cooldown),
     // above the PvP healer flee (ACTION_MEDIUM_HEAL + 0.5) that buried every Flash Heal node.
+    // v52: the PvP action stops the flee / regroup movement that made every cast-time heal impossible (a moving bot
+    // only casts instants), and the trigger fires from 80% (was 70%) or while Penance cannot be channelled (moving).
     triggers.push_back(
-        new TriggerNode("pvp disc flash heal", { NextAction("flash heal on party", ACTION_CRITICAL_HEAL + 1) }));
+        new TriggerNode("pvp disc flash heal", { NextAction("pvp disc flash heal", ACTION_CRITICAL_HEAL + 1) }));
+    // v52: Pain Suppression on the priest itself under enemy players below 45% (two aiming at it: 60%).
+    triggers.push_back(
+        new TriggerNode("pvp pain suppression self", { NextAction("pain suppression", ACTION_EMERGENCY + 2) }));
     // PvP round 2: Power Infusion on the caster partner while it bursts a low enemy player (critical heals first).
     triggers.push_back(new TriggerNode("pvp power infusion",
                                        { NextAction("power infusion on pvp partner", ACTION_MEDIUM_HEAL + 9) }));

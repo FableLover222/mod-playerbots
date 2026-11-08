@@ -295,4 +295,14 @@ public:
     bool IsActive() override;
 };
 
+// v52 (PvP, not legacy; Disc): Pain Suppression on the priest itself under enemy players below 45% (two or more aiming
+// at it: below 60%). Bench v48: it went out at "critical health" only - the priest died with the hunter at 87%.
+class PvpPainSuppressionSelfTrigger : public Trigger
+{
+public:
+    PvpPainSuppressionSelfTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pain suppression self") {}
+
+    bool IsActive() override;
+};
+
 #endif

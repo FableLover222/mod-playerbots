@@ -279,6 +279,7 @@ constexpr float POWER_INFUSION_SELF_HEALTH = 50.0f;
 constexpr float PRIEST_HEAL_RANGE = 40.0f;
 constexpr float INNER_FOCUS_EMERGENCY_HEALTH = 35.0f;
 constexpr float DESPERATE_PRAYER_PVP_HEALTH = 45.0f;
+constexpr float DESPERATE_PRAYER_PVP_V52_HEALTH = 60.0f;  // v52 (not legacy): earlier, before the execute range
 }  // namespace
 
 bool PowerInfusionTrigger::IsActive()
@@ -338,7 +339,8 @@ bool PvpInnerFocusEmergencyTrigger::IsActive()
 
 bool PvpDesperatePrayerTrigger::IsActive()
 {
-    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= DESPERATE_PRAYER_PVP_HEALTH ||
+    float const threshold = botAI->IsLegacyPvp() ? DESPERATE_PRAYER_PVP_HEALTH : DESPERATE_PRAYER_PVP_V52_HEALTH;
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= threshold ||
         !KnowsReadySpell(botAI, "desperate prayer"))
         return false;
 
@@ -456,7 +458,7 @@ bool PvpFadeSnareTrigger::IsActive()
 
 namespace
 {
-constexpr float DISC_FLASH_HEAL_HEALTH = 70.0f;
+constexpr float DISC_FLASH_HEAL_HEALTH = 80.0f;  // v52: was 70
 constexpr float DISC_FLASH_HEAL_MIN_MANA = 5.0f;
 }  // namespace
 
@@ -472,9 +474,34 @@ bool PvpDiscFlashHealTrigger::IsActive()
         (target != bot && !bot->IsWithinLOSInMap(target)))
         return false;
 
-    // The instants first: Power Word: Shield (when it can go on), then Penance.
+    // The instants first: Power Word: Shield (when it can go on), then Penance. v52: a moving priest cannot channel
+    // Penance either - the Flash Heal action stops the movement and casts (CastPvpDiscFlashHealAction).
     if (!botAI->HasAnyAuraOf(target, "power word: shield", "weakened soul", nullptr))
         return false;
 
-    return !KnowsReadySpell(botAI, "penance");
+    return !KnowsReadySpell(botAI, "penance") || bot->isMoving();
+}
+
+// ---- v52: Disc defensives earlier (PvP only, not legacy) -----------------------------------------------------------
+
+namespace
+{
+constexpr float PAIN_SUPPRESSION_SELF_HEALTH = 45.0f;
+constexpr float PAIN_SUPPRESSION_SELF_TWO_HEALTH = 60.0f;
+}  // namespace
+
+bool PvpPainSuppressionSelfTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "pain suppression") ||
+        botAI->HasAura("pain suppression", bot))
+        return false;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    uint8 const melee = ai::pvp::CountPlayerMeleeOn(bot);
+    uint8 const aiming = ai::pvp::CountEnemiesTargeting(bot, bot, enemies);
+    if (!melee && !aiming)
+        return false;
+
+    float const health = bot->GetHealthPct();
+    return health < PAIN_SUPPRESSION_SELF_HEALTH || (aiming >= 2 && health < PAIN_SUPPRESSION_SELF_TWO_HEALTH);
 }

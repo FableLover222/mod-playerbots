@@ -77,6 +77,20 @@ HEAL_PARTY_ACTION(CastHealOnPartyAction, "heal", 50.0f, HealingManaEfficiency::M
 HEAL_PARTY_ACTION(CastGreaterHealOnPartyAction, "greater heal", 50.0f, HealingManaEfficiency::MEDIUM);
 HEAL_PARTY_ACTION(CastPowerWordShieldOnPartyAction, "power word: shield", 15.0f, HealingManaEfficiency::VERY_HIGH);
 HEAL_PARTY_ACTION(CastFlashHealOnPartyAction, "flash heal", 15.0f, HealingManaEfficiency::LOW);
+
+// v52 (PvP, not legacy; Disc): the "pvp disc flash heal" Flash Heal. A cast-time spell is refused while the bot moves
+// (PlayerbotAI::CanCastSpell), so the PvP flee / regroup steps kept the priest on instants only (bench v48: 0-1.1 Flash
+// Heals a match, Shadow Word: Pain 6-10). It stops a movement in progress first - except a kite step away from a
+// slowed / rooted melee, which finishes (the next tick casts).
+class CastPvpDiscFlashHealAction : public HealPartyMemberAction
+{
+public:
+    CastPvpDiscFlashHealAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(botAI, "flash heal", 15.0f, HealingManaEfficiency::LOW) {}
+
+    std::string const getName() override { return "pvp disc flash heal"; }
+    bool isPossible() override;
+};
 HEAL_PARTY_ACTION(CastRenewOnPartyAction, "renew", 15.0f, HealingManaEfficiency::VERY_HIGH);
 // HEAL_PARTY_ACTION(CastPrayerOfMendingAction, "prayer of mending", 10.0f, HealingManaEfficiency::HIGH);
 class CastPrayerOfMendingAction : public HealPartyMemberAction
@@ -123,8 +137,62 @@ public:
 SPELL_ACTION(CastShadowWordDeathAction, "shadow word: death");
 
 // shadow
-DEBUFF_CHECKISOWNER_ACTION(CastShadowWordPainAction, "shadow word: pain");
-DEBUFF_ENEMY_ACTION(CastShadowWordPainOnAttackerAction, "shadow word: pain");
+// v52 (PvP, not legacy, healer priests): Shadow Word: Pain waits while a member is below 80% or an enemy melee player is
+// on / next to the priest, and is not re-applied on a target within 15 s of the last cast (a Cleanse took it). Bench v48:
+// the Disc priest cast it 6-10 times a match - "shadow word: pain on attacker" (shadow aoe, added for every priest in
+// arenas) at ACTION_NORMAL + 5 tied the medium-health Flash Heal and beat the Cleanse every time.
+class PvpHealerShadowWordPainGate
+{
+public:
+    bool Allows(PlayerbotAI* botAI, Unit* target) const;
+    void Cast(Unit* target);
+
+private:
+    ObjectGuid lastTarget;
+    uint32 lastCastMs = 0;
+};
+
+class CastShadowWordPainAction : public CastDebuffSpellAction
+{
+public:
+    CastShadowWordPainAction(PlayerbotAI* botAI) : CastDebuffSpellAction(botAI, "shadow word: pain", true) {}
+
+    bool isUseful() override { return gate.Allows(botAI, GetTarget()) && CastDebuffSpellAction::isUseful(); }
+    bool Execute(Event event) override
+    {
+        Unit* target = GetTarget();
+        if (!CastDebuffSpellAction::Execute(event))
+            return false;
+        gate.Cast(target);
+        return true;
+    }
+
+private:
+    PvpHealerShadowWordPainGate gate;
+};
+
+class CastShadowWordPainOnAttackerAction : public CastDebuffSpellOnAttackerAction
+{
+public:
+    CastShadowWordPainOnAttackerAction(PlayerbotAI* botAI)
+        : CastDebuffSpellOnAttackerAction(botAI, "shadow word: pain") {}
+
+    bool isUseful() override
+    {
+        return gate.Allows(botAI, GetTarget()) && CastDebuffSpellOnAttackerAction::isUseful();
+    }
+    bool Execute(Event event) override
+    {
+        Unit* target = GetTarget();
+        if (!CastDebuffSpellOnAttackerAction::Execute(event))
+            return false;
+        gate.Cast(target);
+        return true;
+    }
+
+private:
+    PvpHealerShadowWordPainGate gate;
+};
 SPELL_ACTION(CastMindBlastAction, "mind blast");
 SPELL_ACTION(CastPsychicScreamAction, "psychic scream");
 DEBUFF_ACTION(CastMindSootheAction, "mind soothe");

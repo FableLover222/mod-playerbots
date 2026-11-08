@@ -8,6 +8,9 @@
 #include "Event.h"
 #include "Playerbots.h"
 #include "PriestTriggers.h"
+#include "ObjectAccessor.h"
+#include "PvpMovement.h"
+#include "PvpUtils.h"
 
 Unit* CastPowerWordShieldOnPressuredAction::GetTarget() { return FindPvpShieldTarget(botAI); }
 
@@ -163,4 +166,57 @@ Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
 bool CastPowerWordShieldOnNotFullAction::isUseful()
 {
     return GetTarget();
+}
+
+// ---- v52: healer Shadow Word: Pain discipline (PvP, not legacy) ----------------------------------------------------
+
+namespace
+{
+constexpr float SWP_HOLD_MEMBER_HEALTH = 80.0f;
+constexpr float SWP_HOLD_MELEE_RANGE = 8.0f;
+constexpr uint32 SWP_RECAST_HOLD_MS = 15 * IN_MILLISECONDS;  // 18 s DoT: a recast this soon means it was dispelled
+}  // namespace
+
+bool PvpHealerShadowWordPainGate::Allows(PlayerbotAI* botAI, Unit* target) const
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !PlayerbotAI::IsHeal(bot))
+        return true;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, sPlayerbotAIConfig.SightDistance, true))
+        if (member->GetHealthPct() < SWP_HOLD_MEMBER_HEALTH)
+            return false;
+
+    if (ai::pvp::CountPlayerMeleeOn(bot))
+        return false;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsInMap(bot) && PlayerbotAI::IsMelee(enemy, true) &&
+            !ai::pvp::IsHardControlled(enemy) && bot->GetDistance(enemy) <= SWP_HOLD_MELEE_RANGE)
+            return false;
+    }
+
+    return !target || !lastCastMs || target->GetGUID() != lastTarget ||
+           getMSTimeDiff(lastCastMs, getMSTime()) >= SWP_RECAST_HOLD_MS;
+}
+
+void PvpHealerShadowWordPainGate::Cast(Unit* target)
+{
+    if (!target)
+        return;
+
+    lastTarget = target->GetGUID();
+    lastCastMs = getMSTime();
+}
+
+bool CastPvpDiscFlashHealAction::isPossible()
+{
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && bot->isMoving() && !bot->HasRootAura() &&
+        !bot->HasUnitState(UNIT_STATE_LOST_CONTROL) && !ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true))
+        bot->StopMoving();
+
+    return HealPartyMemberAction::isPossible();
 }

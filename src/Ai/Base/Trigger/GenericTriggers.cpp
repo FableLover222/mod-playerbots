@@ -556,7 +556,9 @@ bool PvpCasterKiteTrigger::IsActive()
         return false;
 
     // A rooted / snared / controlled melee, or a full-speed one right after our own slow / root (PvpPeel.h).
-    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
+    // v52: a shielded healer with a melee on it also regroups with its partner (PvpPeel.h).
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr ||
+           ai::pvp::FindHealerRegroupMelee(botAI) != nullptr;
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

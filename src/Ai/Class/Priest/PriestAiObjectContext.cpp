@@ -117,6 +117,7 @@ public:
         creators["pvp power infusion"] = &PriestTriggerFactoryInternal::pvp_power_infusion;
         creators["pvp inner focus emergency"] = &PriestTriggerFactoryInternal::pvp_inner_focus_emergency;
         creators["pvp disc flash heal"] = &PriestTriggerFactoryInternal::pvp_disc_flash_heal;
+        creators["pvp pain suppression self"] = &PriestTriggerFactoryInternal::pvp_pain_suppression_self;  // v52
         creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
         creators["pvp shadow emergency heal"] = &PriestTriggerFactoryInternal::pvp_shadow_emergency_heal;
         creators["pvp shadow word death cc break"] = &PriestTriggerFactoryInternal::pvp_shadow_word_death_cc_break;
@@ -186,6 +187,7 @@ private:
     static Trigger* pvp_power_infusion(PlayerbotAI* botAI) { return new PvpPowerInfusionTrigger(botAI); }
     static Trigger* pvp_inner_focus_emergency(PlayerbotAI* botAI) { return new PvpInnerFocusEmergencyTrigger(botAI); }
     static Trigger* pvp_disc_flash_heal(PlayerbotAI* botAI) { return new PvpDiscFlashHealTrigger(botAI); }
+    static Trigger* pvp_pain_suppression_self(PlayerbotAI* botAI) { return new PvpPainSuppressionSelfTrigger(botAI); }
     static Trigger* pvp_desperate_prayer(PlayerbotAI* botAI) { return new PvpDesperatePrayerTrigger(botAI); }
     static Trigger* pvp_shadow_emergency_heal(PlayerbotAI* botAI) { return new PvpShadowEmergencyHealTrigger(botAI); }
     static Trigger* pvp_shadow_word_death_cc_break(PlayerbotAI* botAI)
@@ -243,6 +245,7 @@ public:
         creators["lesser heal on party"] = &PriestAiObjectContextInternal::lesser_heal_on_party;
         creators["flash heal"] = &PriestAiObjectContextInternal::flash_heal;
         creators["flash heal on party"] = &PriestAiObjectContextInternal::flash_heal_on_party;
+        creators["pvp disc flash heal"] = &PriestAiObjectContextInternal::pvp_disc_flash_heal;  // v52
         creators["dispel magic"] = &PriestAiObjectContextInternal::dispel_magic;
         creators["dispel magic on party"] = &PriestAiObjectContextInternal::dispel_magic_on_party;
         creators["dispel magic cc on party"] = &PriestAiObjectContextInternal::dispel_magic_cc_on_party;
@@ -367,6 +370,7 @@ private:
     static Action* lesser_heal_on_party(PlayerbotAI* botAI) { return new CastLesserHealOnPartyAction(botAI); }
     static Action* flash_heal(PlayerbotAI* botAI) { return new CastFlashHealAction(botAI); }
     static Action* flash_heal_on_party(PlayerbotAI* botAI) { return new CastFlashHealOnPartyAction(botAI); }
+    static Action* pvp_disc_flash_heal(PlayerbotAI* botAI) { return new CastPvpDiscFlashHealAction(botAI); }
     static Action* dispel_magic(PlayerbotAI* botAI) { return new CastDispelMagicAction(botAI); }
     static Action* dispel_magic_on_party(PlayerbotAI* botAI) { return new CastDispelMagicOnPartyAction(botAI); }
     static Action* dispel_magic_cc_on_party(PlayerbotAI* botAI)

@@ -65,6 +65,14 @@ namespace
         if (!info)
             return false;
 
+        // v52 (hunter; bench v48: 2.4 hits a match into the priest's Psychic Scream): no damaging shot at an enemy our
+        // side holds in a breakable control / fear unless it is low enough to finish (IsPoorPvpTarget's 25% exception);
+        // the engine falls through to a non-damaging action (Hunter's Mark, Tranquilizing Shot, Concussive Shot...).
+        if (bot->getClass() == CLASS_HUNTER && spellTarget && spellTarget != bot && ai::pvp::IsDamagingSpell(info) &&
+            ai::pvp::HasTeamBreakableControl(bot, spellTarget) &&
+            spellTarget->GetHealthPct() >= ai::pvp::BREAKABLE_CC_FINISH_HEALTH)
+            return true;
+
         return ai::pvp::castgate::BreaksTeamControl(bot, spellTarget, info,
                                                     context->GetValue<GuidVector>("possible targets")->Get());
     }

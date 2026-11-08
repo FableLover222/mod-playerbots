@@ -9,6 +9,7 @@
 #include "GenericTriggers.h"
 #include "Map.h"
 #include "HunterActions.h"
+#include "HunterPvpMove.h"
 #include "HunterPvpVideo.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -301,6 +302,10 @@ bool HunterKiteTrigger::IsActive()
     if (!ai::pvp::IsInPvpCombat(bot) || bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return false;
 
+    // v52 (not legacy): constant movement against any melee that can reach the hunter (HunterPvpMove.h).
+    if (ai::pvp::hunter::move::Active(botAI))
+        return ai::pvp::hunter::move::FindMoveThreat(botAI) != nullptr;
+
     return ai::pvp::FindEnemyPlayerOnBot(bot, HUNTER_KITE_RANGE, true) != nullptr;
 }
 
@@ -407,8 +412,8 @@ namespace
 constexpr float PET_PEEL_RANGE = 10.0f;            // melee this close to the hunter: the pet roots / stuns it
 constexpr float PET_HEALER_RANGE = 40.0f;          // enemy healer the pet pressures while the kill target is untouchable
 constexpr float PET_HEALER_PEEL_RANGE = 40.0f;     // v48: melee on our healer the pet / Scatter Shot peels
-constexpr float HEALER_PEEL_HEALTH = 60.0f;        // v48: ... once that healer is below this
-constexpr float SCATTER_HEALER_PEEL_HEALTH = 45.0f;
+constexpr float HEALER_PEEL_HEALTH = 85.0f;        // v48: ... once that healer is below this (v52: was 60)
+constexpr float SCATTER_HEALER_PEEL_HEALTH = 70.0f;  // v52: was 45 (the priest died with the hunter at 87%)
 constexpr float MASTERS_CALL_PET_RANGE = 40.0f;
 constexpr float MASTERS_CALL_ROOT_THREAT_RANGE = 30.0f;
 constexpr float INTIMIDATION_PEEL_RANGE = 10.0f;
@@ -586,11 +591,20 @@ Unit* FindHunterPetPvpTarget(PlayerbotAI* botAI)
         return target;
 
     // Kill target held in our breakable CC or immune: the enemy healer.
+    if (Unit* healer = FindEnemyPlayer(botAI, PET_HEALER_RANGE, [bot, target](Unit* unit)
+                                       {
+                                           Player* enemy = unit->ToPlayer();
+                                           return enemy && unit != target && PlayerbotAI::IsHeal(enemy) &&
+                                                  bot->IsValidAttackTarget(unit) &&
+                                                  !ai::pvp::IsPoorPvpTarget(bot, unit, false);
+                                       }))
+        return healer;
+
+    // v52: no healer to go to (Ret + DK...): any other enemy player not in our breakable CC - the pet must not keep
+    // breaking our own Psychic Scream / trap on the kill target.
     return FindEnemyPlayer(botAI, PET_HEALER_RANGE, [bot, target](Unit* unit)
                            {
-                               Player* enemy = unit->ToPlayer();
-                               return enemy && unit != target && PlayerbotAI::IsHeal(enemy) &&
-                                      bot->IsValidAttackTarget(unit) &&
+                               return unit != target && bot->IsValidAttackTarget(unit) &&
                                       !ai::pvp::IsPoorPvpTarget(bot, unit, false);
                            });
 }

@@ -129,6 +129,49 @@ inline Unit* FindCasterKiteMelee(PlayerbotAI* botAI, float range)
     GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
     return FindClosingEnemyMelee(bot, enemies, range);
 }
+
+// v52: the healer regroups with its partner so the partner can peel (bench v48: the Disc priest died 0.88 times a match
+// with the hunter at 87%, often far apart).
+constexpr float HEALER_REGROUP_PARTNER_RANGE = 15.0f;  // partner farther than this: step towards it
+
+// The closest living non-healer group member on the bot's map (the healer's damage partner), or nullptr.
+inline Player* FindHealerPartner(Player* bot)
+{
+    Player* best = nullptr;
+    float bestDistance = 0.0f;
+    for (Player* member : GroupMembersInRange(bot, 60.0f, false))
+    {
+        if (PlayerbotAI::IsHeal(member, true))
+            continue;
+
+        float const distance = bot->GetDistance(member);
+        if (!best || distance < bestDistance)
+        {
+            best = member;
+            bestDistance = distance;
+        }
+    }
+
+    return best;
+}
+
+// A healer bot (PvP, not legacy) with a full-speed enemy melee player on it, shielded (Power Word: Shield absorbs the
+// pushback) and its partner more than HEALER_REGROUP_PARTNER_RANGE away: the melee to step away from (towards the
+// partner), else nullptr.
+inline Unit* FindHealerRegroupMelee(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!PlayerbotAI::IsHeal(bot) || !bot->HasAuraType(SPELL_AURA_SCHOOL_ABSORB))
+        return nullptr;
+
+    Player* partner = FindHealerPartner(bot);
+    if (!partner || bot->GetDistance(partner) <= HEALER_REGROUP_PARTNER_RANGE)
+        return nullptr;
+
+    Unit* attacker = FindEnemyPlayerOnBot(bot, 8.0f, false);
+    Player* melee = attacker ? attacker->ToPlayer() : nullptr;
+    return melee && PlayerbotAI::IsMelee(melee, true) && !IsHardControlled(melee) ? melee : nullptr;
+}
 }  // namespace ai::pvp
 
 // An enemy melee player runs at this bot (within 15 yd, aiming at it) and is not slowed yet: peel before it connects.

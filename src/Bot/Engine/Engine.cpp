@@ -197,6 +197,11 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp roar of sacrifice",
         "pvp hunter pet recall",
         "pvp hunter pet release",
+        // v52 hunter movement / healer peel / Disc fixes
+        "pvp hunter peel healer",
+        "pvp freezing arrow on healer melee",
+        "pvp hunter hold fire",
+        "pvp pain suppression self",
     };
     return names;
 }
@@ -318,6 +323,10 @@ std::unordered_set<std::string> const& PostV22Actions()
         "roar of sacrifice on member",
         "hunter pet recall",
         "hunter pet release",
+        // v52 hunter movement / healer peel / Disc fixes
+        "freezing arrow on healer melee",
+        "pvp hunter hold fire",
+        "pvp disc flash heal",
     };
     return names;
 }

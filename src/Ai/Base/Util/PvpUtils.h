@@ -913,11 +913,56 @@ inline bool IsImmuneToBotDamage(Unit* target, bool spellDamage)
     return target->IsImmunedToDamage(SPELL_SCHOOL_MASK_NORMAL);
 }
 
-// A poor PvP damage target for `bot`: held in our own team's breakable control, or immune to the bot's damage. Target
-// pickers rank these last and keep them only when no other enemy is available.
+// v52: an enemy in our own breakable control this low is worth finishing (the control may break).
+constexpr float BREAKABLE_CC_FINISH_HEALTH = 25.0f;
+
+// A poor PvP damage target for `bot`: held in our own team's breakable control (unless below
+// BREAKABLE_CC_FINISH_HEALTH), or immune to the bot's damage. Target pickers rank these last and keep them only when no
+// other enemy is available.
 inline bool IsPoorPvpTarget(Player* bot, Unit* target, bool spellDamage)
 {
-    return HasTeamBreakableControl(bot, target) || IsImmuneToBotDamage(target, spellDamage);
+    return (HasTeamBreakableControl(bot, target) && target->GetHealthPct() >= BREAKABLE_CC_FINISH_HEALTH) ||
+           IsImmuneToBotDamage(target, spellDamage);
+}
+
+// v52: `info` deals damage to its target (direct, weapon, periodic or leech) or is an auto-repeat ranged attack.
+inline bool IsDamagingSpell(SpellInfo const* info)
+{
+    if (!info)
+        return false;
+
+    if (info->IsAutoRepeatRangedSpell())
+        return true;
+
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        switch (info->Effects[i].Effect)
+        {
+            case SPELL_EFFECT_SCHOOL_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL:
+            case SPELL_EFFECT_NORMALIZED_WEAPON_DMG:
+            case SPELL_EFFECT_WEAPON_PERCENT_DAMAGE:
+            case SPELL_EFFECT_HEALTH_LEECH:
+            case SPELL_EFFECT_ENVIRONMENTAL_DAMAGE:
+                return true;
+            case SPELL_EFFECT_APPLY_AURA:
+                switch (info->Effects[i].ApplyAuraName)
+                {
+                    case SPELL_AURA_PERIODIC_DAMAGE:
+                    case SPELL_AURA_PERIODIC_LEECH:
+                    case SPELL_AURA_PERIODIC_DAMAGE_PERCENT:
+                        return true;
+                    default:
+                        break;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    return false;
 }
 }  // namespace ai::pvp
 // ---- end PvP aura categories ----------------------------------------------------------------------------------------

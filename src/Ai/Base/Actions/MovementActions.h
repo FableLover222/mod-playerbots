@@ -79,6 +79,22 @@ protected:
     // `keepLosTo`: avoid points without line of sight to that unit (a hunter keeps shooting).
     bool PvpRetreatStep(Unit* enemy, float step, bool preferLosBreak, Unit* keepLosTo);
 
+    // v52: the same validated angled step with the extra knobs the hunter / healer movement needs.
+    struct PvpStepOptions
+    {
+        float step = 8.0f;
+        bool preferLosBreak = false;
+        Unit* keepLosTo = nullptr;     // avoid points without line of sight to it
+        float keepRange = 0.0f;        // > 0: avoid points farther than this from `keepLosTo` (a hunter's 35 yd)
+        float side = 0.0f;             // +1 / -1: the side to arc to (alternating zigzag); 0: per-bot schedule
+        float sidePenalty = 1.0f;      // score cost of the other side
+        bool lateral = false;          // wider arcs (55/75/35/90 degrees): a melee already in contact
+        bool avoidEnemies = false;     // avoid points within 8 yd of other enemy players
+        Unit* preferNear = nullptr;    // favour points closer to this unit (a healer runs to its partner)
+        Unit* faceWhileMoving = nullptr;  // backpedal (face back) when that keeps this unit in the cast arc
+    };
+    bool PvpRetreatStep(Unit* enemy, PvpStepOptions const& options);
+
 protected:
     struct CheckAngle
     {

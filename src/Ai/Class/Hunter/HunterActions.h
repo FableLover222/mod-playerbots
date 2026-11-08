@@ -104,7 +104,10 @@ public:
     bool isUseful() override;
 
 private:
+    bool ZigzagStep();  // v52 (PvP, not legacy): HunterPvpMove.h
+
     uint32 nextStepMs = 0;
+    float zigzagSide = 1.0f;
 };
 
 // ---- PvP round 4 (targets from the finders in HunterTriggers.h; never for legacy bots) ----
@@ -459,6 +462,7 @@ class CastAimedShotAction : public CastSpellAction
 {
 public:
     CastAimedShotAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "aimed shot") {}
+    bool isUseful() override;  // v52: held while the hunter must keep moving (PvP)
 };
 
 class CastChimeraShotAction : public CastSpellAction
@@ -472,6 +476,7 @@ class CastSteadyShotAction : public CastSpellAction
 {
 public:
     CastSteadyShotAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "steady shot") {}
+    bool isUseful() override;  // v52: held while the hunter must keep moving (PvP)
 };
 
 class CastKillShotAction : public CastSpellAction

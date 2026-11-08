@@ -11,6 +11,7 @@
 #include "HunterActions.h"
 #include "HunterBuffStrategies.h"
 #include "HunterPvpCc.h"
+#include "HunterPvpMove.h"
 #include "HunterPvpVideo.h"
 #include "HunterTriggers.h"
 #include "MarksmanshipHunterStrategy.h"
@@ -135,6 +136,10 @@ public:
         creators["pvp tranquilizing shot freedom"] = &HunterTriggerFactoryInternal::pvp_tranquilizing_shot_freedom;
         creators["pvp roar of sacrifice"] = &HunterTriggerFactoryInternal::pvp_roar_of_sacrifice;
         creators["pvp hunter pet recall"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_recall;
+        // v52 (HunterPvpMove.h)
+        creators["pvp hunter peel healer"] = &HunterTriggerFactoryInternal::pvp_hunter_peel_healer;
+        creators["pvp freezing arrow on healer melee"] = &HunterTriggerFactoryInternal::pvp_freezing_arrow_on_healer_melee;
+        creators["pvp hunter hold fire"] = &HunterTriggerFactoryInternal::pvp_hunter_hold_fire;
         creators["pvp hunter pet release"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_release;
     }
 
@@ -202,6 +207,12 @@ private:
     }
     static Trigger* pvp_roar_of_sacrifice(PlayerbotAI* botAI) { return new PvpRoarOfSacrificeTrigger(botAI); }
     static Trigger* pvp_hunter_pet_recall(PlayerbotAI* botAI) { return new PvpHunterPetRecallTrigger(botAI); }
+    static Trigger* pvp_hunter_peel_healer(PlayerbotAI* botAI) { return new PvpHunterPeelHealerTrigger(botAI); }
+    static Trigger* pvp_freezing_arrow_on_healer_melee(PlayerbotAI* botAI)
+    {
+        return new PvpFreezingArrowHealerMeleeTrigger(botAI);
+    }
+    static Trigger* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new PvpHunterHoldFireTrigger(botAI); }
     static Trigger* pvp_hunter_pet_release(PlayerbotAI* botAI) { return new PvpHunterPetReleaseTrigger(botAI); }
     static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
     static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
@@ -314,6 +325,9 @@ public:
         creators["tranquilizing shot on freedom"] = &HunterAiObjectContextInternal::tranquilizing_shot_on_freedom;
         creators["roar of sacrifice on member"] = &HunterAiObjectContextInternal::roar_of_sacrifice_on_member;
         creators["hunter pet recall"] = &HunterAiObjectContextInternal::hunter_pet_recall;
+        // v52 (HunterPvpMove.h)
+        creators["freezing arrow on healer melee"] = &HunterAiObjectContextInternal::freezing_arrow_on_healer_melee;
+        creators["pvp hunter hold fire"] = &HunterAiObjectContextInternal::pvp_hunter_hold_fire;
         creators["hunter pet release"] = &HunterAiObjectContextInternal::hunter_pet_release;
         creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
         creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
@@ -410,6 +424,11 @@ private:
     }
     static Action* roar_of_sacrifice_on_member(PlayerbotAI* botAI) { return new RoarOfSacrificeAction(botAI); }
     static Action* hunter_pet_recall(PlayerbotAI* botAI) { return new HunterPetRecallAction(botAI); }
+    static Action* freezing_arrow_on_healer_melee(PlayerbotAI* botAI)
+    {
+        return new CastFreezingArrowOnHealerMeleeAction(botAI);
+    }
+    static Action* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new HunterHoldFireAction(botAI); }
     static Action* hunter_pet_release(PlayerbotAI* botAI) { return new HunterPetReleaseAction(botAI); }
     static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
     static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
