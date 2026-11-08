@@ -8,6 +8,7 @@
 #define PLAYERBOTS_ROGUEOPENINGACTIONS_H
 
 #include "GenericSpellActions.h"
+#include "MovementActions.h"
 
 class PlayerbotAI;
 class Unit;
@@ -37,6 +38,52 @@ class CastAmbushAction : public CastMeleeSpellAction
 {
 public:
     CastAmbushAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "ambush") {}
+};
+
+// ---- PvE stealth (RoguePveStealth.h) ----
+
+// Stealth on the way to a PvE target; turns auto-attack off so the first swing does not break it.
+class CastPveStealthAction : public CastBuffSpellAction
+{
+public:
+    CastPveStealthAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "stealth") {}
+
+    std::string const getName() override { return "pve stealth"; }
+    std::string const GetTargetName() override { return "self target"; }
+    bool isUseful() override;
+    bool isPossible() override;
+    bool Execute(Event event) override;
+};
+
+// Garrote / Ambush / Cheap Shot on the current target (ai::pve::rogue::PickOpener).
+class PveStealthOpenerAction : public Action
+{
+public:
+    PveStealthOpenerAction(PlayerbotAI* botAI) : Action(botAI, "pve stealth opener") {}
+
+    bool isUseful() override;
+    bool isPossible() override;
+    bool Execute(Event event) override;
+};
+
+// Waits in Stealth (no builder, no auto-attack) for the tank's aggro or for "set behind".
+class PveStealthHoldAction : public Action
+{
+public:
+    PveStealthHoldAction(PlayerbotAI* botAI) : Action(botAI, "pve stealth hold") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
+// Sap a second mob of the pull (walks into Sap range in Stealth first).
+class PveSapAction : public MovementAction
+{
+public:
+    PveSapAction(PlayerbotAI* botAI) : MovementAction(botAI, "pve sap") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
 };
 
 #endif

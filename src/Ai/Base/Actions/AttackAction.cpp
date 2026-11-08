@@ -13,6 +13,7 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PvpValues.h"
+#include "RoguePveStealth.h"
 #include "ServerFacade.h"
 #include "Unit.h"
 #include "WaitForAttackStrategy.h"
@@ -144,6 +145,10 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
     Unit* oldTarget = context->GetValue<Unit*>("current target")->Get();
     bool shouldMelee = bot->IsWithinMeleeRange(target) || PlayerbotAI::IsMelee(bot);
 
+    // PvE rogue in Stealth with an opener coming: the first auto-attack swing would break Stealth (RoguePveStealth.h).
+    if (shouldMelee && ai::pve::rogue::DefersMelee(botAI, target))
+        shouldMelee = false;
+
     bool sameTarget = oldTarget == target && bot->GetVictim() == target;
     bool inCombat = botAI->GetState() == BOT_STATE_COMBAT;
     bool sameAttackMode = bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING) == shouldMelee;
@@ -232,7 +237,9 @@ bool MeleeAction::isUseful()
         return false;
 
     // Do not start autoattack while prowled — let opener spells break stealth intentionally.
-    // Future rogue stealth implementation should use this instead:
-    // return !(botAI->HasAura("stealth", bot) || botAI->HasAura("prowl", bot));
+    // Rogue (PvE only, RoguePveStealth.h): no autoattack while stealthed with an opener / the tank to wait for.
+    if (ai::pve::rogue::DefersMelee(botAI, AI_VALUE(Unit*, "current target")))
+        return false;
+
     return !botAI->HasAura("prowl", bot);
 }

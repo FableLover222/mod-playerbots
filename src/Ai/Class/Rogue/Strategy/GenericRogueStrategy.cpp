@@ -160,6 +160,18 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp blind peel", { NextAction("blind on pvp peel", ACTION_INTERRUPT + 1.0f) }));
     triggers.push_back(new TriggerNode("pvp sap", { NextAction("sap on pvp target", ACTION_INTERRUPT + 0.8f) }));
     triggers.push_back(new TriggerNode("pvp blind healer", { NextAction("blind on pvp healer", ACTION_HIGH + 9.2f) }));
+
+    // PvE stealth (RoguePveStealth.h; creature targets out of BG / arena / PvP combat only, so never beside the PvP
+    // nodes above). Stealth on the way in above Sprint / "reach melee"; from Stealth: Sap a second mob of the pull
+    // (solo), Shadowstep, Premeditation, then the opener. The hold sits below "set behind" (ACTION_MOVE + 7) and above
+    // the builders and the "high energy" Garrote / Ambush (+ 7 / + 6): it keeps them from breaking Stealth while the
+    // rogue waits for the tank's aggro or walks behind the target.
+    triggers.push_back(new TriggerNode("pve stealth approach", { NextAction("pve stealth", ACTION_HIGH + 3.5f) }));
+    triggers.push_back(new TriggerNode("pve sap", { NextAction("pve sap", ACTION_HIGH + 9.0f) }));
+    triggers.push_back(new TriggerNode("pve shadowstep", { NextAction("shadowstep", ACTION_HIGH + 8.4f) }));
+    triggers.push_back(new TriggerNode("pve premeditation", { NextAction("premeditation", ACTION_HIGH + 8.2f) }));
+    triggers.push_back(new TriggerNode("pve stealth opener", { NextAction("pve stealth opener", ACTION_HIGH + 8.0f) }));
+    triggers.push_back(new TriggerNode("pve stealth hold", { NextAction("pve stealth hold", ACTION_HIGH + 7.9f) }));
 }
 
 class StealthedRogueStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>

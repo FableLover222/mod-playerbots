@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "RoguePveStealth.h"
 #include "RogueTriggers.h"
 
 namespace
@@ -28,6 +29,11 @@ bool CastStealthAction::isUseful()
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
+
+    // PvE: "pve stealth" owns it (per-pull roll, range, no auto-attack into the opener; RoguePveStealth.h).
+    if (ai::pve::rogue::IsPveContext(botAI, target))
+        return false;
+
     if (target && bot->GetDistance(target) >= sPlayerbotAIConfig.SpellDistance)
         return false;
     return true;

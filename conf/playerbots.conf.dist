@@ -602,6 +602,23 @@ Playerbots.WorldPvp.Flee.Mount = 1
 # Default: 0
 Playerbots.WorldPvp.Debug = 0
 
+# Rogue PvE stealth (local). Out of battlegrounds, arenas and PvP combat, a rogue bot about to pull a
+# creature (grinding, questing, dungeon) stealths within RogueStealthRange yards of it (in a group:
+# RogueStealthGroupRange; never mounted, in combat, on grey mobs or without an opener spell), keeps
+# auto-attack off and opens from Stealth: Garrote (Assassination) / Ambush (dagger in the main hand)
+# from behind, else Cheap Shot; Premeditation and Shadowstep first when talented. RogueStealthOpenerChance
+# is the chance per pull (rolled per bot and target) to do so. Solo, if RogueStealthSap, it first Saps a
+# second humanoid / beast / demon / dragonkin within 12 yards of the target. In a group with a tank it
+# opens only once the tank holds the target (or the target is below 90% health, or after 25 s).
+# RogueStealthInGroup = 0 keeps grouped rogues out of it. Read at startup.
+# Defaults: 1, 70, 40, 30, 1, 1
+Playerbots.RogueStealth.Enable = 1
+Playerbots.RogueStealthOpenerChance = 70
+Playerbots.RogueStealthRange = 40
+Playerbots.RogueStealthGroupRange = 30
+Playerbots.RogueStealthInGroup = 1
+Playerbots.RogueStealthSap = 1
+
 #
 #
 ####################################################################################################

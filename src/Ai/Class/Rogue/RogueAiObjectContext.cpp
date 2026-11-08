@@ -18,6 +18,7 @@
 #include "RogueFinishingActions.h"
 #include "RogueOpeningActions.h"
 #include "RoguePvpCc.h"
+#include "RoguePveStealth.h"
 #include "RogueTriggers.h"
 
 class RogueStrategyFactoryInternal : public NamedObjectContext<Strategy>
@@ -103,6 +104,12 @@ public:
         creators["pvp vanish"] = &RogueTriggerFactoryInternal::pvp_vanish;
         creators["pvp kidney shot"] = &RogueTriggerFactoryInternal::pvp_kidney_shot;
         creators["pvp gouge"] = &RogueTriggerFactoryInternal::pvp_gouge;
+        creators["pve stealth approach"] = &RogueTriggerFactoryInternal::pve_stealth_approach;
+        creators["pve stealth opener"] = &RogueTriggerFactoryInternal::pve_stealth_opener;
+        creators["pve stealth hold"] = &RogueTriggerFactoryInternal::pve_stealth_hold;
+        creators["pve sap"] = &RogueTriggerFactoryInternal::pve_sap;
+        creators["pve premeditation"] = &RogueTriggerFactoryInternal::pve_premeditation;
+        creators["pve shadowstep"] = &RogueTriggerFactoryInternal::pve_shadowstep;
     }
 
 private:
@@ -159,6 +166,12 @@ private:
     static Trigger* pvp_vanish(PlayerbotAI* botAI) { return new PvpVanishTrigger(botAI); }
     static Trigger* pvp_kidney_shot(PlayerbotAI* botAI) { return new PvpKidneyShotTrigger(botAI); }
     static Trigger* pvp_gouge(PlayerbotAI* botAI) { return new PvpGougeTrigger(botAI); }
+    static Trigger* pve_stealth_approach(PlayerbotAI* botAI) { return new PveStealthApproachTrigger(botAI); }
+    static Trigger* pve_stealth_opener(PlayerbotAI* botAI) { return new PveStealthOpenerTrigger(botAI); }
+    static Trigger* pve_stealth_hold(PlayerbotAI* botAI) { return new PveStealthHoldTrigger(botAI); }
+    static Trigger* pve_sap(PlayerbotAI* botAI) { return new PveSapTrigger(botAI); }
+    static Trigger* pve_premeditation(PlayerbotAI* botAI) { return new PvePremeditationTrigger(botAI); }
+    static Trigger* pve_shadowstep(PlayerbotAI* botAI) { return new PveShadowstepTrigger(botAI); }
 };
 
 class RogueAiObjectContextInternal : public NamedObjectContext<Action>
@@ -216,6 +229,10 @@ public:
         creators["blind on pvp peel"] = &RogueAiObjectContextInternal::blind_on_pvp_peel;
         creators["sap on pvp target"] = &RogueAiObjectContextInternal::sap_on_pvp_target;
         creators["premeditation"] = &RogueAiObjectContextInternal::premeditation;
+        creators["pve stealth"] = &RogueAiObjectContextInternal::pve_stealth;
+        creators["pve stealth opener"] = &RogueAiObjectContextInternal::pve_stealth_opener;
+        creators["pve stealth hold"] = &RogueAiObjectContextInternal::pve_stealth_hold;
+        creators["pve sap"] = &RogueAiObjectContextInternal::pve_sap;
     }
 
 private:
@@ -298,6 +315,10 @@ private:
     }
     static Action* sap_on_pvp_target(PlayerbotAI* botAI) { return new PvpSapAction(botAI); }
     static Action* premeditation(PlayerbotAI* botAI) { return new CastPremeditationAction(botAI); }
+    static Action* pve_stealth(PlayerbotAI* botAI) { return new CastPveStealthAction(botAI); }
+    static Action* pve_stealth_opener(PlayerbotAI* botAI) { return new PveStealthOpenerAction(botAI); }
+    static Action* pve_stealth_hold(PlayerbotAI* botAI) { return new PveStealthHoldAction(botAI); }
+    static Action* pve_sap(PlayerbotAI* botAI) { return new PveSapAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> RogueAiObjectContext::sharedStrategyContexts;
