@@ -11,6 +11,7 @@
 #include "HunterActions.h"
 #include "HunterBuffStrategies.h"
 #include "HunterPvpCc.h"
+#include "HunterPvpVideo.h"
 #include "HunterTriggers.h"
 #include "MarksmanshipHunterStrategy.h"
 #include "PvpBurst.h"
@@ -125,6 +126,16 @@ public:
         creators["hunter pet growl off"] = &HunterTriggerFactoryInternal::hunter_pet_growl_off;
         creators["pvp readiness burst"] = &HunterTriggerFactoryInternal::pvp_readiness_burst;
         creators["pvp flare"] = &HunterTriggerFactoryInternal::pvp_flare;
+        // v51 video tactics (HunterPvpVideo.h)
+        creators["pvp silencing shot key cast"] = &HunterTriggerFactoryInternal::pvp_silencing_shot_key_cast;
+        creators["pvp readiness silence"] = &HunterTriggerFactoryInternal::pvp_readiness_silence;
+        creators["pvp readiness retrap"] = &HunterTriggerFactoryInternal::pvp_readiness_retrap;
+        creators["pvp deterrence preempt"] = &HunterTriggerFactoryInternal::pvp_deterrence_preempt;
+        creators["pvp snake trap execute"] = &HunterTriggerFactoryInternal::pvp_snake_trap_execute;
+        creators["pvp tranquilizing shot freedom"] = &HunterTriggerFactoryInternal::pvp_tranquilizing_shot_freedom;
+        creators["pvp roar of sacrifice"] = &HunterTriggerFactoryInternal::pvp_roar_of_sacrifice;
+        creators["pvp hunter pet recall"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_recall;
+        creators["pvp hunter pet release"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_release;
     }
 
 private:
@@ -180,6 +191,18 @@ private:
     static Trigger* hunter_pet_growl_off(PlayerbotAI* botAI) { return new HunterPetGrowlOffTrigger(botAI); }
     static Trigger* pvp_readiness_burst(PlayerbotAI* botAI) { return new ReadinessBurstPvpTrigger(botAI); }
     static Trigger* pvp_flare(PlayerbotAI* botAI) { return new FlarePvpTrigger(botAI); }
+    static Trigger* pvp_silencing_shot_key_cast(PlayerbotAI* botAI) { return new PvpSilencingShotKeyCastTrigger(botAI); }
+    static Trigger* pvp_readiness_silence(PlayerbotAI* botAI) { return new PvpReadinessSilenceTrigger(botAI); }
+    static Trigger* pvp_readiness_retrap(PlayerbotAI* botAI) { return new PvpReadinessRetrapTrigger(botAI); }
+    static Trigger* pvp_deterrence_preempt(PlayerbotAI* botAI) { return new PvpDeterrencePreemptTrigger(botAI); }
+    static Trigger* pvp_snake_trap_execute(PlayerbotAI* botAI) { return new PvpSnakeTrapExecuteTrigger(botAI); }
+    static Trigger* pvp_tranquilizing_shot_freedom(PlayerbotAI* botAI)
+    {
+        return new PvpTranquilizingShotFreedomTrigger(botAI);
+    }
+    static Trigger* pvp_roar_of_sacrifice(PlayerbotAI* botAI) { return new PvpRoarOfSacrificeTrigger(botAI); }
+    static Trigger* pvp_hunter_pet_recall(PlayerbotAI* botAI) { return new PvpHunterPetRecallTrigger(botAI); }
+    static Trigger* pvp_hunter_pet_release(PlayerbotAI* botAI) { return new PvpHunterPetReleaseTrigger(botAI); }
     static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
     static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
     static Trigger* pvp_hunter_pet_target(PlayerbotAI* botAI) { return new HunterPetTargetPvpTrigger(botAI); }
@@ -284,6 +307,14 @@ public:
         creators["hunter pet attack pvp"] = &HunterAiObjectContextInternal::hunter_pet_attack_pvp;
         creators["hunter pet growl off"] = &HunterAiObjectContextInternal::hunter_pet_growl_off;
         creators["flare on stealth"] = &HunterAiObjectContextInternal::flare_on_stealth;
+        // v51 video tactics (HunterPvpVideo.h)
+        creators["silencing shot on key cast"] = &HunterAiObjectContextInternal::silencing_shot_on_key_cast;
+        creators["deterrence preempt"] = &HunterAiObjectContextInternal::deterrence_preempt;
+        creators["snake trap execute"] = &HunterAiObjectContextInternal::snake_trap_execute;
+        creators["tranquilizing shot on freedom"] = &HunterAiObjectContextInternal::tranquilizing_shot_on_freedom;
+        creators["roar of sacrifice on member"] = &HunterAiObjectContextInternal::roar_of_sacrifice_on_member;
+        creators["hunter pet recall"] = &HunterAiObjectContextInternal::hunter_pet_recall;
+        creators["hunter pet release"] = &HunterAiObjectContextInternal::hunter_pet_release;
         creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
         creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
         creators["wyvern sting on pvp cc"] = &HunterAiObjectContextInternal::wyvern_sting_on_pvp_cc;
@@ -370,6 +401,16 @@ private:
     static Action* hunter_pet_attack_pvp(PlayerbotAI* botAI) { return new HunterPetAttackPvpAction(botAI); }
     static Action* hunter_pet_growl_off(PlayerbotAI* botAI) { return new HunterPetGrowlOffAction(botAI); }
     static Action* flare_on_stealth(PlayerbotAI* botAI) { return new CastFlareOnStealthAction(botAI); }
+    static Action* silencing_shot_on_key_cast(PlayerbotAI* botAI) { return new CastSilencingShotOnKeyCastAction(botAI); }
+    static Action* deterrence_preempt(PlayerbotAI* botAI) { return new CastDeterrencePreemptAction(botAI); }
+    static Action* snake_trap_execute(PlayerbotAI* botAI) { return new CastSnakeTrapExecuteAction(botAI); }
+    static Action* tranquilizing_shot_on_freedom(PlayerbotAI* botAI)
+    {
+        return new CastTranquilizingShotOnFreedomAction(botAI);
+    }
+    static Action* roar_of_sacrifice_on_member(PlayerbotAI* botAI) { return new RoarOfSacrificeAction(botAI); }
+    static Action* hunter_pet_recall(PlayerbotAI* botAI) { return new HunterPetRecallAction(botAI); }
+    static Action* hunter_pet_release(PlayerbotAI* botAI) { return new HunterPetReleaseAction(botAI); }
     static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
     static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
     static Action* wyvern_sting_on_pvp_cc(PlayerbotAI* botAI)

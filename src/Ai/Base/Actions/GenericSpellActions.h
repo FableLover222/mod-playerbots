@@ -334,6 +334,8 @@ public:
 
     std::string const GetTargetName() override { return "self target"; }
     bool isPossible() override;
+    // v51 (PvP, not legacy): held like the medallion (ai::pvp::ShouldHoldPvpTrinket).
+    bool isUseful() override;
 };
 
 class CastWillOfTheForsakenAction : public CastSpellAction

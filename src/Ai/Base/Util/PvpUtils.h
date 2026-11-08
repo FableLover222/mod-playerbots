@@ -270,7 +270,9 @@ inline bool IsHighValueBuff(SpellInfo const* info)
         "Mana Shield", "Fire Ward", "Frost Ward", "Innervate", "Lifebloom", "Rejuvenation", "Regrowth",
         "Nature's Swiftness", "Earth Shield", "Riptide", "Elemental Mastery", "Tidal Force", "Heroism", "Bloodlust",
         "Hand of Freedom", "Hand of Protection", "Hand of Sacrifice", "Divine Plea", "Divine Favor",
-        "Divine Illumination", "Sacred Shield", "Aura Mastery", "Avenging Wrath", "Shadow Ward", "Fel Armor"};
+        "Divine Illumination", "Sacred Shield", "Aura Mastery", "Avenging Wrath", "Shadow Ward", "Fel Armor",
+        // v51 (hunter video notes): the Voidwalker's Sacrifice absorb on its warlock, Tranquilizing Shot / Purge it.
+        "Sacrifice"};
 
     char const* name = info ? info->SpellName[0] : nullptr;
     if (!name)

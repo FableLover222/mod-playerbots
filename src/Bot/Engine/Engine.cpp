@@ -187,6 +187,16 @@ std::unordered_set<std::string> const& PostV22Triggers()
         // v49 hunter guides audit
         "pvp flare",
         "pvp readiness burst",
+        // v51 hunter video tactics
+        "pvp silencing shot key cast",
+        "pvp readiness silence",
+        "pvp readiness retrap",
+        "pvp deterrence preempt",
+        "pvp snake trap execute",
+        "pvp tranquilizing shot freedom",
+        "pvp roar of sacrifice",
+        "pvp hunter pet recall",
+        "pvp hunter pet release",
     };
     return names;
 }
@@ -300,6 +310,14 @@ std::unordered_set<std::string> const& PostV22Actions()
         "hunter pet growl off",
         // v49 hunter guides audit
         "flare on stealth",
+        // v51 hunter video tactics
+        "silencing shot on key cast",
+        "deterrence preempt",
+        "snake trap execute",
+        "tranquilizing shot on freedom",
+        "roar of sacrifice on member",
+        "hunter pet recall",
+        "hunter pet release",
     };
     return names;
 }

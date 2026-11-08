@@ -139,6 +139,21 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Rapid Fire 29, Chimera Shot 17.95 and Aimed Shot 17.9). In PvP Readiness fires for nothing else.
     triggers.push_back(new TriggerNode("pvp flare", { NextAction("flare on stealth", 46.0f) }));
     triggers.push_back(new TriggerNode("pvp readiness burst", { NextAction("readiness", 18.6f) }));
+
+    // v51 (PvP video notes, HunterPvpVideo.h, never for legacy bots): pre-emptive Deterrence facing the expected burst
+    // (above "pvp deterrence" 60, below "pvp critical disengage" 61); Snake Trap at the feet for the execute (above
+    // the frost / snake trap chain); Readiness re-arms Scatter + Freezing Arrow once the melee spent its trinket (above
+    // the defensive Readiness 39.5); Roar of Sacrifice on the member a melee beats, Tranquilizing Shot off a Hand of
+    // Freedom before the pet roots (above the pet control 38.4); a low pet under player attacks is pulled back until
+    // Mend Pet restores it (above the pet retarget 36.5, which skips passive pets).
+    triggers.push_back(new TriggerNode("pvp deterrence preempt", { NextAction("deterrence preempt", 60.5f) }));
+    triggers.push_back(new TriggerNode("pvp snake trap execute", { NextAction("snake trap execute", 40.7f) }));
+    triggers.push_back(new TriggerNode("pvp readiness retrap", { NextAction("readiness", 39.6f) }));
+    triggers.push_back(new TriggerNode("pvp roar of sacrifice", { NextAction("roar of sacrifice on member", 38.6f) }));
+    triggers.push_back(
+        new TriggerNode("pvp tranquilizing shot freedom", { NextAction("tranquilizing shot on freedom", 38.5f) }));
+    triggers.push_back(new TriggerNode("pvp hunter pet release", { NextAction("hunter pet release", 36.8f) }));
+    triggers.push_back(new TriggerNode("pvp hunter pet recall", { NextAction("hunter pet recall", 36.7f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

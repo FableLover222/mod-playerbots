@@ -17,6 +17,7 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpTrinketHold.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "SpellAuraDefines.h"
@@ -103,8 +104,12 @@ bool TrinketBurstOrPartnerLow(PlayerbotAI* botAI, Player* bot)
     if (ai::pvp::CountEnemiesTargeting(bot, bot, enemies) >= TRINKET_BURST_ENEMIES)
         return true;
 
+    // v51: a trap / polymorph / fear is broken for a member under 55% (it keeps the bot out of the fight while nobody
+    // hits it); any other control for a member under 40%.
+    float const partnerLow =
+        ai::pvp::InPreferredTrinketControl(bot) ? ai::pvp::TRINKET_PREFERRED_MEMBER_PCT : TRINKET_PARTNER_LOW_PCT;
     for (Player* member : ai::pvp::GroupMembersInRange(bot, ai::pvp::CURE_HOLD_RANGE, false))
-        if (member->GetHealthPct() < TRINKET_PARTNER_LOW_PCT)
+        if (member->GetHealthPct() < partnerLow)
             return true;
 
     return false;
@@ -121,6 +126,10 @@ bool ArenaPvpTrinketAction::Execute(Event /*event*/)
 {
     Battleground* bg = bot->GetBattleground();
     if (!bg || !bg->isArena())
+        return false;
+
+    // v51 (PvP, not legacy): no medallion on Repentance, nor on a Cheap Shot with a full Kidney Shot ready behind it.
+    if (ai::pvp::ShouldHoldPvpTrinket(botAI, bot))
         return false;
 
     // "Matters" check: don't burn the 2-min cooldown on throwaway CC. Break when the bot is
@@ -212,6 +221,10 @@ bool PvpTrinketAction::Execute(Event /*event*/)
         return false;
 
     if (bot->HasSpell(SPELL_EVERY_MAN_FOR_HIMSELF) && bot->HasSpellCooldown(SPELL_EVERY_MAN_FOR_HIMSELF))
+        return false;
+
+    // v51 (PvP, not legacy): no medallion on Repentance, nor on a Cheap Shot with a full Kidney Shot ready behind it.
+    if (ai::pvp::ShouldHoldPvpTrinket(botAI, bot))
         return false;
 
     // A refused use (shared cooldown, CC the medallion cannot break) leaves nothing on the bot to see, so do not resend

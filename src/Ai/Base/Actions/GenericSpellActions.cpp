@@ -15,6 +15,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PvpCastGate.h"
+#include "PvpTrinketHold.h"
 #include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -547,6 +548,13 @@ bool CastEveryManForHimselfAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
     return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
+}
+
+bool CastEveryManForHimselfAction::isUseful()
+{
+    // v51 (PvP, not legacy): EMFH shares the medallion's rules - no break of Repentance, nor of a Cheap Shot with a full
+    // Kidney Shot ready behind it.
+    return !ai::pvp::ShouldHoldPvpTrinket(botAI, bot) && CastSpellAction::isUseful();
 }
 
 bool CastWillOfTheForsakenAction::isPossible()

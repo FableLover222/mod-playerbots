@@ -9,6 +9,7 @@
 #include "GenericTriggers.h"
 #include "Map.h"
 #include "HunterActions.h"
+#include "HunterPvpVideo.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
@@ -545,6 +546,14 @@ uint32 FindReadyPetControlSpell(Unit* unit, Unit* target)
             !ai::pvp::DrAllowsSpell(target, info))
             continue;
 
+        // v51 (video notes: "I waited for cloak so I can web him"): hold the root / stun while the target is immune to
+        // it - Cloak of Shadows (magic-school spells), Hand of Freedom (Tranquilizing Shot strips it first), Divine
+        // Shield / Ice Block, or any other immunity the core reports.
+        if (target->IsImmunedToSpell(info) || target->HasAura(1044 /*Hand of Freedom*/) ||
+            ai::pvp::IsDamageImmuneTurtle(target) ||
+            ((info->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) && target->HasAura(ai::pvp::SPELL_CLOAK_OF_SHADOWS)))
+            continue;
+
         int32 const cost = info->CalcPowerCost(pet, info->GetSchoolMask());
         if (cost > 0 && int32(pet->GetPower(Powers(info->PowerType))) < cost)
             continue;
@@ -765,6 +774,11 @@ bool FeignDeathPvpTrigger::IsActive()
                 return true;
         }
     }
+
+    // v51 (video notes: "Feign the Vampiric"): a Vampiric Touch / Unstable Affliction / Haunt cast landing on a hunter
+    // under 70% (UA cannot be dispelled safely, VT feeds the priest).
+    if (ai::pvp::hunter::DotCastLanding(bot, enemies))
+        return true;
 
     // Round 4: focused by two or more enemy players at low health: drop their targeting / casts.
     return health < FEIGN_FOCUS_HEALTH && ai::pvp::CountEnemiesTargeting(bot, bot, enemies) >= FEIGN_FOCUS_ENEMIES;

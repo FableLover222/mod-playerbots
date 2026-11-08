@@ -40,6 +40,11 @@ void MarksmanshipHunterStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
             }
         )
     );
+    // v51 (PvP video notes, never for legacy bots): Silencing Shot on the key cast of any enemy player / pet in range
+    // (control at us, a heal on a low enemy, a 2 s+ nuke at us); Readiness for a second one when the first is spent
+    // and a critical cast runs.
+    triggers.push_back(new TriggerNode("pvp readiness silence", { NextAction("readiness", 41.1f) }));
+    triggers.push_back(new TriggerNode("pvp silencing shot key cast", { NextAction("silencing shot on key cast", 41.0f) }));
     triggers.push_back(
         new TriggerNode(
             "silencing shot on enemy healer",

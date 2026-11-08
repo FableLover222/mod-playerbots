@@ -8,6 +8,7 @@
 #include "CreatureAI.h"
 #include "Event.h"
 #include "GenericSpellActions.h"
+#include "HunterPvpVideo.h"
 #include "HunterTriggers.h"
 #include "Pet.h"
 #include "PetsAction.h"
@@ -232,7 +233,10 @@ bool CastReadinessAction::isUseful()
     if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
         return true;
 
-    return ReadinessPvpDefensiveDue(botAI) || ReadinessPvpBurstDue(botAI);
+    // v51: also a second Silencing Shot on a critical cast, or a second Scatter + Freezing Arrow on the melee on the
+    // hunter once it spent its PvP trinket (video notes).
+    return ReadinessPvpDefensiveDue(botAI) || ReadinessPvpBurstDue(botAI) ||
+           ai::pvp::hunter::ReadinessSilenceDue(botAI) || ai::pvp::hunter::ReadinessRetrapDue(botAI);
 }
 
 bool CastFlareOnStealthAction::isUseful() { return FindPvpFlareTarget(botAI) != nullptr; }
