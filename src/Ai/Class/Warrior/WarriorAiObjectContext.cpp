@@ -113,6 +113,13 @@ public:
         creators["pvp overpower"] = &WarriorTriggerFactoryInternal::pvp_overpower;
         creators["pvp retaliation"] = &WarriorTriggerFactoryInternal::pvp_retaliation;
         creators["pvp berserker rage"] = &WarriorTriggerFactoryInternal::pvp_berserker_rage;
+        creators["pvp disarm burst"] = &WarriorTriggerFactoryInternal::pvp_disarm_burst;
+        creators["pvp intercept gap closer"] = &WarriorTriggerFactoryInternal::pvp_intercept_gap_closer;
+        creators["pvp intimidating shout low health"] =
+            &WarriorTriggerFactoryInternal::pvp_intimidating_shout_low_health;
+        creators["pvp bloodrage"] = &WarriorTriggerFactoryInternal::pvp_bloodrage;
+        creators["pvp stoneform"] = &WarriorTriggerFactoryInternal::pvp_stoneform;
+        creators["pvp healing potion"] = &WarriorTriggerFactoryInternal::pvp_healing_potion;
     }
 
 private:
@@ -197,6 +204,15 @@ private:
     static Trigger* pvp_overpower(PlayerbotAI* botAI) { return new PvpOverpowerTrigger(botAI); }
     static Trigger* pvp_retaliation(PlayerbotAI* botAI) { return new PvpRetaliationTrigger(botAI); }
     static Trigger* pvp_berserker_rage(PlayerbotAI* botAI) { return new PvpBerserkerRageTrigger(botAI); }
+    static Trigger* pvp_disarm_burst(PlayerbotAI* botAI) { return new PvpDisarmBurstTrigger(botAI); }
+    static Trigger* pvp_intercept_gap_closer(PlayerbotAI* botAI) { return new PvpInterceptGapCloserTrigger(botAI); }
+    static Trigger* pvp_intimidating_shout_low_health(PlayerbotAI* botAI)
+    {
+        return new PvpIntimidatingShoutLowHealthTrigger(botAI);
+    }
+    static Trigger* pvp_bloodrage(PlayerbotAI* botAI) { return new PvpBloodrageTrigger(botAI); }
+    static Trigger* pvp_stoneform(PlayerbotAI* botAI) { return new PvpStoneformTrigger(botAI); }
+    static Trigger* pvp_healing_potion(PlayerbotAI* botAI) { return new PvpHealingPotionTrigger(botAI); }
 };
 
 class WarriorAiObjectContextInternal : public NamedObjectContext<Action>
@@ -276,6 +292,9 @@ public:
         creators["intimidating shout on peel"] = &WarriorAiObjectContextInternal::intimidating_shout_on_peel;
         creators["pvp piercing howl"] = &WarriorAiObjectContextInternal::pvp_piercing_howl;
         creators["pvp rend"] = &WarriorAiObjectContextInternal::pvp_rend;
+        creators["pvp disarm burst"] = &WarriorAiObjectContextInternal::pvp_disarm_burst;
+        creators["pvp intimidating shout self"] = &WarriorAiObjectContextInternal::pvp_intimidating_shout_self;
+        creators["pvp healing potion"] = &WarriorAiObjectContextInternal::pvp_healing_potion;
     }
 
 private:
@@ -358,6 +377,12 @@ private:
     static Action* intimidating_shout_on_peel(PlayerbotAI* botAI) { return new CastIntimidatingShoutPeelAction(botAI); }
     static Action* pvp_piercing_howl(PlayerbotAI* botAI) { return new CastPvpPiercingHowlAction(botAI); }
     static Action* pvp_rend(PlayerbotAI* botAI) { return new CastPvpRendAction(botAI); }
+    static Action* pvp_disarm_burst(PlayerbotAI* botAI) { return new CastPvpDisarmBurstAction(botAI); }
+    static Action* pvp_intimidating_shout_self(PlayerbotAI* botAI)
+    {
+        return new CastPvpIntimidatingShoutSelfAction(botAI);
+    }
+    static Action* pvp_healing_potion(PlayerbotAI* botAI) { return new UsePvpHealingPotionAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> WarriorAiObjectContext::sharedStrategyContexts;

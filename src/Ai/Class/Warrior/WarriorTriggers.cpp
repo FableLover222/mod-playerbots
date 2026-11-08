@@ -9,6 +9,7 @@
 #include "PvpUtils.h"
 #include "WarriorPvpHelper.h"
 #include "GenericBuffUtils.h"
+#include "Item.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -591,4 +592,275 @@ Unit* FindPvpShatteringThrowTarget(PlayerbotAI* botAI)
     }
 
     return nullptr;
+}
+
+// ---- Arms PvP round 5 (owner's Arms PvP rotation) ------------------------------------------------------------------
+
+namespace
+{
+// Offensive burst buffs worth a Disarm (spell ids checked against spell_names.tsv). Only weapon-melee players are
+// considered: Berserk (50334) is left out (a druid in Cat Form does not use its weapon's damage, so Disarm does
+// nothing), as are Bestial Wrath / The Beast Within (hunter pet / ranged hunter) and Summon Gargoyle (a summon, no
+// aura on the Death Knight).
+constexpr uint32 SPELL_OFFENSIVE_BURSTS[] = {
+    1719,   // Recklessness
+    12292,  // Death Wish
+    46924,  // Bladestorm
+    31884,  // Avenging Wrath (Retribution)
+    51713,  // Shadow Dance
+    13750,  // Adrenaline Rush
+    51690,  // Killing Spree
+    49016,  // Hysteria (Unholy Frenzy)
+    2825,   // Bloodlust (Enhancement)
+    32182,  // Heroism (Enhancement)
+};
+constexpr uint32 SPELL_STONEFORM = 20594;
+constexpr float INTERCEPT_GAP_MIN_RANGE = 10.0f;
+constexpr float CHARGE_MIN_RANGE = 8.0f;
+constexpr float CHARGE_MAX_RANGE = 25.0f;
+constexpr float SHOUT_SELF_PEEL_HEALTH = 40.0f;
+constexpr float BLOODRAGE_MIN_HEALTH = 30.0f;
+constexpr uint32 BLOODRAGE_MAX_RAGE = 200;  // 20 rage, stored x10
+constexpr float STONEFORM_HEALTH = 50.0f;
+constexpr float HEALING_POTION_HEALTH = 30.0f;
+
+bool HasOffensiveBurst(Unit* unit)
+{
+    for (uint32 spellId : SPELL_OFFENSIVE_BURSTS)
+        if (unit->HasAura(spellId))
+            return true;
+
+    return false;
+}
+
+// Rage left after swapping to `stance` (current rage when already there): the core (AuraEffect::HandleAuraModShapeshift)
+// clamps rage to what Stance Mastery / Tactical Mastery keep (SpellIconID 139, spells and talents of the active spec).
+// Defensive Tactics is ignored (it only adds), so this never overestimates.
+int32 RageAfterStanceSwap(PlayerbotAI* botAI, std::string const& stance)
+{
+    Player* bot = botAI->GetBot();
+    int32 const rage = int32(bot->GetPower(POWER_RAGE));
+    if (botAI->HasAura(stance, bot))
+        return rage;
+
+    int32 kept = 0;
+    auto addKept = [&](uint32 spellId)
+    {
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (info && info->SpellFamilyName == SPELLFAMILY_WARRIOR && info->SpellIconID == 139)
+            kept += bot->CalculateSpellDamage(bot, info, 0) * 10;
+    };
+
+    uint8 const spec = bot->GetActiveSpec();
+    for (auto const& [spellId, spell] : bot->GetSpellMap())
+        if (spell->State != PLAYERSPELL_REMOVED && spell->IsInSpec(spec))
+            addKept(spellId);
+
+    for (auto const& [spellId, talent] : bot->GetTalentMap())
+        if (talent->State != PLAYERSPELL_REMOVED && talent->IsInSpec(spec))
+            addKept(spellId);
+
+    return std::min(rage, kept);
+}
+
+bool IsLivingEnemyPlayer(Player* bot, Unit* unit)
+{
+    return unit && unit->IsPlayer() && unit->IsAlive() && unit->IsInWorld() && unit->IsInMap(bot) &&
+           unit->IsHostileTo(bot);
+}
+
+// Item spell `spellId` (item category `category`) still cooling down: own, spell-category or item-category cooldown.
+bool ItemSpellOnCooldown(Player* bot, uint32 spellId, uint32 category)
+{
+    if (ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+        return true;
+
+    if (!category)
+        return false;
+
+    for (auto const& [cooldownSpellId, cooldown] : bot->GetSpellCooldownMap())
+        if (cooldown.category == category && bot->GetSpellCooldownDelay(cooldownSpellId) > 0)
+            return true;
+
+    return false;
+}
+}  // namespace
+
+Unit* FindPvpDisarmBurstTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return nullptr;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "disarm")->Get();
+    if (!spellId || !bot->HasSpell(spellId) || ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+        return nullptr;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    if (!info)
+        return nullptr;
+
+    auto accept = [&](Unit* unit)
+    {
+        return IsLivingEnemyPlayer(bot, unit) && ai::warrior::IsWeaponMeleePlayer(unit) && HasOffensiveBurst(unit) &&
+               !unit->HasAuraType(SPELL_AURA_MOD_DISARM) && !ai::pvp::IsHardControlled(unit) &&
+               ai::pvp::DrAllows(unit, DIMINISHING_DISARM) && bot->IsWithinMeleeRange(unit) &&
+               !unit->IsImmunedToSpell(info) && bot->IsWithinLOSInMap(unit);
+    };
+
+    Unit* found = nullptr;
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (accept(target))
+        found = target;
+    else
+    {
+        GuidVector const enemies =
+            botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+        for (ObjectGuid const& guid : enemies)
+        {
+            Unit* enemy = botAI->GetUnit(guid);
+            if (accept(enemy))
+            {
+                found = enemy;
+                break;
+            }
+        }
+    }
+
+    // The swap to Defensive Stance clamps rage; the Disarm must still be affordable afterwards.
+    if (!found || RageAfterStanceSwap(botAI, "defensive stance") < info->CalcPowerCost(bot, info->GetSchoolMask()))
+        return nullptr;
+
+    return found;
+}
+
+bool PvpInterceptGapCloserTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->HasUnitState(UNIT_STATE_ROOT))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!IsLivingEnemyPlayer(bot, target))
+        return false;
+
+    float const distance = bot->GetDistance(target);
+    if (distance <= INTERCEPT_GAP_MIN_RANGE || distance > INTERCEPT_MAX_RANGE)
+        return false;
+
+    // Known, cooldown, immunity, rage now, 10-25 yd and line of sight.
+    if (!ai::warrior::CanUseIgnoringStance(botAI, "intercept", target, INTERCEPT_GAP_MIN_RANGE, INTERCEPT_MAX_RANGE))
+        return false;
+
+    // Charge first whenever it can go (no stance swap, generates rage): Battle Stance, in its range, and the core cast
+    // check passing (cooldown; in combat it needs Juggernaut). CanCastSpell lets an out-of-range cast through, hence
+    // the explicit range.
+    if (botAI->HasAura("battle stance", bot) && distance >= CHARGE_MIN_RANGE && distance <= CHARGE_MAX_RANGE &&
+        botAI->CanCastSpell("charge", target))
+        return false;
+
+    // Arena leash: do not jump onto a target our healer cannot reach.
+    if (bot->InArena())
+        if (Player* healer = ai::warrior::FindGroupHealer(bot))
+            if (healer->GetDistance(target) > ai::warrior::PVP_HEALER_LEASH)
+                return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "intercept");
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    return info && !ai::spell::HasSpellOrCategoryCooldown(bot, spellId) &&
+           RageAfterStanceSwap(botAI, "berserker stance") >= info->CalcPowerCost(bot, info->GetSchoolMask());
+}
+
+Unit* FindPvpIntimidatingShoutSelfTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetHealthPct() >= SHOUT_SELF_PEEL_HEALTH)
+        return nullptr;
+
+    SpellInfo const* shout = ReadyPvpSpell(botAI, "intimidating shout");
+    if (!shout)
+        return nullptr;
+
+    auto accept = [&](Unit* unit)
+    {
+        return IsLivingEnemyPlayer(bot, unit) && bot->IsWithinDistInMap(unit, INTIMIDATING_SHOUT_RANGE) &&
+               !ai::pvp::IsHardControlled(unit) && ai::pvp::DrAllows(unit, DIMINISHING_FEAR) &&
+               !unit->IsImmunedToSpell(shout) && bot->IsWithinLOSInMap(unit);
+    };
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (accept(target))
+        return target;
+
+    Unit* attacker = ai::pvp::FindEnemyPlayerMeleeing(bot, bot, INTIMIDATING_SHOUT_RANGE);
+    return accept(attacker) ? attacker : nullptr;
+}
+
+bool PvpBloodrageTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !bot->IsInCombat() ||
+        bot->GetHealthPct() < BLOODRAGE_MIN_HEALTH || bot->GetPower(POWER_RAGE) >= BLOODRAGE_MAX_RAGE ||
+        botAI->HasAura("bloodrage", bot))
+        return false;
+
+    // Costs health, not rage (so no power check).
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "bloodrage");
+    return spellId && bot->HasSpell(spellId) && !ai::spell::HasSpellOrCategoryCooldown(bot, spellId);
+}
+
+bool PvpStoneformTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !bot->IsInCombat() ||
+        bot->GetHealthPct() >= STONEFORM_HEALTH)
+        return false;
+
+    return bot->HasSpell(SPELL_STONEFORM) && !bot->HasAura(SPELL_STONEFORM) &&
+           !ai::spell::HasSpellOrCategoryCooldown(bot, SPELL_STONEFORM);
+}
+
+Item* FindPvpHealingPotion(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    std::vector<Item*> const items =
+        botAI->GetAiObjectContext()->GetValue<std::vector<Item*>>("inventory items", "healing potion")->Get();
+    for (Item* item : items)
+    {
+        ItemTemplate const* proto = item ? item->GetTemplate() : nullptr;
+        if (!proto || bot->CanUseItem(item) != EQUIP_ERR_OK)
+            continue;
+
+        if (bot->InArena() && proto->HasFlag(ITEM_FLAG_NOT_USEABLE_IN_ARENA))
+            continue;
+
+        bool usable = false;
+        for (_Spell const& itemSpell : proto->Spells)
+        {
+            if (itemSpell.SpellId <= 0 || itemSpell.SpellTrigger != ITEM_SPELLTRIGGER_ON_USE)
+                continue;
+
+            SpellInfo const* info = sSpellMgr->GetSpellInfo(uint32(itemSpell.SpellId));
+            if (!info || ItemSpellOnCooldown(bot, uint32(itemSpell.SpellId), itemSpell.SpellCategory) ||
+                (bot->InArena() && info->HasAttribute(SPELL_ATTR4_NOT_IN_ARENA_OR_RATED_BATTLEGROUND)))
+            {
+                usable = false;
+                break;
+            }
+
+            usable = true;
+        }
+
+        if (usable)
+            return item;
+    }
+
+    return nullptr;
+}
+
+bool PvpHealingPotionTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !bot->IsInCombat() ||
+        bot->GetHealthPct() >= HEALING_POTION_HEALTH || bot->IsNonMeleeSpellCast(false))
+        return false;
+
+    return FindPvpHealingPotion(botAI) != nullptr;
 }

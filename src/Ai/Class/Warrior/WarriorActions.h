@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "ReachTargetActions.h"
+#include "UseItemAction.h"
 
 // stances
 BUFF_ACTION(CastBattleStanceAction, "battle stance");
@@ -277,6 +278,43 @@ public:
     CastPvpRendAction(PlayerbotAI* botAI) : CastDebuffSpellAction(botAI, "rend", true, 0.0f) { range = ATTACK_DISTANCE; }
 
     std::string const getName() override { return "pvp rend"; }
+};
+
+// ---- Arms PvP round 5 (owner's Arms PvP rotation) ----
+
+// Disarm (Defensive Stance as the prerequisite) on the enemy melee player bursting next to the bot
+// (FindPvpDisarmBurstTarget); Battle Stance comes back through the "battle stance" trigger.
+class CastPvpDisarmBurstAction : public CastPvpStanceSpellAction
+{
+public:
+    CastPvpDisarmBurstAction(PlayerbotAI* botAI)
+        : CastPvpStanceSpellAction(botAI, "disarm", "pvp disarm burst", "defensive stance") {}
+
+    Unit* GetTarget() override;
+};
+
+// Intimidating Shout as a self-peel under 40% health (FindPvpIntimidatingShoutSelfTarget).
+class CastPvpIntimidatingShoutSelfAction : public CastSpellAction
+{
+public:
+    CastPvpIntimidatingShoutSelfAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "intimidating shout") {}
+
+    std::string const getName() override { return "pvp intimidating shout self"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Drink the healing potion FindPvpHealingPotion picks (ready, allowed in this arena); the stock "healing potion"
+// action takes the first potion in the bags whatever its cooldown.
+class UsePvpHealingPotionAction : public UseItemAction
+{
+public:
+    UsePvpHealingPotionAction(PlayerbotAI* botAI) : UseItemAction(botAI, "pvp healing potion") {}
+
+    bool Execute(Event event) override;
+    bool isPossible() override;
+    bool isUseful() override;
 };
 
 #endif

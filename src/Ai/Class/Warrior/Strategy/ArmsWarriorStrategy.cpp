@@ -289,4 +289,22 @@ void ArmsWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp retaliation", { NextAction("retaliation", ACTION_EMERGENCY + 1) }));
     // Fear, sap or incapacitate: Berserker Rage breaks it (the generic "fear sleep sap" node misses incapacitates).
     triggers.push_back(new TriggerNode("pvp berserker rage", { NextAction("berserker rage", ACTION_EMERGENCY + 3) }));
+
+    // PvP round 5 (owner's Arms PvP rotation): control breakers (Berserker Rage, ACTION_EMERGENCY + 3) > defensives
+    // (Spell Reflection, Retaliation, then potion / Stoneform) > Disarm on burst > Intercept > Intimidating Shout >
+    // Hamstring > ... Disarm and Intercept carry their stance as a prerequisite and sit above the "battle stance"
+    // trigger (ACTION_HIGH + 10), which swaps back afterwards. Victory Rush (stock "victory rush", ACTION_INTERRUPT)
+    // and the rage-60 Heroic Strike dump (stock "high rage available", ACTION_HIGH) already exist; Blood Fury /
+    // Berserking fire from the racials strategy's "generic boost" (true on a player target) and Gift of the Naaru at
+    // medium health.
+    triggers.push_back(
+        new TriggerNode("pvp healing potion", { NextAction("pvp healing potion", ACTION_EMERGENCY + 0.5f) }));
+    triggers.push_back(new TriggerNode("pvp stoneform", { NextAction("stoneform", ACTION_EMERGENCY + 0.4f) }));
+    triggers.push_back(new TriggerNode("pvp disarm burst", { NextAction("pvp disarm burst", ACTION_INTERRUPT + 6) }));
+    triggers.push_back(
+        new TriggerNode("pvp intercept gap closer", { NextAction("pvp intercept", ACTION_INTERRUPT + 5) }));
+    triggers.push_back(new TriggerNode("pvp intimidating shout low health",
+                                       { NextAction("pvp intimidating shout self", ACTION_INTERRUPT + 4) }));
+    // Off the GCD; rage under 20 means nothing better is castable anyway.
+    triggers.push_back(new TriggerNode("pvp bloodrage", { NextAction("bloodrage", ACTION_HIGH + 2) }));
 }

@@ -220,6 +220,78 @@ public:
 // Shattering Throw is ready and affordable and the bot is in Battle Stance; nullptr otherwise.
 Unit* FindPvpShatteringThrowTarget(PlayerbotAI* botAI);
 
+// ---- Arms PvP round 5 (owner's Arms PvP rotation). Same contract as round 4: false outside PvP combat, for a
+// legacy-PvP bench bot, and whenever the action cannot go through. ----
+
+class Item;
+
+// An enemy weapon-melee player in melee reach (current target first) under an offensive burst buff (Recklessness,
+// Death Wish, Bladestorm, Avenging Wrath, Shadow Dance, Adrenaline Rush, Killing Spree, Hysteria, Bloodlust /
+// Heroism), not disarmed, not controlled, disarm DR open, not immune; Disarm known, ready and affordable with the
+// rage kept through the swap to Defensive Stance. nullptr otherwise.
+Unit* FindPvpDisarmBurstTarget(PlayerbotAI* botAI);
+
+class PvpDisarmBurstTrigger : public Trigger
+{
+public:
+    PvpDisarmBurstTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp disarm burst") {}
+
+    bool IsActive() override { return FindPvpDisarmBurstTarget(botAI) != nullptr; }
+};
+
+// Gap closer: the enemy player target is 10-25 yd away, Charge cannot be cast (cooldown, in combat without
+// Juggernaut, not in Battle Stance), Intercept is ready and affordable with the rage kept through the Berserker swap.
+class PvpInterceptGapCloserTrigger : public Trigger
+{
+public:
+    PvpInterceptGapCloserTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp intercept gap closer") {}
+
+    bool IsActive() override;
+};
+
+// Self-peel: the bot is under 40% health and an enemy player (current target first, else one meleeing the bot) is in
+// Intimidating Shout range, uncontrolled, fear DR open, not immune; the shout is ready and affordable.
+Unit* FindPvpIntimidatingShoutSelfTarget(PlayerbotAI* botAI);
+
+class PvpIntimidatingShoutLowHealthTrigger : public Trigger
+{
+public:
+    PvpIntimidatingShoutLowHealthTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp intimidating shout low health") {}
+
+    bool IsActive() override { return FindPvpIntimidatingShoutSelfTarget(botAI) != nullptr; }
+};
+
+// In combat, rage under 20 and health at least 30% (the stock trigger wants 65%); Bloodrage known and ready.
+class PvpBloodrageTrigger : public Trigger
+{
+public:
+    PvpBloodrageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp bloodrage") {}
+
+    bool IsActive() override;
+};
+
+// Dwarf: Stoneform under 50% health in combat (the racials strategy only uses it to cleanse poison/disease/bleed).
+class PvpStoneformTrigger : public Trigger
+{
+public:
+    PvpStoneformTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp stoneform") {}
+
+    bool IsActive() override;
+};
+
+// A healing potion in the bags the bot can drink right now (item and category cooldown, arena flag); nullptr if none.
+Item* FindPvpHealingPotion(PlayerbotAI* botAI);
+
+// Under 30% health in combat with a usable healing potion (the "potions" strategy is not added in arenas and fires
+// at 25% behind the healthstone elsewhere).
+class PvpHealingPotionTrigger : public Trigger
+{
+public:
+    PvpHealingPotionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp healing potion") {}
+
+    bool IsActive() override;
+};
+
 // class SlamTrigger : public HasAuraTrigger
 // {
 // public:

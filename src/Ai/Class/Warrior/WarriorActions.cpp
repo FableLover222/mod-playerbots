@@ -303,3 +303,21 @@ Value<Unit*>* CastPvpPummelOnEnemyHealerAction::GetTargetValue()
 Unit* CastIntimidatingShoutPeelAction::GetTarget() { return FindIntimidatingShoutPeelTarget(botAI); }
 
 bool CastIntimidatingShoutPeelAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+// ---- Arms PvP round 5 ----
+
+Unit* CastPvpDisarmBurstAction::GetTarget() { return FindPvpDisarmBurstTarget(botAI); }
+
+Unit* CastPvpIntimidatingShoutSelfAction::GetTarget() { return FindPvpIntimidatingShoutSelfTarget(botAI); }
+
+bool CastPvpIntimidatingShoutSelfAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+bool UsePvpHealingPotionAction::Execute(Event /*event*/)
+{
+    Item* potion = FindPvpHealingPotion(botAI);
+    return potion && UseItemAuto(potion);
+}
+
+bool UsePvpHealingPotionAction::isPossible() { return FindPvpHealingPotion(botAI) != nullptr; }
+
+bool UsePvpHealingPotionAction::isUseful() { return bot->IsInCombat(); }
