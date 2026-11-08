@@ -224,4 +224,14 @@ public:
     CastPremeditationAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "premeditation") {}
 };
 
+// PvP round 4: Gouge an interrupt / peel target (FindRogueGougeTarget), not necessarily the current target.
+class CastGougeOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastGougeOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "gouge") {}
+
+    std::string const getName() override { return "gouge on pvp target"; }
+    Unit* GetTarget() override;
+};
+
 #endif

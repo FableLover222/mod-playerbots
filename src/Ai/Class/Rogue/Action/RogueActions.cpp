@@ -146,3 +146,5 @@ bool UseInstantPoisonOffHandAction::Execute(Event /*event*/)
 
     return false;
 }
+
+Unit* CastGougeOnPvpTargetAction::GetTarget() { return FindRogueGougeTarget(botAI); }

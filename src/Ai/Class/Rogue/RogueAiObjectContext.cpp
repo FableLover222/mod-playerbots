@@ -97,6 +97,8 @@ public:
         creators["pvp premeditation"] = &RogueTriggerFactoryInternal::pvp_premeditation;
         creators["pvp ambush"] = &RogueTriggerFactoryInternal::pvp_ambush;
         creators["pvp vanish"] = &RogueTriggerFactoryInternal::pvp_vanish;
+        creators["pvp kidney shot"] = &RogueTriggerFactoryInternal::pvp_kidney_shot;
+        creators["pvp gouge"] = &RogueTriggerFactoryInternal::pvp_gouge;
     }
 
 private:
@@ -142,6 +144,8 @@ private:
     static Trigger* pvp_premeditation(PlayerbotAI* botAI) { return new PvpPremeditationTrigger(botAI); }
     static Trigger* pvp_ambush(PlayerbotAI* botAI) { return new PvpAmbushTrigger(botAI); }
     static Trigger* pvp_vanish(PlayerbotAI* botAI) { return new PvpVanishTrigger(botAI); }
+    static Trigger* pvp_kidney_shot(PlayerbotAI* botAI) { return new PvpKidneyShotTrigger(botAI); }
+    static Trigger* pvp_gouge(PlayerbotAI* botAI) { return new PvpGougeTrigger(botAI); }
 };
 
 class RogueAiObjectContextInternal : public NamedObjectContext<Action>
@@ -178,6 +182,7 @@ public:
         creators["sap"] = &RogueAiObjectContextInternal::sap;
         creators["check stealth"] = &RogueAiObjectContextInternal::check_stealth;
         creators["envenom"] = &RogueAiObjectContextInternal::envenom;
+        creators["gouge on pvp target"] = &RogueAiObjectContextInternal::gouge_on_pvp_target;
         creators["tricks of the trade on main tank"] =
             &RogueAiObjectContextInternal::tricks_of_the_trade_on_main_tank;
         creators["use instant poison on main hand"] =
@@ -242,6 +247,7 @@ private:
     static Action* sap(PlayerbotAI* botAI) { return new CastSapAction(botAI); }
     static Action* unstealth(PlayerbotAI* botAI) { return new UnstealthAction(botAI); }
     static Action* envenom(PlayerbotAI* botAI) { return new CastEnvenomAction(botAI); }
+    static Action* gouge_on_pvp_target(PlayerbotAI* botAI) { return new CastGougeOnPvpTargetAction(botAI); }
     static Action* tricks_of_the_trade_on_main_tank(PlayerbotAI* botAI)
     {
         return new CastTricksOfTheTradeOnMainTankAction(botAI);

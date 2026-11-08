@@ -253,4 +253,29 @@ public:
 bool RogueKeepsStealthForPvp(PlayerbotAI* botAI);
 // ---- end PvP round 3 ---------------------------------------------------------------------------------------------
 
+// ---- PvP round 4 (TuanHA routine ideas, WotLK subset; all gated by ai::pvp::IsInPvpCombat) -----------------------
+
+// 5 combo points on a player in melee whose stun DR allows Kidney Shot: stun it, chained onto an expiring stun
+// (<= 0.5 s left), never over another control with > 1 s left. Off while mod-bot-tactics' "bt pvp" owns the stuns.
+class PvpKidneyShotTrigger : public Trigger
+{
+public:
+    PvpKidneyShotTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp kidney shot") {}
+
+    bool IsActive() override;
+};
+
+// Gouge target (FindRogueGougeTarget): an enemy player in melee casting while Kick is on cooldown, or one beating on a
+// group member under 40% health that is not the rogue's current target (the Gouge holds while the rogue hits on).
+Unit* FindRogueGougeTarget(PlayerbotAI* botAI);
+
+class PvpGougeTrigger : public Trigger
+{
+public:
+    PvpGougeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp gouge") {}
+
+    bool IsActive() override { return FindRogueGougeTarget(botAI) != nullptr; }
+};
+// ---- end PvP round 4 ---------------------------------------------------------------------------------------------
+
 #endif

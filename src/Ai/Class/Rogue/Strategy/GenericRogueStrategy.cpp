@@ -148,6 +148,11 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp premeditation", { NextAction("premeditation", ACTION_HIGH + 8.2f) }));
     triggers.push_back(new TriggerNode("pvp rupture", { NextAction("rupture", ACTION_HIGH + 6.5f) }));
     triggers.push_back(new TriggerNode("pvp hemorrhage", { NextAction("hemorrhage", ACTION_NORMAL + 4) }));
+
+    // PvP round 4 (TuanHA routine ideas). 5-point Kidney Shot above Rupture / finishers, below the stealth openers and
+    // Ambush (it chains onto their stun). Gouge: interrupt with Kick down (below the Kick -> Kidney node) or peel.
+    triggers.push_back(new TriggerNode("pvp kidney shot", { NextAction("kidney shot", ACTION_HIGH + 7.5f) }));
+    triggers.push_back(new TriggerNode("pvp gouge", { NextAction("gouge on pvp target", ACTION_INTERRUPT + 0.5f) }));
 }
 
 class StealthedRogueStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>

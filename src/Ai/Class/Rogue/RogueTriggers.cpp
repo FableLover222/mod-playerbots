@@ -9,6 +9,10 @@
 #include "Playerbots.h"
 #include "PvpUtils.h"
 #include "ServerFacade.h"
+#include "SpellAuraEffects.h"
+
+#include <algorithm>
+#include <climits>
 
 namespace
 {
@@ -141,6 +145,8 @@ namespace
 constexpr float PRESSURE_HEALTH = 75.0f;
 constexpr float EVASION_HEALTH = 70.0f;
 constexpr float CLOAK_DOT_HEALTH = 50.0f;
+constexpr float CLOAK_NUKE_HEALTH = 60.0f;  // round 4: a magic cast or channel at a rogue under 60% (TuanHA 60%)
+constexpr uint32 PREPARATION_VANISH_LEFT_MS = 20000;  // round 4: Preparation only once Vanish is >= 20 s away
 constexpr uint8 CLOAK_MAGIC_DOTS = 3;
 constexpr float SHADOWSTEP_MIN_RANGE = 10.0f;
 constexpr float SHADOWSTEP_MAX_RANGE = 25.0f;
@@ -205,7 +211,9 @@ bool PvpOpenerTrigger::IsActive()
     if (!IsPvpPlayerTarget(target) || !bot->IsWithinMeleeRange(target) || target->HasAuraType(SPELL_AURA_MOD_STUN))
         return false;
 
-    return HasPowerFor(bot, ReadySpell(botAI, "cheap shot"));
+    // Round 4: no Cheap Shot into a quarter-duration (or immune) stun DR; Ambush / Garrote open instead.
+    SpellInfo const* cheapShot = ReadySpell(botAI, "cheap shot");
+    return HasPowerFor(bot, cheapShot) && ai::pvp::DrAllowsSpell(target, cheapShot);
 }
 
 bool PvpCloakOfShadowsTrigger::IsActive()
@@ -223,7 +231,7 @@ bool PvpCloakOfShadowsTrigger::IsActive()
 
         Spell* spell = ai::pvp::GetHarmfulCastAt(enemy, bot);
         if (spell && (spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) &&
-            ai::pvp::IsLossOfControlSpell(spell->m_spellInfo))
+            (ai::pvp::IsLossOfControlSpell(spell->m_spellInfo) || bot->GetHealthPct() < CLOAK_NUKE_HEALTH))
             return true;
     }
 
@@ -307,6 +315,11 @@ bool PvpShadowDanceTrigger::IsActive()
 bool PvpPreparationTrigger::IsActive()
 {
     if (!ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat() || !ReadySpell(botAI, "preparation"))
+        return false;
+
+    // Round 4: the second Vanish is what Preparation buys; never spend it while Vanish is (nearly) ready.
+    uint32 const vanishId = AI_VALUE2(uint32, "spell id", "vanish");
+    if (vanishId && bot->HasSpell(vanishId) && bot->GetSpellCooldownDelay(vanishId) < PREPARATION_VANISH_LEFT_MS)
         return false;
 
     uint8 spent = 0;
@@ -442,3 +455,116 @@ bool RogueKeepsStealthForPvp(PlayerbotAI* botAI)
     GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
     return ai::pvp::CountEnemyPlayersNear(bot, enemies, STEALTH_KEEP_ENEMY_RANGE, false) > 0;
 }
+
+// ---- PvP round 4 -------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr uint8 KIDNEY_COMBO = 5;
+constexpr int32 KIDNEY_CHAIN_STUN_LEFT_MS = 500;      // chain onto a stun about to end (TuanHA "stun left" 500 ms)
+constexpr int32 KIDNEY_OTHER_CONTROL_LEFT_MS = 1000;  // never over a fear / incapacitate with more than 1 s left
+constexpr float GOUGE_PEEL_HEALTH = 40.0f;
+
+// Longest time left (ms) of the `type` auras on `unit`; 0 without one, INT32_MAX for a permanent one.
+int32 LongestAuraLeftMs(Unit* unit, AuraType type)
+{
+    int32 longest = 0;
+    for (AuraEffect const* effect : unit->GetAuraEffectsByType(type))
+    {
+        int32 const left = effect->GetBase()->GetDuration();
+        if (left < 0)
+            return INT32_MAX;
+
+        longest = std::max(longest, left);
+    }
+
+    return longest;
+}
+
+bool IsLivingHostilePlayer(Player* bot, Unit* unit)
+{
+    return unit && unit->IsPlayer() && unit->IsAlive() && unit->IsInWorld() && unit->IsInMap(bot) &&
+           unit->IsHostileTo(bot);
+}
+
+// `caster` is casting (cast bar) or channeling right now.
+bool IsCastingNow(Unit* caster)
+{
+    if (Spell* channel = caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        if (channel->getState() == SPELL_STATE_CASTING)
+            return true;
+
+    Spell* spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    return spell && spell->getState() == SPELL_STATE_PREPARING;
+}
+}  // namespace
+
+bool PvpKidneyShotTrigger::IsActive()
+{
+    // mod-bot-tactics' "bt pvp" times the kill-target stuns with the team (BtCcChain): leave Kidney Shot to it.
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        botAI->HasStrategy("bt pvp", BOT_STATE_COMBAT))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!IsPvpPlayerTarget(target) || !bot->IsWithinMeleeRange(target) ||
+        AI_VALUE2(uint8, "combo", "current target") < KIDNEY_COMBO)
+        return false;
+
+    SpellInfo const* kidney = ReadySpell(botAI, "kidney shot");
+    if (!HasPowerFor(bot, kidney) || target->IsImmunedToSpell(kidney) || !ai::pvp::DrAllowsSpell(target, kidney))
+        return false;
+
+    // Chain, never overlap: a running stun must be about to end, other control must not hold the target for long.
+    if (LongestAuraLeftMs(target, SPELL_AURA_MOD_STUN) > KIDNEY_CHAIN_STUN_LEFT_MS ||
+        LongestAuraLeftMs(target, SPELL_AURA_MOD_FEAR) > KIDNEY_OTHER_CONTROL_LEFT_MS ||
+        LongestAuraLeftMs(target, SPELL_AURA_MOD_CONFUSE) > KIDNEY_OTHER_CONTROL_LEFT_MS)
+        return false;
+
+    // Evasion dodges it from the front.
+    return !(botAI->HasAura("evasion", target) && target->HasInArc(float(M_PI), bot));
+}
+
+Unit* FindRogueGougeTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        IsStealthedOrDancing(botAI, bot))
+        return nullptr;
+
+    SpellInfo const* gouge = ReadySpell(botAI, "gouge");
+    if (!HasPowerFor(bot, gouge))
+        return nullptr;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* current = context->GetValue<Unit*>("current target")->Get();
+    bool const kickReady = ReadySpell(botAI, "kick") != nullptr;
+    bool const facingRequired = gouge->HasAttribute(SPELL_ATTR0_CU_REQ_TARGET_FACING_CASTER);
+
+    GuidVector const enemies = context->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = botAI->GetUnit(guid);
+        if (!IsLivingHostilePlayer(bot, enemy) || !bot->IsWithinMeleeRange(enemy) ||
+            (facingRequired && !enemy->HasInArc(float(M_PI), bot)) || ai::pvp::IsHardControlled(enemy) ||
+            enemy->IsImmunedToSpell(gouge) || !ai::pvp::DrAllowsSpell(enemy, gouge) || !bot->IsWithinLOSInMap(enemy))
+            continue;
+
+        // Interrupt with Kick on cooldown (the Kick -> Kidney Shot node outranks this one when Kidney can land).
+        if (!kickReady && IsCastingNow(enemy) && ai::pvp::InterruptTimingAllows(enemy))
+            return enemy;
+
+        // Peel: a player beating on a hurt group member, not the rogue's own target and without a DoT that breaks it.
+        if (enemy == current || enemy->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE))
+            continue;
+
+        Unit* victim = enemy->GetVictim();
+        Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+        if (victimPlayer && victimPlayer->IsAlive() && (victimPlayer == bot || victimPlayer->IsInSameGroupWith(bot)) &&
+            victimPlayer->GetHealthPct() < GOUGE_PEEL_HEALTH)
+            return enemy;
+    }
+
+    return nullptr;
+}
+// ---- end PvP round 4 ---------------------------------------------------------------------------------------------
