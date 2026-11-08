@@ -615,8 +615,19 @@ bool DeterrencePvpTrigger::IsActive()
 
     uint8 const melee = ai::pvp::CountPlayerMeleeOn(bot);
     float const health = bot->GetHealthPct();
-    return (melee >= 2 && health < DETERRENCE_TWO_MELEE_HEALTH) ||
-           (melee >= 1 && health < DETERRENCE_ONE_MELEE_HEALTH);
+    if (melee >= 2 && health < DETERRENCE_TWO_MELEE_HEALTH)
+        return true;
+
+    if (melee < 1 || health >= DETERRENCE_ONE_MELEE_HEALTH)
+        return false;
+
+    // Critical with one melee: Disengage first while it is ready ("pvp critical disengage", above this node);
+    // Deterrence once the melee re-closes inside 8 yd or Disengage is down - one of the two when one suffices. Under
+    // 20% (or rooted) it goes up at once.
+    if (!ai::pvp::FindEnemyPlayerOnBot(bot, READINESS_MELEE_RANGE))
+        return false;
+
+    return health < DETERRENCE_ONE_MELEE_HEALTH - 10.0f || bot->HasRootAura() || !KnowsReadySpell(botAI, "disengage");
 }
 
 bool ReadinessPvpTrigger::IsActive()

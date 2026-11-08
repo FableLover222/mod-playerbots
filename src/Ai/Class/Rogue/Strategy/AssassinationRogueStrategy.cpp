@@ -41,7 +41,7 @@ private:
         return new ActionNode(
             "backstab",
             /*P*/ {},
-            /*A*/ { NextAction("sinister strike") },
+            /*A*/ { NextAction("hemorrhage"), NextAction("sinister strike") },
             /*C*/ {}
         );
     }

@@ -9,6 +9,7 @@
 #include "AiObjectContext.h"
 #include "Group.h"
 #include "PlayerbotAI.h"
+#include "PvpCcTarget.h"
 #include "ServerFacade.h"
 
 class FindTargetForCcStrategy : public FindTargetStrategy
@@ -91,6 +92,11 @@ private:
 
 Unit* CcTargetValue::Calculate()
 {
+    // PvP (not legacy): Polymorph / Hex go to the shared PvP pick (enemy healer first, then the melee on our healer /
+    // the bot; DR, immunity and team-control aware) instead of any non-target enemy above medium health.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && (qualifier == "polymorph" || qualifier == "hex"))
+        return ai::pvp::FindPvpCcTarget(botAI, qualifier);
+
     FindTargetForCcStrategy strategy(botAI, qualifier);
     return FindTarget(&strategy);
 }

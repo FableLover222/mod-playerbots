@@ -210,6 +210,8 @@ public:
         creators["set nature resistance totem"] = &ShamanATriggerFactoryInternal::set_nature_resistance_totem;
         creators["set grounding totem"] = &ShamanATriggerFactoryInternal::set_grounding_totem;
         creators["nature's swiftness active"] = &ShamanATriggerFactoryInternal::natures_swiftness_active;
+        creators["pvp hex"] = &ShamanATriggerFactoryInternal::pvp_hex;
+        creators["pvp resto hex"] = &ShamanATriggerFactoryInternal::pvp_resto_hex;
         creators["hex"] = &ShamanATriggerFactoryInternal::hex;
     }
 
@@ -293,6 +295,14 @@ private:
     static Trigger* no_air_totem(PlayerbotAI* botAI) { return new NoAirTotemTrigger(botAI); }
     static Trigger* set_strength_of_earth_totem(PlayerbotAI* botAI) { return new SetStrengthOfEarthTotemTrigger(botAI); }
     static Trigger* set_stoneskin_totem(PlayerbotAI* botAI) { return new SetStoneskinTotemTrigger(botAI); }
+    static Trigger* pvp_hex(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp hex", "hex", ShamanPvpHexOptions(false));
+    }
+    static Trigger* pvp_resto_hex(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp resto hex", "hex", ShamanPvpHexOptions(true));
+    }
     static Trigger* set_tremor_totem(PlayerbotAI* botAI) { return new SetTremorTotemTrigger(botAI); }
     static Trigger* set_earthbind_totem(PlayerbotAI* botAI) { return new SetEarthbindTotemTrigger(botAI); }
     static Trigger* set_searing_totem(PlayerbotAI* botAI) { return new SetSearingTotemTrigger(botAI); }
@@ -376,6 +386,8 @@ public:
         creators["stoneskin totem"] = &ShamanAiObjectContextInternal::stoneskin_totem;
         creators["tremor totem"] = &ShamanAiObjectContextInternal::tremor_totem;
         creators["earthbind totem"] = &ShamanAiObjectContextInternal::earthbind_totem;
+        creators["hex on pvp cc"] = &ShamanAiObjectContextInternal::hex_on_pvp_cc;
+        creators["hex on pvp cc resto"] = &ShamanAiObjectContextInternal::hex_on_pvp_cc_resto;
         creators["stoneclaw totem"] = &ShamanAiObjectContextInternal::stoneclaw_totem;
         creators["searing totem"] = &ShamanAiObjectContextInternal::searing_totem;
         creators["magma totem"] = &ShamanAiObjectContextInternal::magma_totem;
@@ -480,6 +492,14 @@ private:
     static Action* stoneskin_totem(PlayerbotAI* botAI) { return new CastStoneskinTotemAction(botAI); }
     static Action* tremor_totem(PlayerbotAI* botAI) { return new CastTremorTotemAction(botAI); }
     static Action* earthbind_totem(PlayerbotAI* botAI) { return new CastEarthbindTotemAction(botAI); }
+    static Action* hex_on_pvp_cc(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "hex on pvp cc", "hex", ShamanPvpHexOptions(false));
+    }
+    static Action* hex_on_pvp_cc_resto(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "hex on pvp cc resto", "hex", ShamanPvpHexOptions(true));
+    }
     static Action* stoneclaw_totem(PlayerbotAI* botAI) { return new CastStoneclawTotemAction(botAI); }
     static Action* searing_totem(PlayerbotAI* botAI) { return new CastSearingTotemAction(botAI); }
     static Action* magma_totem(PlayerbotAI* botAI) { return new CastMagmaTotemAction(botAI); }

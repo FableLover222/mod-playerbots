@@ -8,6 +8,7 @@
 #define PLAYERBOTS_ROGUECOMBOACTIONS_H
 
 #include "GenericSpellActions.h"
+#include "PlayerbotAI.h"
 
 class PlayerbotAI;
 
@@ -23,6 +24,15 @@ class CastSinisterStrikeAction : public CastSpellAction
 {
 public:
     CastSinisterStrikeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "sinister strike") {}
+
+    // Subtlety (knows Hemorrhage) builds with Hemorrhage / Backstab, never Sinister Strike (not for legacy bots).
+    bool isUseful() override
+    {
+        if (!botAI->IsLegacyPvp() && botAI->HasSpell("hemorrhage"))
+            return false;
+
+        return CastSpellAction::isUseful();
+    }
 };
 
 class CastMutilateAction : public CastSpellAction

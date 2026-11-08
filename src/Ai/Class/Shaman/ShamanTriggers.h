@@ -10,6 +10,7 @@
 #include "CureTriggers.h"
 #include "GenericTriggers.h"
 #include "PlayerbotAI.h"
+#include "PvpCcTarget.h"
 #include "SharedDefines.h"
 #include "TotemsShamanStrategy.h"
 #include "Trigger.h"
@@ -629,5 +630,15 @@ public:
     bool IsActive() override;
 };
 // ---- end caster comp fixes ------------------------------------------------------------------------------------------
+
+// ---- PvP Hex (shared finder, PvpCcTarget.h): enemy healer first, else the melee on our healer / the shaman --------
+inline ai::pvp::PvpCcOptions ShamanPvpHexOptions(bool healer)
+{
+    ai::pvp::PvpCcOptions options;
+    if (healer)  // Restoration: only while nobody in range needs a heal
+        options.gate = &ai::pvp::HealerHasTimeForCc;
+    return options;
+}
+// ---- end PvP Hex ----------------------------------------------------------------------------------------------------
 
 #endif

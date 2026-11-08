@@ -153,6 +153,13 @@ void GenericRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Ambush (it chains onto their stun). Gouge: interrupt with Kick down (below the Kick -> Kidney node) or peel.
     triggers.push_back(new TriggerNode("pvp kidney shot", { NextAction("kidney shot", ACTION_HIGH + 7.5f) }));
     triggers.push_back(new TriggerNode("pvp gouge", { NextAction("gouge on pvp target", ACTION_INTERRUPT + 0.5f) }));
+
+    // PvP CC from the shared finder (PvpCcTarget.h): Blind the enemy melee killing a member below 40%, Blind the enemy
+    // healer during our burst window (kill target under 50% / stunned, or a burst cooldown up), Sap from stealth (after
+    // Vanish) on the healer or a stealthed enemy in reach.
+    triggers.push_back(new TriggerNode("pvp blind peel", { NextAction("blind on pvp peel", ACTION_INTERRUPT + 1.0f) }));
+    triggers.push_back(new TriggerNode("pvp sap", { NextAction("sap on pvp target", ACTION_INTERRUPT + 0.8f) }));
+    triggers.push_back(new TriggerNode("pvp blind healer", { NextAction("blind on pvp healer", ACTION_HIGH + 9.2f) }));
 }
 
 class StealthedRogueStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>

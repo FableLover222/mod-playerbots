@@ -17,6 +17,7 @@
 #include "RogueComboActions.h"
 #include "RogueFinishingActions.h"
 #include "RogueOpeningActions.h"
+#include "RoguePvpCc.h"
 #include "RogueTriggers.h"
 
 class RogueStrategyFactoryInternal : public NamedObjectContext<Strategy>
@@ -93,6 +94,9 @@ public:
         creators["pvp shadow dance"] = &RogueTriggerFactoryInternal::pvp_shadow_dance;
         creators["pvp preparation"] = &RogueTriggerFactoryInternal::pvp_preparation;
         creators["pvp hemorrhage"] = &RogueTriggerFactoryInternal::pvp_hemorrhage;
+        creators["pvp blind healer"] = &RogueTriggerFactoryInternal::pvp_blind_healer;
+        creators["pvp blind peel"] = &RogueTriggerFactoryInternal::pvp_blind_peel;
+        creators["pvp sap"] = &RogueTriggerFactoryInternal::pvp_sap;
         creators["pvp rupture"] = &RogueTriggerFactoryInternal::pvp_rupture;
         creators["pvp premeditation"] = &RogueTriggerFactoryInternal::pvp_premeditation;
         creators["pvp ambush"] = &RogueTriggerFactoryInternal::pvp_ambush;
@@ -140,6 +144,15 @@ private:
     static Trigger* pvp_shadow_dance(PlayerbotAI* botAI) { return new PvpShadowDanceTrigger(botAI); }
     static Trigger* pvp_preparation(PlayerbotAI* botAI) { return new PvpPreparationTrigger(botAI); }
     static Trigger* pvp_hemorrhage(PlayerbotAI* botAI) { return new PvpHemorrhageTrigger(botAI); }
+    static Trigger* pvp_blind_healer(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp blind healer", "blind", ai::pvp::rogue::BlindHealerOptions());
+    }
+    static Trigger* pvp_blind_peel(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp blind peel", "blind", ai::pvp::rogue::BlindPeelOptions());
+    }
+    static Trigger* pvp_sap(PlayerbotAI* botAI) { return new PvpSapTrigger(botAI); }
     static Trigger* pvp_rupture(PlayerbotAI* botAI) { return new PvpRuptureTrigger(botAI); }
     static Trigger* pvp_premeditation(PlayerbotAI* botAI) { return new PvpPremeditationTrigger(botAI); }
     static Trigger* pvp_ambush(PlayerbotAI* botAI) { return new PvpAmbushTrigger(botAI); }
@@ -199,6 +212,9 @@ public:
         creators["shadow dance"] = &RogueAiObjectContextInternal::shadow_dance;
         creators["preparation"] = &RogueAiObjectContextInternal::preparation;
         creators["hemorrhage"] = &RogueAiObjectContextInternal::hemorrhage;
+        creators["blind on pvp healer"] = &RogueAiObjectContextInternal::blind_on_pvp_healer;
+        creators["blind on pvp peel"] = &RogueAiObjectContextInternal::blind_on_pvp_peel;
+        creators["sap on pvp target"] = &RogueAiObjectContextInternal::sap_on_pvp_target;
         creators["premeditation"] = &RogueAiObjectContextInternal::premeditation;
     }
 
@@ -272,6 +288,15 @@ private:
     static Action* shadow_dance(PlayerbotAI* botAI) { return new CastShadowDanceAction(botAI); }
     static Action* preparation(PlayerbotAI* botAI) { return new CastPreparationAction(botAI); }
     static Action* hemorrhage(PlayerbotAI* botAI) { return new CastHemorrhageAction(botAI); }
+    static Action* blind_on_pvp_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "blind on pvp healer", "blind", ai::pvp::rogue::BlindHealerOptions());
+    }
+    static Action* blind_on_pvp_peel(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "blind on pvp peel", "blind", ai::pvp::rogue::BlindPeelOptions());
+    }
+    static Action* sap_on_pvp_target(PlayerbotAI* botAI) { return new PvpSapAction(botAI); }
     static Action* premeditation(PlayerbotAI* botAI) { return new CastPremeditationAction(botAI); }
 };
 

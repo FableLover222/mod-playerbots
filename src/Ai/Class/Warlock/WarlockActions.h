@@ -11,6 +11,7 @@
 #include "GenericSpellActions.h"
 #include "InventoryAction.h"
 #include "MovementActions.h"
+#include "PvpCcTarget.h"
 #include "SharedDefines.h"
 #include "UseItemAction.h"
 
@@ -637,5 +638,35 @@ class ShadowCleaveAction : public CastMeleeSpellAction
 {
 public:
     ShadowCleaveAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "shadow cleave") {}
+};
+
+// ---- PvP CC on the enemy healer (shared finder, PvpCcTarget.h) -------------------------------------------------------
+// Fear on the enemy healer (damage-capped: DoTs tolerated); the melee on the warlock keeps "fear on melee".
+inline ai::pvp::PvpCcOptions WarlockPvpFearHealerOptions()
+{
+    ai::pvp::PvpCcOptions options;
+    options.pick = ai::pvp::CC_PICK_HEALER;
+    options.damageCapped = true;
+    return options;
+}
+
+// Affliction: Unstable Affliction on the fear target first while it is ready - a dispel of the fear then silences and
+// burns the dispeller (dispel backlash), so the enemy team leaves the fear alone.
+class CastUnstableAfflictionOnPvpFearAction : public CastSpellAction
+{
+public:
+    CastUnstableAfflictionOnPvpFearAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "unstable affliction") {}
+
+    std::string const getName() override { return "unstable affliction on pvp fear"; }
+    Unit* GetTarget() override
+    {
+        return ai::pvp::FindPvpCcTarget(botAI, "fear", WarlockPvpFearHealerOptions());
+    }
+    bool isUseful() override
+    {
+        Unit* target = GetTarget();
+        return target && botAI->HasSpell("unstable affliction") && !ai::pvp::HasUnstableAffliction(target) &&
+               CastSpellAction::isUseful();
+    }
 };
 #endif

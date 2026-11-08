@@ -17,6 +17,7 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "SpellAuraDefines.h"
 #include "SpellAuraEffects.h"
@@ -62,6 +63,52 @@ bool IsCCd(Player* p)
            p->HasAuraType(SPELL_AURA_MOD_CONFUSE) || p->HasAuraType(SPELL_AURA_MOD_CHARM) ||
            p->HasAuraWithMechanic(1ULL << MECHANIC_POLYMORPH);
 }
+
+constexpr int32 TRINKET_MIN_CC_LEFT_MS = 2000;  // shorter control runs out before the trinket would matter
+constexpr float TRINKET_PARTNER_LOW_PCT = 40.0f;
+constexpr uint8 TRINKET_BURST_ENEMIES = 2;      // enemy players aiming at the controlled bot: a kill attempt
+
+// Longest remaining loss of control a player (or a player's pet / totem) holds the bot in, in ms; 0 when none.
+int32 PlayerControlRemainingMs(Player* bot)
+{
+    int32 longest = 0;
+    for (AuraType type : {SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_CHARM})
+    {
+        for (AuraEffect const* eff : bot->GetAuraEffectsByType(type))
+        {
+            Unit* caster = eff ? eff->GetCaster() : nullptr;
+            if (!caster || caster == bot || !caster->GetCharmerOrOwnerPlayerOrPlayerItself())
+                continue;
+
+            int32 const remaining = eff->GetBase()->GetDuration() < 0 ? std::numeric_limits<int32>::max()
+                                                                        : eff->GetBase()->GetDuration();
+            longest = std::max(longest, remaining);
+        }
+    }
+
+    return longest;
+}
+
+// PvP trinket worth it now (not for legacy bots): a player control with more than 2 s left while the bot is being
+// bursted (two+ enemy players on it, or under 50%) or a group member in range is low (under 40%).
+bool TrinketBurstOrPartnerLow(PlayerbotAI* botAI, Player* bot)
+{
+    if (botAI->IsLegacyPvp() || PlayerControlRemainingMs(bot) <= TRINKET_MIN_CC_LEFT_MS)
+        return false;
+
+    if (bot->GetHealthPct() < 50.0f)
+        return true;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    if (ai::pvp::CountEnemiesTargeting(bot, bot, enemies) >= TRINKET_BURST_ENEMIES)
+        return true;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, ai::pvp::CURE_HOLD_RANGE, false))
+        if (member->GetHealthPct() < TRINKET_PARTNER_LOW_PCT)
+            return true;
+
+    return false;
+}
 }  // namespace
 
 bool ArenaPvpTrinketAction::isUseful()
@@ -79,7 +126,9 @@ bool ArenaPvpTrinketAction::Execute(Event /*event*/)
     // "Matters" check: don't burn the 2-min cooldown on throwaway CC. Break when the bot is
     // in danger (< 50% HP) or the team's healer is locked down alongside it (classic
     // cross-CC kill window).
-    bool matters = bot->GetHealthPct() < 50.0f;
+    // v46: also a control with more than 2 s left while the bot is bursted (two+ enemy players on it) or a partner is
+    // below 40% (telemetry: 13 long CC episodes, the trinket ready in 5, used in none).
+    bool matters = bot->GetHealthPct() < 50.0f || TrinketBurstOrPartnerLow(botAI, bot);
     if (!matters)
     {
         for (auto const& itr : bg->GetPlayers())
@@ -193,7 +242,8 @@ bool PvpTrinketAction::Execute(Event /*event*/)
     if (!fromPlayer)
         return false;
 
-    bool const matters = bot->GetHealthPct() < 50.0f || CarriesFlag(bot) || longestRemainingMs >= 5 * IN_MILLISECONDS;
+    bool const matters = bot->GetHealthPct() < 50.0f || CarriesFlag(bot) || longestRemainingMs >= 5 * IN_MILLISECONDS ||
+                         TrinketBurstOrPartnerLow(botAI, bot);
     if (!matters)
         return false;
 

@@ -166,6 +166,7 @@ public:
         creators["howl of terror"] = &WarlockTriggerFactoryInternal::howl_of_terror;
         creators["warlock melee pressure"] = &WarlockTriggerFactoryInternal::warlock_melee_pressure;
         creators["warlock fear melee"] = &WarlockTriggerFactoryInternal::warlock_fear_melee;
+        creators["pvp fear healer"] = &WarlockTriggerFactoryInternal::pvp_fear_healer;
         creators["curse of exhaustion on melee"] = &WarlockTriggerFactoryInternal::curse_of_exhaustion_on_melee;
         creators["warlock kite melee"] = &WarlockTriggerFactoryInternal::warlock_kite_melee;
         creators["pvp drain life"] = &WarlockTriggerFactoryInternal::pvp_drain_life;
@@ -229,6 +230,10 @@ private:
     static Trigger* howl_of_terror(PlayerbotAI* botAI) { return new HowlOfTerrorTrigger(botAI); }
     static Trigger* warlock_melee_pressure(PlayerbotAI* botAI) { return new WarlockMeleePressureTrigger(botAI); }
     static Trigger* warlock_fear_melee(PlayerbotAI* botAI) { return new WarlockFearMeleeTrigger(botAI); }
+    static Trigger* pvp_fear_healer(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp fear healer", "fear", WarlockPvpFearHealerOptions());
+    }
     static Trigger* curse_of_exhaustion_on_melee(PlayerbotAI* botAI) { return new CurseOfExhaustionOnMeleeTrigger(botAI); }
     static Trigger* warlock_kite_melee(PlayerbotAI* botAI) { return new WarlockKiteTrigger(botAI); }
     static Trigger* pvp_drain_life(PlayerbotAI* botAI) { return new DrainLifePvpTrigger(botAI); }
@@ -314,6 +319,8 @@ public:
         creators["howl of terror"] = &WarlockAiObjectContextInternal::howl_of_terror;
         creators["death coil on melee"] = &WarlockAiObjectContextInternal::death_coil_on_melee;
         creators["fear on melee"] = &WarlockAiObjectContextInternal::fear_on_melee;
+        creators["fear on pvp healer"] = &WarlockAiObjectContextInternal::fear_on_pvp_healer;
+        creators["unstable affliction on pvp fear"] = &WarlockAiObjectContextInternal::unstable_affliction_on_pvp_fear;
         creators["curse of exhaustion on melee"] = &WarlockAiObjectContextInternal::curse_of_exhaustion_on_melee;
         creators["warlock kite"] = &WarlockAiObjectContextInternal::warlock_kite;
         creators["curse of tongues on pvp caster"] = &WarlockAiObjectContextInternal::curse_of_tongues_on_pvp_caster;
@@ -396,6 +403,14 @@ private:
     static Action* howl_of_terror(PlayerbotAI* botAI) { return new CastHowlOfTerrorAction(botAI); }
     static Action* death_coil_on_melee(PlayerbotAI* botAI) { return new CastDeathCoilOnMeleeAction(botAI); }
     static Action* fear_on_melee(PlayerbotAI* botAI) { return new CastFearOnMeleeAction(botAI); }
+    static Action* fear_on_pvp_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "fear on pvp healer", "fear", WarlockPvpFearHealerOptions());
+    }
+    static Action* unstable_affliction_on_pvp_fear(PlayerbotAI* botAI)
+    {
+        return new CastUnstableAfflictionOnPvpFearAction(botAI);
+    }
     static Action* curse_of_exhaustion_on_melee(PlayerbotAI* botAI) { return new CastCurseOfExhaustionOnMeleeAction(botAI); }
     static Action* warlock_kite(PlayerbotAI* botAI) { return new WarlockKiteAction(botAI); }
     static Action* curse_of_tongues_on_pvp_caster(PlayerbotAI* botAI)

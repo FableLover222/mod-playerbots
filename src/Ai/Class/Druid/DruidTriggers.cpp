@@ -9,6 +9,7 @@
 #include "DynamicObject.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpCcTarget.h"
 #include "PvpPeel.h"
 #include "PvpUtils.h"
 #include "ServerFacade.h"
@@ -340,44 +341,12 @@ Unit* FindPvpCycloneTarget(PlayerbotAI* botAI)
     if (!spellId || bot->HasSpellCooldown(spellId))
         return nullptr;
 
-    Unit* killTarget = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
-    std::vector<Player*> const members = ai::pvp::GroupMembersInRange(bot, ai::pvp::CURE_HOLD_RANGE, true);
-
-    auto cycloneable = [botAI, bot, killTarget](Player* enemy)
-    {
-        return enemy != killTarget && !ai::pvp::IsHardControlled(enemy) && !ai::pvp::IsStealthed(enemy) &&
-               !ai::pvp::HasTeamBreakableControl(bot, enemy) && !ai::pvp::IsTeamBurstTarget(bot, enemy) &&
-               ai::pvp::CanPeelWith(botAI, enemy, "cyclone");
-    };
-
-    // First the off-target melee: an enemy melee player beating on one of our members while we burst someone else.
-    Player* target = ai::pvp::FindEnemyPlayerInRange(
-        bot, enemies, PVP_CYCLONE_RANGE,
-        [&](Player* enemy)
-        {
-            Unit* victim = enemy->GetVictim();
-            if (!victim || !PlayerbotAI::IsMelee(enemy, true) ||
-                std::find(members.begin(), members.end(), victim) == members.end())
-                return false;
-
-            return cycloneable(enemy);
-        });
-    if (target)
-        return target;
-
-    // Then the enemy healer nobody on our side is aiming at (a 6 s heal break).
-    return ai::pvp::FindEnemyPlayerInRange(bot, enemies, PVP_CYCLONE_RANGE,
-                                           [&](Player* enemy)
-                                           {
-                                               if (!PlayerbotAI::IsHeal(enemy, true))
-                                                   return false;
-
-                                               for (Player* member : members)
-                                                   if (ai::pvp::IsTargeting(member, enemy))
-                                                       return false;
-
-                                               return cycloneable(enemy);
-                                           });
+    // The shared PvP CC pick (PvpCcTarget.h): the enemy healer first, then the melee on our healer / the druid / any
+    // member - never our kill or burst target, not already controlled, DR and immunity aware.
+    ai::pvp::PvpCcOptions options;
+    options.maxRange = PVP_CYCLONE_RANGE;
+    options.peelAnyMember = true;
+    Unit* target = ai::pvp::FindPvpCcTarget(botAI, "cyclone", options);
+    return target && !ai::pvp::IsStealthed(target) ? target : nullptr;
 }
 // ---- end caster comp fixes ------------------------------------------------------------------------------------------

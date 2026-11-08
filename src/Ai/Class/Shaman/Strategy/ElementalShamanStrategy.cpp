@@ -26,6 +26,10 @@ void ElementalShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     GenericShamanStrategy::InitTriggers(triggers);
 
+    // PvP Hex from the shared finder: the enemy healer, else the melee on our healer / the shaman (DR, immunity,
+    // team-control aware). Above the nukes, below interrupts and the defensive totems.
+    triggers.push_back(new TriggerNode("pvp hex", { NextAction("hex on pvp cc", 31.0f) }));
+
     // Totem Triggers
     triggers.push_back(
         new TriggerNode(

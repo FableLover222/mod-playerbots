@@ -102,6 +102,9 @@ public:
         creators["pvp ice barrier"] = &MageTriggerFactoryInternal::pvp_ice_barrier;
         creators["pvp slow chaser"] = &MageTriggerFactoryInternal::pvp_slow_chaser;
         creators["pvp arcane presence of mind"] = &MageTriggerFactoryInternal::pvp_arcane_presence_of_mind;
+        creators["pvp polymorph"] = &MageTriggerFactoryInternal::pvp_polymorph;
+        creators["pvp presence of mind polymorph"] = &MageTriggerFactoryInternal::pvp_presence_of_mind_polymorph;
+        creators["pvp instant polymorph"] = &MageTriggerFactoryInternal::pvp_instant_polymorph;
         creators["polymorph"] = &MageTriggerFactoryInternal::polymorph;
         creators["spellsteal"] = &MageTriggerFactoryInternal::spellsteal;
         creators["hot streak"] = &MageTriggerFactoryInternal::hot_streak;
@@ -167,6 +170,15 @@ private:
     static Trigger* pvp_ice_barrier(PlayerbotAI* botAI) { return new IceBarrierPvpTrigger(botAI); }
     static Trigger* pvp_slow_chaser(PlayerbotAI* botAI) { return new MageSlowPvpTrigger(botAI); }
     static Trigger* pvp_arcane_presence_of_mind(PlayerbotAI* botAI) { return new ArcanePresenceOfMindPvpTrigger(botAI); }
+    static Trigger* pvp_polymorph(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp polymorph", "polymorph", MagePvpPolymorphOptions());
+    }
+    static Trigger* pvp_presence_of_mind_polymorph(PlayerbotAI* botAI)
+    {
+        return new PvpPresenceOfMindPolymorphTrigger(botAI);
+    }
+    static Trigger* pvp_instant_polymorph(PlayerbotAI* botAI) { return new PvpInstantPolymorphTrigger(botAI); }
     static Trigger* polymorph(PlayerbotAI* botAI) { return new PolymorphTrigger(botAI); }
     static Trigger* spellsteal(PlayerbotAI* botAI) { return new SpellstealTrigger(botAI); }
     static Trigger* living_bomb(PlayerbotAI* botAI) { return new LivingBombTrigger(botAI); }
@@ -237,6 +249,7 @@ public:
         creators["combustion"] = &MageAiObjectContextInternal::combustion;
         creators["ice block"] = &MageAiObjectContextInternal::ice_block;
         creators["polymorph"] = &MageAiObjectContextInternal::polymorph;
+        creators["polymorph on pvp cc"] = &MageAiObjectContextInternal::polymorph_on_pvp_cc;
         creators["spellsteal"] = &MageAiObjectContextInternal::spellsteal;
         creators["living bomb"] = &MageAiObjectContextInternal::living_bomb;
         creators["living bomb on attackers"] = &MageAiObjectContextInternal::living_bomb_on_attackers;
@@ -308,6 +321,10 @@ private:
     static Action* combustion(PlayerbotAI* botAI) { return new CastCombustionAction(botAI); }
     static Action* ice_block(PlayerbotAI* botAI) { return new CastIceBlockAction(botAI); }
     static Action* polymorph(PlayerbotAI* botAI) { return new CastPolymorphAction(botAI); }
+    static Action* polymorph_on_pvp_cc(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "polymorph on pvp cc", "polymorph", MagePvpPolymorphOptions());
+    }
     static Action* spellsteal(PlayerbotAI* botAI) { return new CastSpellstealAction(botAI); }
     static Action* living_bomb(PlayerbotAI* botAI) { return new CastLivingBombAction(botAI); }
     static Action* living_bomb_on_attackers(PlayerbotAI* botAI) { return new CastLivingBombOnAttackersAction(botAI); }

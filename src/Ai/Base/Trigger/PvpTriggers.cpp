@@ -13,6 +13,7 @@
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
 #include "PvpUtils.h"
+#include "GenericBuffUtils.h"
 #include "PvpValues.h"
 #include "ServerFacade.h"
 #include "SpellMgr.h"
@@ -536,3 +537,19 @@ bool PvpEnemyTotemTrigger::IsActive()
 }
 
 bool PvpDecoyTargetTrigger::IsActive() { return FindPvpDecoyRetarget(botAI) != nullptr; }
+
+bool PvpStoneformBurstTrigger::IsActive()
+{
+    constexpr uint32 SPELL_STONEFORM = 20594;
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !bot->HasSpell(SPELL_STONEFORM) || bot->HasAura(SPELL_STONEFORM) ||
+        ai::spell::HasSpellOrCategoryCooldown(bot, SPELL_STONEFORM))
+        return false;
+
+    float const health = bot->GetHealthPct();
+    if (health >= 70.0f)
+        return false;
+
+    uint8 const aiming = ai::pvp::CountEnemiesTargeting(bot, bot, AI_VALUE(GuidVector, "nearest enemy players"));
+    return (aiming >= 2) || (aiming >= 1 && health < 50.0f);
+}

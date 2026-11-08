@@ -119,6 +119,11 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("spellsteal", { NextAction("spellsteal", 40.0f) }));
     triggers.push_back(new TriggerNode("counterspell on enemy healer", { NextAction("counterspell on enemy healer", 40.0f) }));
     triggers.push_back(new TriggerNode("counterspell", { NextAction("counterspell", 40.0f) }));
+
+    // PvP Polymorph from the shared finder (enemy healer first, then the melee on our healer / the mage; DR, immunity,
+    // team-control aware): above the rotation, below interrupts. With Presence of Mind up it goes first (instant).
+    triggers.push_back(new TriggerNode("pvp polymorph", { NextAction("polymorph on pvp cc", 30.5f) }));
+    triggers.push_back(new TriggerNode("pvp instant polymorph", { NextAction("polymorph on pvp cc", 45.0f) }));
 }
 
 void MageCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

@@ -64,4 +64,6 @@ void ArcaneMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // PvP only: Presence of Mind inside Arcane Power (boost strategy, 29) for one more instant Arcane Blast.
     triggers.push_back(new TriggerNode("pvp arcane presence of mind", { NextAction("presence of mind", 29.5f) }));
+    // PvP: Presence of Mind -> instant Polymorph on the shared PvP CC target (the enemy healer first).
+    triggers.push_back(new TriggerNode("pvp presence of mind polymorph", { NextAction("presence of mind", 31.0f) }));
 }

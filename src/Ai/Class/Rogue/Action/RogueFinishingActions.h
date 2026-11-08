@@ -8,6 +8,8 @@
 #define PLAYERBOTS_ROGUEFINISHINGACTIONS_H
 
 #include "GenericSpellActions.h"
+#include "PlayerbotAI.h"
+#include "SpellAuras.h"
 
 class PlayerbotAI;
 
@@ -21,6 +23,20 @@ class CastSliceAndDiceAction : public CastMeleeSpellAction
 {
 public:
     CastSliceAndDiceAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "slice and dice") {}
+
+    // Never refresh Slice and Dice with more than 6 s left: the combo points go to a damage finisher (not for legacy
+    // bots).
+    bool isUseful() override
+    {
+        if (!botAI->IsLegacyPvp())
+        {
+            Aura* aura = botAI->GetAura("slice and dice", bot, true);
+            if (aura && (aura->GetDuration() < 0 || aura->GetDuration() > 6 * IN_MILLISECONDS))
+                return false;
+        }
+
+        return CastMeleeSpellAction::isUseful();
+    }
 };
 
 class CastExposeArmorAction : public CastDebuffSpellAction

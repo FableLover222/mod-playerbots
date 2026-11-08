@@ -17,6 +17,10 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     GenericShamanStrategy::InitTriggers(triggers);
 
+    // PvP Hex from the shared finder (healer, else the melee on our healer / the shaman), only while nobody in range
+    // is below 60%: below every heal node.
+    triggers.push_back(new TriggerNode("pvp resto hex", { NextAction("hex on pvp cc resto", 14.5f) }));
+
     // Totem Triggers
     triggers.push_back(new TriggerNode("call of the elements", { NextAction("call of the elements", 60.0f) }));
     triggers.push_back(new TriggerNode("low health", { NextAction("stoneclaw totem", 40.0f) }));

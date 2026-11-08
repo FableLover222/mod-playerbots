@@ -74,6 +74,10 @@ void GenericWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // slowed or controlled instead of hard casting Shadow Bolt in melee.
     triggers.push_back(new TriggerNode("warlock melee pressure", { NextAction("death coil on melee", 59.5f) }));
     triggers.push_back(new TriggerNode("warlock fear melee", { NextAction("fear on melee", 57.0f) }));
+    // PvP CC on the enemy healer (shared finder: not our kill / burst target, not controlled, DR / Fear Ward / Tremor
+    // aware). Affliction puts Unstable Affliction on him first (dispel backlash protects the fear).
+    triggers.push_back(new TriggerNode("pvp fear healer", { NextAction("unstable affliction on pvp fear", 32.5f),
+                                                            NextAction("fear on pvp healer", 32.0f) }));
     // Caster comp fixes: peel the melee running at the warlock before it connects (median first Howl / Death Coil was
     // 32 s in the 5v5 telemetry): Howl of Terror once it is inside 9 yd, Death Coil while Howl is on cooldown.
     triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("howl of terror on closing melee", 41.0f),

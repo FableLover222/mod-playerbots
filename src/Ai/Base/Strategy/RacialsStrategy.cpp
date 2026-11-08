@@ -76,6 +76,9 @@ void RacialsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     {
         triggers.push_back(new TriggerNode(
             "poison disease bleed", { NextAction("stoneform", ACTION_DISPEL) }));
+        // PvP (not legacy): physical burst on the dwarf (two+ enemy players on it under 70%, one under 50%).
+        triggers.push_back(new TriggerNode(
+            "pvp stoneform burst", { NextAction("stoneform", ACTION_EMERGENCY + 0.3f) }));
     }
 
     if (bot->HasSpell(SPELL_ESCAPE_ARTIST))

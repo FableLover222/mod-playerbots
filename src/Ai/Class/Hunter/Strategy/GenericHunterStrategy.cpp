@@ -118,6 +118,18 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp pet control on melee", { NextAction("pet control on melee", 38.4f) }));
     triggers.push_back(new TriggerNode("pvp scatter shot on melee", { NextAction("scatter shot on melee", 38.2f) }));
     triggers.push_back(new TriggerNode("pvp hunter pet target", { NextAction("hunter pet attack pvp", 36.5f) }));
+
+    // PvP round 5 (HunterPvpCc.h, never for legacy bots). Critical with a melee on the hunter: Disengage first (61,
+    // above "pvp deterrence", which then waits for the melee to re-close). Frost Trap (Snake Trap when it is down) at
+    // the feet as a melee closes inside 8 yd, then Disengage over it - unless a Freezing Trap / Arrow is planned.
+    // Survival: Wyvern Sting from the shared PvP CC finder (enemy healer, else the melee on our healer / the hunter),
+    // Freezing Arrow on the stung player as the sting's damage-over-time ends.
+    triggers.push_back(new TriggerNode("pvp critical disengage", { NextAction("critical disengage", 61.0f) }));
+    triggers.push_back(new TriggerNode("pvp freezing arrow on stung", { NextAction("freezing arrow on stung", 45.0f) }));
+    triggers.push_back(new TriggerNode("pvp wyvern sting", { NextAction("wyvern sting on pvp cc", 43.5f) }));
+    triggers.push_back(new TriggerNode("pvp disengage over trap", { NextAction("disengage over trap", 40.8f) }));
+    triggers.push_back(new TriggerNode("pvp frost trap melee", { NextAction("frost trap at feet", 40.6f) }));
+    triggers.push_back(new TriggerNode("pvp snake trap melee", { NextAction("snake trap at feet", 40.4f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

@@ -10,6 +10,7 @@
 #include "CureTriggers.h"
 #include "GenericTriggers.h"
 #include "Playerbots.h"
+#include "PvpCcTarget.h"
 #include "SharedDefines.h"
 #include "Trigger.h"
 #include <unordered_set>
@@ -413,6 +414,41 @@ class EnemyTooCloseForSpellAndNoFirestarterStrategyTrigger : public TwoTriggers
 public:
     EnemyTooCloseForSpellAndNoFirestarterStrategyTrigger(PlayerbotAI* botAI)
         : TwoTriggers(botAI, "enemy too close for spell", "no firestarter strategy") {}
+};
+
+// ---- PvP Polymorph (shared finder, PvpCcTarget.h): enemy healer first, else the melee on our healer / the mage ----
+inline ai::pvp::PvpCcOptions MagePvpPolymorphOptions() { return ai::pvp::PvpCcOptions(); }
+
+// Arcane: Presence of Mind is ready and Polymorph has a PvP target -> PoM now, the Polymorph after it is instant.
+class PvpPresenceOfMindPolymorphTrigger : public Trigger
+{
+public:
+    PvpPresenceOfMindPolymorphTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp presence of mind polymorph") {}
+
+    bool IsActive() override
+    {
+        if (!botAI->HasSpell("presence of mind") || botAI->HasAura("presence of mind", bot))
+            return false;
+
+        uint32 const pomId = AI_VALUE2(uint32, "spell id", "presence of mind");
+        if (!pomId || bot->HasSpellCooldown(pomId))
+            return false;
+
+        return ai::pvp::FindPvpCcTarget(botAI, "polymorph", MagePvpPolymorphOptions()) != nullptr;
+    }
+};
+
+// Presence of Mind is up and Polymorph has a PvP target: the instant Polymorph goes before anything else eats PoM.
+class PvpInstantPolymorphTrigger : public Trigger
+{
+public:
+    PvpInstantPolymorphTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp instant polymorph") {}
+
+    bool IsActive() override
+    {
+        return botAI->HasAura("presence of mind", bot) &&
+               ai::pvp::FindPvpCcTarget(botAI, "polymorph", MagePvpPolymorphOptions()) != nullptr;
+    }
 };
 
 #endif

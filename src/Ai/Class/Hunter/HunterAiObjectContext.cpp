@@ -10,6 +10,7 @@
 #include "GenericHunterStrategy.h"
 #include "HunterActions.h"
 #include "HunterBuffStrategies.h"
+#include "HunterPvpCc.h"
 #include "HunterTriggers.h"
 #include "MarksmanshipHunterStrategy.h"
 #include "NamedObjectContext.h"
@@ -111,6 +112,12 @@ public:
         creators["pvp deterrence"] = &HunterTriggerFactoryInternal::pvp_deterrence;
         creators["pvp readiness"] = &HunterTriggerFactoryInternal::pvp_readiness;
         creators["pvp feign death stand up"] = &HunterTriggerFactoryInternal::pvp_feign_death_stand_up;
+        creators["pvp wyvern sting"] = &HunterTriggerFactoryInternal::pvp_wyvern_sting;
+        creators["pvp freezing arrow on stung"] = &HunterTriggerFactoryInternal::pvp_freezing_arrow_on_stung;
+        creators["pvp frost trap melee"] = &HunterTriggerFactoryInternal::pvp_frost_trap_melee;
+        creators["pvp snake trap melee"] = &HunterTriggerFactoryInternal::pvp_snake_trap_melee;
+        creators["pvp disengage over trap"] = &HunterTriggerFactoryInternal::pvp_disengage_over_trap;
+        creators["pvp critical disengage"] = &HunterTriggerFactoryInternal::pvp_critical_disengage;
     }
 
 private:
@@ -167,6 +174,27 @@ private:
     static Trigger* pvp_deterrence(PlayerbotAI* botAI) { return new DeterrencePvpTrigger(botAI); }
     static Trigger* pvp_readiness(PlayerbotAI* botAI) { return new ReadinessPvpTrigger(botAI); }
     static Trigger* pvp_feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpPvpTrigger(botAI); }
+    static Trigger* pvp_wyvern_sting(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp wyvern sting", "wyvern sting", HunterPvpWyvernStingOptions());
+    }
+    static Trigger* pvp_freezing_arrow_on_stung(PlayerbotAI* botAI) { return new PvpFreezingArrowOnStungTrigger(botAI); }
+    static Trigger* pvp_frost_trap_melee(PlayerbotAI* botAI)
+    {
+        return new PvpTrapAtFeetTrigger(botAI, "pvp frost trap melee", false);
+    }
+    static Trigger* pvp_snake_trap_melee(PlayerbotAI* botAI)
+    {
+        return new PvpTrapAtFeetTrigger(botAI, "pvp snake trap melee", true);
+    }
+    static Trigger* pvp_disengage_over_trap(PlayerbotAI* botAI)
+    {
+        return new PvpHunterDisengageTrigger(botAI, "pvp disengage over trap", false);
+    }
+    static Trigger* pvp_critical_disengage(PlayerbotAI* botAI)
+    {
+        return new PvpHunterDisengageTrigger(botAI, "pvp critical disengage", true);
+    }
 };
 
 class HunterAiObjectContextInternal : public NamedObjectContext<Action>
@@ -239,6 +267,12 @@ public:
         creators["hunter pet attack pvp"] = &HunterAiObjectContextInternal::hunter_pet_attack_pvp;
         creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
         creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
+        creators["wyvern sting on pvp cc"] = &HunterAiObjectContextInternal::wyvern_sting_on_pvp_cc;
+        creators["freezing arrow on stung"] = &HunterAiObjectContextInternal::freezing_arrow_on_stung;
+        creators["frost trap at feet"] = &HunterAiObjectContextInternal::frost_trap_at_feet;
+        creators["snake trap at feet"] = &HunterAiObjectContextInternal::snake_trap_at_feet;
+        creators["disengage over trap"] = &HunterAiObjectContextInternal::disengage_over_trap;
+        creators["critical disengage"] = &HunterAiObjectContextInternal::critical_disengage;
         creators["viper sting on healer"] = &HunterAiObjectContextInternal::viper_sting_on_healer;
         creators["wing clip on melee"] = &HunterAiObjectContextInternal::wing_clip_on_melee;
         creators["disengage from melee"] = &HunterAiObjectContextInternal::disengage_from_melee;
@@ -313,6 +347,27 @@ private:
     static Action* hunter_pet_attack_pvp(PlayerbotAI* botAI) { return new HunterPetAttackPvpAction(botAI); }
     static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
     static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
+    static Action* wyvern_sting_on_pvp_cc(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "wyvern sting on pvp cc", "wyvern sting", HunterPvpWyvernStingOptions());
+    }
+    static Action* freezing_arrow_on_stung(PlayerbotAI* botAI) { return new CastFreezingArrowOnStungAction(botAI); }
+    static Action* frost_trap_at_feet(PlayerbotAI* botAI)
+    {
+        return new CastTrapAtFeetAction(botAI, "frost trap at feet", "frost trap", false);
+    }
+    static Action* snake_trap_at_feet(PlayerbotAI* botAI)
+    {
+        return new CastTrapAtFeetAction(botAI, "snake trap at feet", "snake trap", true);
+    }
+    static Action* disengage_over_trap(PlayerbotAI* botAI)
+    {
+        return new CastPvpHunterDisengageAction(botAI, "disengage over trap");
+    }
+    static Action* critical_disengage(PlayerbotAI* botAI)
+    {
+        return new CastPvpHunterDisengageAction(botAI, "critical disengage");
+    }
     static Action* viper_sting_on_healer(PlayerbotAI* botAI) { return new CastViperStingOnHealerAction(botAI); }
     static Action* wing_clip_on_melee(PlayerbotAI* botAI) { return new CastWingClipOnMeleeAction(botAI); }
     static Action* disengage_from_melee(PlayerbotAI* botAI) { return new CastDisengageFromMeleeAction(botAI); }

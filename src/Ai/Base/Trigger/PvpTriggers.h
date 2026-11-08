@@ -209,4 +209,14 @@ public:
     bool IsActive() override;
 };
 
+// Dwarf in PvP (not legacy): Stoneform (armor +10%, physical burst) when two+ enemy players aim at the bot below 70%, or
+// one below 50%. Bleeds / poisons / diseases are the racials strategy's "poison disease bleed" node.
+class PvpStoneformBurstTrigger : public Trigger
+{
+public:
+    PvpStoneformBurstTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp stoneform burst") {}
+
+    bool IsActive() override;
+};
+
 #endif

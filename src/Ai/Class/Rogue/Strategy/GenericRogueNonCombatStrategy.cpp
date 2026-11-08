@@ -49,4 +49,8 @@ void GenericRogueNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& trig
                         { NextAction("use deadly poison on off hand", ACTION_HIGH - 1) }));
 
     triggers.push_back(new TriggerNode("often", { NextAction("unstealth", 30.0f) }));
+
+    // PvP: Sap the enemy healer from stealth before combat (walks up to him), or a stealthed enemy in reach; above the
+    // periodic unstealth.
+    triggers.push_back(new TriggerNode("pvp sap", { NextAction("sap on pvp target", 35.0f) }));
 }
