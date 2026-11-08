@@ -73,6 +73,25 @@ void ShadowPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Caster comp fixes: Psychic Horror on the melee running at the priest (Scream first once it is inside 7 yd).
     triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("psychic horror on closing melee", 40.5f) }));
     triggers.push_back(new TriggerNode("pvp dispersion controlled", { NextAction("dispersion", ACTION_EMERGENCY - 5) }));
+
+    // v47 Icy Veins audit (PvP only, not legacy):
+    // - Power Word: Shield on the member enemy players are hitting (Disc's finder, Weakened Soul aware).
+    triggers.push_back(new TriggerNode("pvp shield pressured member",
+                                       { NextAction("power word: shield on pressured", ACTION_HIGH + 4.5f) }));
+    // - A member below 30% that no healer of ours can save: drop Shadowform, Flash Heal.
+    triggers.push_back(new TriggerNode("pvp shadow emergency heal",
+                                       { NextAction("remove shadowform", ACTION_CRITICAL_HEAL + 2),
+                                         NextAction("flash heal on pvp critical", ACTION_CRITICAL_HEAL + 1) }));
+    // - Planned lockout of the enemy healer while our kill target is below 35%: Silence, then Psychic Horror.
+    triggers.push_back(new TriggerNode("pvp healer lockout silence",
+                                       { NextAction("silence on pvp lockout healer", ACTION_INTERRUPT - 0.5f) }));
+    triggers.push_back(new TriggerNode("pvp healer lockout psychic horror",
+                                       { NextAction("psychic horror on pvp lockout healer", ACTION_INTERRUPT - 1) }));
+    // - Shadow Word: Death 0.1-0.8 s before a Polymorph / Fear / Hex lands: the 1 s backlash tick breaks it.
+    triggers.push_back(new TriggerNode("pvp shadow word death cc break",
+                                       { NextAction("shadow word: death cc break", ACTION_EMERGENCY - 2) }));
+    // - Improved Shadowform: Fade off a snare / root with a melee on the priest.
+    triggers.push_back(new TriggerNode("pvp fade snare", { NextAction("fade snare", ACTION_MOVE + 6) }));
 }
 
 void ShadowPriestAoeStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

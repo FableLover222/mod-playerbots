@@ -111,14 +111,14 @@ class HeroismTrigger : public BoostTrigger
 {
 public:
     HeroismTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "heroism") {}
-    bool IsActive() override { return BoostTrigger::IsActive() && !botAI->HasAura("exhaustion", bot); }
+    bool IsActive() override;  // v47: also waits for the PvP burst window
 };
 
 class BloodlustTrigger : public BoostTrigger
 {
 public:
     BloodlustTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "bloodlust") {}
-    bool IsActive() override { return BoostTrigger::IsActive() && !botAI->HasAura("sated", bot); }
+    bool IsActive() override;  // v47: also waits for the PvP burst window
 };
 
 class ShamanNaturesSwiftnessActiveTrigger : public HasAuraTrigger
@@ -129,6 +129,9 @@ public:
 };
 
 CC_TRIGGER(ShamanHexTrigger, "hex");
+
+// v47 PvP: Flame Shock on the kill target, Lava Burst and Elemental Mastery ready, burst window open.
+bool IsPvpElementalMasteryReady(PlayerbotAI* botAI);
 
 class ElementalMasteryTrigger : public BuffTrigger
 {
@@ -640,5 +643,28 @@ inline ai::pvp::PvpCcOptions ShamanPvpHexOptions(bool healer)
     return options;
 }
 // ---- end PvP Hex ----------------------------------------------------------------------------------------------------
+
+// ---- v47 Icy Veins audit, Elemental (PvP only, not legacy) ---------------------------------------------------
+
+// Elemental Mastery just used (its 15 s haste buff is up) and Lava Burst on cooldown: Frost Shock the kill target while
+// the instant Lava Burst is in flight.
+class PvpElementalFrostShockFollowUpTrigger : public Trigger
+{
+public:
+    PvpElementalFrostShockFollowUpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp elemental frost shock follow-up") {}
+
+    bool IsActive() override;
+};
+
+// Elemental below 40% with no enemy melee player on it -> Lesser Healing Wave on itself (above 30% only while no
+// healer of ours is able to heal it).
+class PvpElementalSelfHealTrigger : public Trigger
+{
+public:
+    PvpElementalSelfHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp elemental self heal") {}
+
+    bool IsActive() override;
+};
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
 
 #endif

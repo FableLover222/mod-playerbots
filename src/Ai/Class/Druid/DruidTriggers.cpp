@@ -9,6 +9,7 @@
 #include "DynamicObject.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpBurst.h"
 #include "PvpCcTarget.h"
 #include "PvpPeel.h"
 #include "PvpUtils.h"
@@ -350,3 +351,47 @@ Unit* FindPvpCycloneTarget(PlayerbotAI* botAI)
     return target && !ai::pvp::IsStealthed(target) ? target : nullptr;
 }
 // ---- end caster comp fixes ------------------------------------------------------------------------------------------
+
+// ---- v47 Icy Veins audit (PvP only, not legacy) ------------------------------------------------------------------
+
+namespace
+{
+constexpr float STARFALL_RADIUS = 30.0f;
+constexpr int32 STARFALL_CONTROL_LANDING_MS = 1500;  // a control landing this soon would waste the Starfall
+}  // namespace
+
+bool StarfallTrigger::IsActive()
+{
+    if (!SpellNoCooldownTrigger::IsActive())
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    if (ai::pvp::ControlCastLandingMs(bot, enemies) <= STARFALL_CONTROL_LANDING_MS)
+        return false;
+
+    uint8 players = 0;
+    bool breakableControl = false;
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsInMap(bot) || !enemy->IsHostileTo(bot) ||
+            bot->GetDistance(enemy) > STARFALL_RADIUS)
+            continue;
+
+        ++players;
+        if (ai::pvp::HasTeamBreakableControl(bot, enemy) ||
+            (enemy->GetPet() && ai::pvp::HasTeamBreakableControl(bot, enemy->GetPet())))
+            breakableControl = true;
+    }
+
+    if (players < 2 && (players == 0 || breakableControl))
+        return false;
+
+    return ai::pvp::BurstWindowOpen(botAI);
+}
+
+bool ForceOfNatureTrigger::IsActive() { return BoostTrigger::IsActive() && ai::pvp::BurstWindowOpen(botAI); }
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------

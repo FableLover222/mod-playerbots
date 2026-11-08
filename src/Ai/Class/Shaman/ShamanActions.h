@@ -312,6 +312,8 @@ class CastThunderstormAction : public CastSpellAction
 public:
     CastThunderstormAction(PlayerbotAI* botAI) :
         CastSpellAction(botAI, "thunderstorm") {}
+    // v47 PvP (not legacy): only to knock back an enemy melee player within 10 yd, never for mana.
+    bool isUseful() override;
 };
 
 class CastLavaBurstAction : public CastSpellAction
@@ -748,6 +750,15 @@ public:
     std::string const getName() override { return "purge on pvp target"; }
     Unit* GetTarget() override;
     bool isUseful() override;
+};
+
+// v47: Frost Shock on the current target (the stock "frost shock" picks the "snare target").
+class CastFrostShockOnTargetAction : public CastSpellAction
+{
+public:
+    CastFrostShockOnTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "frost shock") {}
+
+    std::string const getName() override { return "frost shock on target"; }
 };
 
 class CastFrostShockOnPvpMeleeAction : public CastSpellAction

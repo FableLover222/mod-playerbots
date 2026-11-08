@@ -401,6 +401,8 @@ class CastBestialWrathAction : public CastBuffUsableWhileControlledAction
 public:
     CastBestialWrathAction(PlayerbotAI* botAI) :
         CastBuffUsableWhileControlledAction(botAI, "bestial wrath") {}
+    // v47: in PvP held for the burst window (ai::pvp::BurstWindowOpen); never held as a CC break.
+    bool isUseful() override;
     std::string const GetTargetName() override
     {
         return "pet target";

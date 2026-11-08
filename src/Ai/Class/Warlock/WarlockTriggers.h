@@ -306,6 +306,9 @@ bool WarlockPvpKillTargetNeedsDots(PlayerbotAI* botAI);
 // PvP: `target` carries this warlock's Curse of Exhaustion (put on a melee to kite it); Curse of Agony must not
 // overwrite it (one curse per warlock per target).
 bool WarlockPvpKeepsExhaustion(PlayerbotAI* botAI, Unit* target);
+// v47 PvP (not legacy): an Affliction warlock (Unstable Affliction) with a caster DPS partner within 40 yd puts Curse
+// of the Elements on the kill target `target` (an enemy player) instead of Curse of Agony.
+bool WarlockPvpWantsElements(PlayerbotAI* botAI, Unit* target);
 // PvP targets shared by the triggers and actions below (nullptr = nothing to do).
 Unit* FindWarlockDeathCoilMeleeTarget(PlayerbotAI* botAI);
 Unit* FindWarlockFearMeleeTarget(PlayerbotAI* botAI);
@@ -370,7 +373,11 @@ class CurseOfAgonyTrigger : public DebuffTrigger
 {
 public:
     CurseOfAgonyTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "curse of agony", 1, true, 0.5f) {}
-    bool IsActive() override { return BuffTrigger::IsActive() && !WarlockPvpKeepsExhaustion(botAI, GetTarget()); }
+    bool IsActive() override
+    {
+        return BuffTrigger::IsActive() && !WarlockPvpKeepsExhaustion(botAI, GetTarget()) &&
+               !WarlockPvpWantsElements(botAI, GetTarget());
+    }
 };
 
 class CurseOfAgonyOnAttackerTrigger : public DebuffOnAttackerTrigger
@@ -389,6 +396,18 @@ class CurseOfTheElementsTrigger : public DebuffTrigger
 public:
     CurseOfTheElementsTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "curse of the elements", 1, true, 0.5f) {}
     bool IsActive() override;
+};
+
+// v47 PvP: Curse of the Elements on the kill target (WarlockPvpWantsElements).
+class PvpCurseOfTheElementsTrigger : public CurseOfTheElementsTrigger
+{
+public:
+    PvpCurseOfTheElementsTrigger(PlayerbotAI* botAI) : CurseOfTheElementsTrigger(botAI) {}
+
+    bool IsActive() override
+    {
+        return WarlockPvpWantsElements(botAI, GetTarget()) && CurseOfTheElementsTrigger::IsActive();
+    }
 };
 
 class CurseOfDoomTrigger : public DebuffTrigger

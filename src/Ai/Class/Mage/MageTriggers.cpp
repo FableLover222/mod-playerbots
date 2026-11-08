@@ -14,6 +14,7 @@
 #include "SpellAuraEffects.h"
 #include "TargetValue.h"
 #include "Value.h"
+#include "PvpBurst.h"
 #include "PvpUtils.h"
 #include <algorithm>
 
@@ -294,3 +295,37 @@ bool ArcanePresenceOfMindPvpTrigger::IsActive()
     Unit* target = AI_VALUE(Unit*, "current target");
     return target && target->IsAlive() && target->IsPlayer();
 }
+
+// ---- v47 Icy Veins audit (PvP only, not legacy) ------------------------------------------------------------------
+
+bool IcyVeinsTrigger::IsActive() { return BoostTrigger::IsActive() && ai::pvp::BurstWindowOpen(botAI); }
+
+bool ArcanePowerTrigger::IsActive() { return BoostTrigger::IsActive() && ai::pvp::BurstWindowOpen(botAI); }
+
+bool PvpIceArmorTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !(bot->InArena() || bot->InBattleground() || ai::pvp::IsInPvpCombat(bot)) ||
+        !botAI->HasSpell("ice armor") || botAI->HasAura("ice armor", bot))
+        return false;
+
+    // Mid-fight only while nobody is on the mage: the armor swap costs a global cooldown.
+    if (bot->IsInCombat() && (ai::pvp::FindEnemyPlayerOnBot(bot, 30.0f) || bot->GetHealthPct() < 70.0f))
+        return false;
+
+    uint8 melee = 0;
+    uint8 others = 0;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "nearest enemy players"))
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsInMap(bot) || !enemy->IsHostileTo(bot))
+            continue;
+
+        if (PlayerbotAI::IsMelee(enemy, true))
+            ++melee;
+        else
+            ++others;
+    }
+
+    return melee >= 2 || (melee && !others);
+}
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------

@@ -111,4 +111,11 @@ void ElementalShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Caster comp fixes: peel the melee running at the shaman before it connects (Earthbind under it, or Frost Shock).
     triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("earthbind totem on closing melee", 41.0f),
                                                               NextAction("frost shock on closing melee", 40.5f) }));
+
+    // v47 Icy Veins audit (PvP only, not legacy). Thunderstorm (19) only knocks back a melee within 10 yd (the action
+    // gates it, the "high mana" node included); Elemental Mastery waits for Flame Shock + a ready Lava Burst and the
+    // burst window, Frost Shock follows the instant Lava Burst; Lesser Healing Wave on itself with no melee on it.
+    triggers.push_back(
+        new TriggerNode("pvp elemental frost shock follow-up", { NextAction("frost shock on target", 5.6f) }));
+    triggers.push_back(new TriggerNode("pvp elemental self heal", { NextAction("lesser healing wave", 24.0f) }));
 }

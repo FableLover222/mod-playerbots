@@ -169,6 +169,17 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp shaman focused",
         "pvp shaman focused swiftness",
         "pvp shaman self earth shield",
+        // v47 Icy Veins audit
+        "pvp curse of the elements",
+        "pvp elemental frost shock follow-up",
+        "pvp elemental self heal",
+        "pvp fade snare",
+        "pvp healer lockout psychic horror",
+        "pvp healer lockout silence",
+        "pvp healer lockout silencing shot",
+        "pvp ice armor",
+        "pvp shadow emergency heal",
+        "pvp shadow word death cc break",
     };
     return names;
 }
@@ -270,6 +281,14 @@ std::unordered_set<std::string> const& PostV22Actions()
         "psychic horror on closing melee",
         "psychic scream on closing melee",
         "typhoon on closing melee",
+        // v47 Icy Veins audit
+        "fade snare",
+        "flash heal on pvp critical",
+        "frost shock on target",
+        "psychic horror on pvp lockout healer",
+        "shadow word: death cc break",
+        "silence on pvp lockout healer",
+        "silencing shot on pvp lockout healer",
     };
     return names;
 }

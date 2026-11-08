@@ -40,6 +40,28 @@ bool CastMassDispelOnImmuneAction::Execute(Event /*event*/)
     return botAI->CastSpell(spellId, target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
 }
 
+Unit* CastFlashHealOnPvpCriticalAction::GetTarget() { return FindPvpShadowEmergencyHealTarget(botAI); }
+
+Unit* CastShadowWordDeathCcBreakAction::GetTarget() { return FindPvpShadowWordDeathBreakTarget(botAI); }
+
+bool CastShadowWordDeathCcBreakAction::isPossible()
+{
+    // Channeling: CanCastSpell refuses outright; Execute drops the channel first.
+    if (!bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return CastSpellAction::isPossible();
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    return spellId && GetTarget() && !bot->HasSpellCooldown(spellId) && !bot->HasUnitState(UNIT_STATE_LOST_CONTROL);
+}
+
+bool CastShadowWordDeathCcBreakAction::Execute(Event event)
+{
+    if (bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+
+    return CastSpellAction::Execute(event);
+}
+
 bool CastRemoveShadowformAction::Execute(Event /*event*/)
 {
     botAI->RemoveAura("shadowform");

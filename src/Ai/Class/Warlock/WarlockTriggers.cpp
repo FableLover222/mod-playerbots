@@ -525,3 +525,22 @@ bool SoulLinkPvpTrigger::IsActive()
     Pet* pet = bot->GetPet();
     return pet && pet->IsAlive() && !botAI->HasAura("soul link", bot);
 }
+
+// ---- v47 Icy Veins audit (PvP only, not legacy) ------------------------------------------------------------------
+
+bool WarlockPvpWantsElements(PlayerbotAI* botAI, Unit* target)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !target || !target->IsPlayer() || !ai::pvp::IsInPvpCombat(bot) ||
+        !botAI->HasSpell("unstable affliction") || !botAI->HasSpell("curse of the elements") ||
+        target != botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get() ||
+        WarlockPvpKeepsExhaustion(botAI, target))
+        return false;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, 40.0f, false))
+        if (PlayerbotAI::IsCaster(member, true) && !PlayerbotAI::IsHeal(member, true))
+            return true;
+
+    return false;
+}
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------

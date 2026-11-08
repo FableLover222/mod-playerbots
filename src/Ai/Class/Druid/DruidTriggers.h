@@ -292,12 +292,16 @@ class StarfallTrigger : public SpellNoCooldownTrigger
 {
 public:
     StarfallTrigger(PlayerbotAI* botAI) : SpellNoCooldownTrigger(botAI, "starfall") {}
+    // v47 PvP (not legacy): 2+ enemy players within 30 yd, or 1 and none of them in our breakable control; not while a
+    // control cast on the druid is about to land; burst window open.
+    bool IsActive() override;
 };
 
 class ForceOfNatureTrigger : public BoostTrigger
 {
 public:
     ForceOfNatureTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "force of nature") {}
+    bool IsActive() override;  // v47: also waits for the PvP burst window
 };
 
 class MangleBearTrigger : public DebuffTrigger

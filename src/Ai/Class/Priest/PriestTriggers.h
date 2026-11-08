@@ -246,4 +246,41 @@ public:
 };
 // ---- end PvP round 3 ---------------------------------------------------------------------------------------------
 
+// ---- v47 Icy Veins audit, Shadow (PvP only, not legacy) -----------------------------------------------------------
+
+// A group member (the priest included) below 30% that no healer of ours can heal now (dead, controlled, silenced,
+// out of reach / line of sight): Shadow drops Shadowform and casts Flash Heal on it.
+Unit* FindPvpShadowEmergencyHealTarget(PlayerbotAI* botAI);
+// Enemy to hit with Shadow Word: Death right before a breakable control lands (current target first).
+Unit* FindPvpShadowWordDeathBreakTarget(PlayerbotAI* botAI);
+
+class PvpShadowEmergencyHealTrigger : public Trigger
+{
+public:
+    PvpShadowEmergencyHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shadow emergency heal") {}
+
+    bool IsActive() override { return FindPvpShadowEmergencyHealTarget(botAI) != nullptr; }
+};
+
+// A Polymorph / Fear / Hex / Seduction cast at the priest lands in 0.1-0.8 s: Shadow Word: Death now. Its backlash
+// (32409) is a one-tick periodic aura that ticks 1 s after the hit, i.e. after the control landed, and breaks it.
+class PvpShadowWordDeathCcBreakTrigger : public Trigger
+{
+public:
+    PvpShadowWordDeathCcBreakTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shadow word death cc break") {}
+
+    bool IsActive() override;
+};
+
+// Improved Shadowform: Fade in Shadowform removes movement impairing effects. Snared / rooted with an enemy melee
+// player within 10 yd -> Fade.
+class PvpFadeSnareTrigger : public Trigger
+{
+public:
+    PvpFadeSnareTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp fade snare") {}
+
+    bool IsActive() override;
+};
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
+
 #endif

@@ -129,6 +129,9 @@ bool ArenaPvpTrinketAction::Execute(Event /*event*/)
     // v46: also a control with more than 2 s left while the bot is bursted (two+ enemy players on it) or a partner is
     // below 40% (telemetry: 13 long CC episodes, the trinket ready in 5, used in none).
     bool matters = bot->GetHealthPct() < 50.0f || TrinketBurstOrPartnerLow(botAI, bot);
+    // v47 (not legacy): a Balance druid controlled while its Starfall runs trinkets to keep casting into it.
+    if (!matters && !botAI->IsLegacyPvp() && botAI->HasAura("starfall", bot))
+        matters = true;
     if (!matters)
     {
         for (auto const& itr : bg->GetPlayers())

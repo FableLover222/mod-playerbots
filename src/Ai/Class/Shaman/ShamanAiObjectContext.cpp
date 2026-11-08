@@ -173,6 +173,9 @@ public:
         creators["pvp shaman focused swiftness"] = &ShamanATriggerFactoryInternal::pvp_shaman_focused_swiftness;
         creators["pvp shaman self earth shield"] = &ShamanATriggerFactoryInternal::pvp_shaman_self_earth_shield;
         creators["pvp mana tide"] = &ShamanATriggerFactoryInternal::pvp_mana_tide;
+        creators["pvp elemental frost shock follow-up"] =
+            &ShamanATriggerFactoryInternal::pvp_elemental_frost_shock_follow_up;
+        creators["pvp elemental self heal"] = &ShamanATriggerFactoryInternal::pvp_elemental_self_heal;
         creators["pvp maelstrom heal"] = &ShamanATriggerFactoryInternal::pvp_maelstrom_heal;
         creators["pvp shamanistic rage"] = &ShamanATriggerFactoryInternal::pvp_shamanistic_rage;
         creators["maelstrom weapon 3"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_3;
@@ -277,6 +280,11 @@ private:
         return new PvpShamanSelfEarthShieldTrigger(botAI);
     }
     static Trigger* pvp_mana_tide(PlayerbotAI* botAI) { return new PvpManaTideTrigger(botAI); }
+    static Trigger* pvp_elemental_frost_shock_follow_up(PlayerbotAI* botAI)
+    {
+        return new PvpElementalFrostShockFollowUpTrigger(botAI);
+    }
+    static Trigger* pvp_elemental_self_heal(PlayerbotAI* botAI) { return new PvpElementalSelfHealTrigger(botAI); }
     static Trigger* pvp_maelstrom_heal(PlayerbotAI* botAI) { return new PvpMaelstromHealTrigger(botAI); }
     static Trigger* pvp_shamanistic_rage(PlayerbotAI* botAI) { return new PvpShamanisticRageTrigger(botAI); }
     static Trigger* flame_shock(PlayerbotAI* botAI) { return new FlameShockTrigger(botAI); }
@@ -376,6 +384,7 @@ public:
         creators["earth shield on pvp target"] = &ShamanAiObjectContextInternal::earth_shield_on_pvp_target;
         creators["purge on pvp target"] = &ShamanAiObjectContextInternal::purge_on_pvp_target;
         creators["frost shock on pvp melee"] = &ShamanAiObjectContextInternal::frost_shock_on_pvp_melee;
+        creators["frost shock on target"] = &ShamanAiObjectContextInternal::frost_shock_on_target;
         creators["earthbind totem on closing melee"] = &ShamanAiObjectContextInternal::earthbind_totem_on_closing_melee;
         creators["shamanistic rage"] = &ShamanAiObjectContextInternal::shamanistic_rage;
         creators["feral spirit"] = &ShamanAiObjectContextInternal::feral_spirit;
@@ -479,6 +488,7 @@ private:
     }
     static Action* purge_on_pvp_target(PlayerbotAI* botAI) { return new CastPurgeOnPvpTargetAction(botAI); }
     static Action* frost_shock_on_pvp_melee(PlayerbotAI* botAI) { return new CastFrostShockOnPvpMeleeAction(botAI); }
+    static Action* frost_shock_on_target(PlayerbotAI* botAI) { return new CastFrostShockOnTargetAction(botAI); }
     static Action* earthbind_totem_on_closing_melee(PlayerbotAI* botAI)
     {
         return new CastEarthbindTotemOnClosingMeleeAction(botAI);

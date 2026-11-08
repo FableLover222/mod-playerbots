@@ -121,6 +121,7 @@ public:
         creators["frost nova on target"] = &MageTriggerFactoryInternal::frost_nova_on_target;
         creators["frostbite on target"] = &MageTriggerFactoryInternal::frostbite_on_target;
         creators["no focus magic"] = &MageTriggerFactoryInternal::no_focus_magic;
+        creators["pvp ice armor"] = &MageTriggerFactoryInternal::pvp_ice_armor;
         creators["frostfire bolt"] = &MageTriggerFactoryInternal::frostfire_bolt;
         creators["firestarter"] = &MageTriggerFactoryInternal::firestarter;
         creators["improved scorch"] = &MageTriggerFactoryInternal::improved_scorch;
@@ -156,6 +157,7 @@ private:
     static Trigger* arcane_intellect_on_party(PlayerbotAI* botAI) { return new ArcaneIntellectOnPartyTrigger(botAI); }
     static Trigger* mage_armor(PlayerbotAI* botAI) { return new MageArmorTrigger(botAI); }
     static Trigger* molten_armor(PlayerbotAI* botAI) { return new MoltenArmorTrigger(botAI); }
+    static Trigger* pvp_ice_armor(PlayerbotAI* botAI) { return new PvpIceArmorTrigger(botAI); }
     static Trigger* remove_curse(PlayerbotAI* botAI) { return new RemoveCurseTrigger(botAI); }
     static Trigger* remove_curse_on_party(PlayerbotAI* botAI) { return new PartyMemberRemoveCurseTrigger(botAI); }
     static Trigger* remove_curse_cc_on_party(PlayerbotAI* botAI)

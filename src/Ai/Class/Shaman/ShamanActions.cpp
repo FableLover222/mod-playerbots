@@ -7,9 +7,16 @@
 #include "ShamanActions.h"
 #include "Action.h"
 #include "PlayerbotAI.h"
+#include "PvpBurst.h"
 #include "Playerbots.h"
 #include "ShamanTriggers.h"
 #include "TotemsShamanStrategy.h"
+
+namespace
+{
+constexpr float STONECLAW_MELEE_RANGE = 8.0f;
+constexpr float THUNDERSTORM_MELEE_RANGE = 10.0f;  // Thunderstorm radius
+}  // namespace
 
 bool CastTotemAction::isUseful()
 {
@@ -46,10 +53,27 @@ bool CastCleansingTotemAction::isUseful()
     return CastTotemAction::isUseful() && !AI_VALUE2(bool, "has totem", "mana tide totem");
 }
 
-// Will only cast Stoneclaw Totem if low on health and not in a group
+// Will only cast Stoneclaw Totem if low on health and not in a group; v47: in PvP (not legacy) also in a group while
+// an enemy melee player is on the shaman (it soaks hits and, glyphed, shields the shaman).
 bool CastStoneclawTotemAction::isUseful()
 {
-    return !bot->GetGroup();
+    if (!bot->GetGroup())
+        return true;
+
+    return !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && CastTotemAction::isUseful() &&
+           ai::pvp::FindEnemyPlayerOnBot(bot, STONECLAW_MELEE_RANGE) != nullptr;
+}
+
+bool CastThunderstormAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    return ai::pvp::FindEnemyMeleePlayerNear(bot, AI_VALUE(GuidVector, "nearest enemy players"),
+                                             THUNDERSTORM_MELEE_RANGE) != nullptr;
 }
 
 // Will only cast Lava Burst if Flame Shock is on the target

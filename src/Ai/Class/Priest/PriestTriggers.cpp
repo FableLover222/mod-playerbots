@@ -10,6 +10,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "PvpBurst.h"
 #include "PvpUtils.h"
 #include "TargetValue.h"
 
@@ -347,3 +348,106 @@ bool PvpDesperatePrayerTrigger::IsActive()
     GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
     return ai::pvp::CountEnemiesTargeting(bot, bot, enemies) > 0;
 }
+
+// ---- v47 Icy Veins audit, Shadow (PvP only, not legacy) -----------------------------------------------------------
+
+namespace
+{
+constexpr float SHADOW_EMERGENCY_HEAL_HEALTH = 30.0f;
+constexpr float SHADOW_EMERGENCY_HEAL_MIN_MANA = 10.0f;
+constexpr float FRIENDLY_HEALER_SEARCH_RANGE = 80.0f;  // our healer may stand far from the priest, near the member
+constexpr float SWD_BREAK_MIN_HEALTH = 30.0f;          // the backlash must not kill the priest
+constexpr float FADE_SNARE_MELEE_RANGE = 10.0f;
+constexpr uint32 IMPROVED_SHADOWFORM_R1 = 47569;
+constexpr uint32 IMPROVED_SHADOWFORM_R2 = 47570;
+}  // namespace
+
+Unit* FindPvpShadowEmergencyHealTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || PlayerbotAI::IsHeal(bot) ||
+        !botAI->HasSpell("flash heal") || ai::pvp::IsCastLockedOut(bot) ||
+        bot->GetPowerPct(POWER_MANA) < SHADOW_EMERGENCY_HEAL_MIN_MANA)
+        return nullptr;
+
+    Player* critical = nullptr;
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, PRIEST_HEAL_RANGE, true))
+    {
+        if (member->GetHealthPct() >= SHADOW_EMERGENCY_HEAL_HEALTH || ai::pvp::IsHealImmune(member) ||
+            (member != bot && !bot->IsWithinLOSInMap(member)))
+            continue;
+
+        if (!critical || member->GetHealthPct() < critical->GetHealthPct())
+            critical = member;
+    }
+
+    if (!critical)
+        return nullptr;
+
+    // A healer of ours that is alive and able takes it.
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, FRIENDLY_HEALER_SEARCH_RANGE, false))
+        if (PlayerbotAI::IsHeal(member, true) && !ai::pvp::IsCastLockedOut(member) &&
+            member->GetDistance(critical) <= PRIEST_HEAL_RANGE && (member == critical || member->IsWithinLOSInMap(critical)))
+            return nullptr;
+
+    return critical;
+}
+
+Unit* FindPvpShadowWordDeathBreakTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "shadow word: death")->Get();
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!info)
+        return nullptr;
+
+    float const range = info->GetMaxRange(false, bot);
+    auto usable = [bot, range](Unit* unit)
+    {
+        return unit && unit->IsAlive() && unit->IsInWorld() && unit->IsInMap(bot) && bot->IsValidAttackTarget(unit) &&
+               bot->GetDistance(unit) <= range && bot->IsWithinLOSInMap(unit) &&
+               !ai::pvp::IsImmuneToBotDamage(unit, true) && !ai::pvp::IsDamageImmuneTurtle(unit) &&
+               !ai::pvp::HasTeamBreakableControl(bot, unit);
+    };
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (usable(target))
+        return target;
+
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get())
+        if (Unit* enemy = botAI->GetUnit(guid); usable(enemy))
+            return enemy;
+
+    for (Unit* attacker : bot->getAttackers())
+        if (usable(attacker))
+            return attacker;
+
+    return nullptr;
+}
+
+bool PvpShadowWordDeathCcBreakTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        bot->GetHealthPct() < SWD_BREAK_MIN_HEALTH || !KnowsReadySpell(botAI, "shadow word: death"))
+        return false;
+
+    int32 const landing = ai::pvp::BreakableControlLandingMs(bot, AI_VALUE(GuidVector, "nearest enemy players"));
+    return landing >= ai::pvp::SWD_BREAK_MIN_MS && landing <= ai::pvp::SWD_BREAK_MAX_MS &&
+           FindPvpShadowWordDeathBreakTarget(botAI) != nullptr;
+}
+
+bool PvpFadeSnareTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !botAI->HasAura("shadowform", bot) ||
+        (!bot->HasAura(IMPROVED_SHADOWFORM_R1) && !bot->HasAura(IMPROVED_SHADOWFORM_R2)) ||
+        bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !KnowsReadySpell(botAI, "fade"))
+        return false;
+
+    if (!bot->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED) && !bot->HasRootAura())
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, FADE_SNARE_MELEE_RANGE) ||
+           ai::pvp::FindEnemyMeleePlayerNear(bot, AI_VALUE(GuidVector, "nearest enemy players"),
+                                             FADE_SNARE_MELEE_RANGE);
+}
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------

@@ -11,6 +11,7 @@
 #include "HunterTriggers.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpBurst.h"
 #include "PvpMovement.h"
 #include "PvpUtils.h"
 
@@ -300,4 +301,13 @@ bool FeignDeathStandUpAction::Execute(Event /*event*/)
     bot->RemoveAurasByType(SPELL_AURA_FEIGN_DEATH);
     bot->SetStandState(UNIT_STAND_STATE_STAND);
     return true;
+}
+
+bool CastBestialWrathAction::isUseful()
+{
+    if (!CastBuffUsableWhileControlledAction::isUseful())
+        return false;
+
+    // The Beast Within: Bestial Wrath breaks a stun / fear, so under control it is never held.
+    return bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || ai::pvp::BurstWindowOpen(botAI);
 }

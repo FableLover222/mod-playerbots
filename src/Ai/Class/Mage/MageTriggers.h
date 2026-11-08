@@ -45,6 +45,16 @@ public:
     bool IsActive() override;
 };
 
+// v47 PvP (not legacy; arenas and battlegrounds out of combat too): a melee-heavy enemy side (2+ melee players, or only
+// melee in sight) and no Ice Armor -> Ice Armor (slows melee attackers; Mage / Molten Armor triggers accept it).
+class PvpIceArmorTrigger : public Trigger
+{
+public:
+    PvpIceArmorTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp ice armor") {}
+
+    bool IsActive() override;
+};
+
 class NoFocusMagicTrigger : public Trigger
 {
 public:
@@ -146,12 +156,14 @@ class IcyVeinsTrigger : public BoostTrigger
 {
 public:
     IcyVeinsTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "icy veins") {}
+    bool IsActive() override;  // v47: also waits for the PvP burst window
 };
 
 class ArcanePowerTrigger : public BoostTrigger
 {
 public:
     ArcanePowerTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "arcane power") {}
+    bool IsActive() override;  // v47: also waits for the PvP burst window
 };
 class PresenceOfMindTrigger : public BoostTrigger
 {

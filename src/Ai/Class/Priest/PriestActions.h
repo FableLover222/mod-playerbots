@@ -337,4 +337,41 @@ public:
     Unit* GetTarget() override;
 };
 
+// ---- v47 Icy Veins audit, Shadow (targets from the finders in PriestTriggers.h) ----
+
+// Flash Heal on the critical member no healer of ours can save ("remove shadowform" runs first in the same node).
+class CastFlashHealOnPvpCriticalAction : public CastSpellAction
+{
+public:
+    CastFlashHealOnPvpCriticalAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "flash heal") {}
+
+    std::string const getName() override { return "flash heal on pvp critical"; }
+    Unit* GetTarget() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Shadow Word: Death right before a breakable control lands on the priest. A Mind Flay / Mind Sear channel is dropped
+// for it (the generic can-cast check refuses any cast while channeling).
+class CastShadowWordDeathCcBreakAction : public CastSpellAction
+{
+public:
+    CastShadowWordDeathCcBreakAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "shadow word: death") {}
+
+    std::string const getName() override { return "shadow word: death cc break"; }
+    Unit* GetTarget() override;
+    bool isPossible() override;
+    bool Execute(Event event) override;
+};
+
+// Fade on the priest itself (the stock "fade" action is a group threat drop that never runs against players).
+class CastFadeSnareAction : public CastSpellAction
+{
+public:
+    CastFadeSnareAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "fade") {}
+
+    std::string const getName() override { return "fade snare"; }
+    std::string const GetTargetName() override { return "self target"; }
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
 #endif

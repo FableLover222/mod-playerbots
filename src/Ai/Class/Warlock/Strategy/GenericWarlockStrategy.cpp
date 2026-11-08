@@ -94,6 +94,8 @@ void GenericWarlockStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp soul link", { NextAction("soul link", 26.5f) }));
     // Curse of Tongues on the enemy healer / casters that are not the kill target, after the kill-target DoTs.
     triggers.push_back(new TriggerNode("pvp curse of tongues", { NextAction("curse of tongues on pvp caster", 17.2f) }));
+    // v47: Affliction with a caster partner curses the kill target with Curse of the Elements, not Agony.
+    triggers.push_back(new TriggerNode("pvp curse of the elements", { NextAction("curse of the elements", 17.5f) }));
     triggers.push_back(
         new TriggerNode(
             "no soul shard",

@@ -75,6 +75,9 @@ void GenericMageStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     RangedCombatStrategy::InitTriggers(triggers);
 
+    // v47 PvP: Ice Armor against a melee-heavy enemy side, only while no enemy player is on the mage.
+    triggers.push_back(new TriggerNode("pvp ice armor", { NextAction("ice armor", 19.5f) }));
+
     // Threat Triggers
     // "high threat" is not a registered trigger; "medium threat" (2+ mobs on the mage while a tank exists) is.
     triggers.push_back(new TriggerNode("medium threat", { NextAction("mirror image", 60.0f), NextAction("invisibility", 30.0f) }));

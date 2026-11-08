@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpBurst.h"
 #include "PvpUtils.h"
 #include "TotemsShamanStrategy.h"
 #include "Unit.h"
@@ -96,6 +97,11 @@ bool WaterBreathingOnPartyTrigger::IsActive()
 // and not on Chain Lightning (1.5 second cast with talents).
 bool ElementalMasteryTrigger::IsActive()
 {
+    // v47 PvP (not legacy): Elemental Mastery opens the burst - Flame Shock ticking on the kill target, Lava Burst
+    // ready (EM makes it instant), and the burst window open (enemy healer locked out, target below 50% or 20 s in).
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        return IsPvpElementalMasteryReady(botAI);
+
     // The cooldown sits on the rank actually cast (highest known), not on rank 1 (421).
     uint32 const chainLightningId = AI_VALUE2(uint32, "spell id", "chain lightning");
     return chainLightningId && bot->HasSpellCooldown(chainLightningId);
@@ -939,3 +945,80 @@ bool PvpManaTideTrigger::IsActive()
            !AI_VALUE2(bool, "has totem", "mana tide totem");
 }
 // ---- end caster comp fixes ------------------------------------------------------------------------------------------
+
+// ---- v47 Icy Veins audit, Elemental (PvP only, not legacy) ---------------------------------------------------
+
+namespace
+{
+constexpr uint32 ELEMENTAL_MASTERY_HASTE_AURA = 64701;  // 15 s haste left by Elemental Mastery
+constexpr float ELEMENTAL_FROST_SHOCK_RANGE = 20.0f;
+constexpr float ELEMENTAL_SELF_HEAL_HEALTH = 40.0f;
+constexpr float ELEMENTAL_SELF_HEAL_ALONE_HEALTH = 30.0f;  // below this the shaman heals itself even with a healer
+constexpr float ELEMENTAL_MELEE_RANGE = 8.0f;
+constexpr float ELEMENTAL_HEALER_RANGE = 40.0f;
+
+bool KnowsReadyShamanSpell(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+}
+}  // namespace
+
+bool IsPvpElementalMasteryReady(PlayerbotAI* botAI)
+{
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsAlive() || !target->IsPlayer() ||
+        !botAI->HasAura("flame shock", target, false, true) || !KnowsReadyShamanSpell(botAI, "lava burst") ||
+        !KnowsReadyShamanSpell(botAI, "elemental mastery"))
+        return false;
+
+    return ai::pvp::BurstWindowOpen(botAI);
+}
+
+bool HeroismTrigger::IsActive()
+{
+    return BoostTrigger::IsActive() && !botAI->HasAura("exhaustion", bot) && ai::pvp::BurstWindowOpen(botAI);
+}
+
+bool BloodlustTrigger::IsActive()
+{
+    return BoostTrigger::IsActive() && !botAI->HasAura("sated", bot) && ai::pvp::BurstWindowOpen(botAI);
+}
+
+bool PvpElementalFrostShockFollowUpTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !bot->HasAura(ELEMENTAL_MASTERY_HASTE_AURA) ||
+        !KnowsReadyShamanSpell(botAI, "frost shock"))
+        return false;
+
+    uint32 const lavaBurst = AI_VALUE2(uint32, "spell id", "lava burst");
+    if (!lavaBurst || !bot->HasSpellCooldown(lavaBurst))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->IsAlive() && target->IsPlayer() &&
+           bot->GetDistance(target) <= ELEMENTAL_FROST_SHOCK_RANGE &&
+           bot->IsWithinLOSInMap(target) && !ai::pvp::IsPoorPvpTarget(bot, target, true);
+}
+
+bool PvpElementalSelfHealTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= ELEMENTAL_SELF_HEAL_HEALTH ||
+        !botAI->HasSpell("lesser healing wave") || ai::pvp::IsCastLockedOut(bot) || ai::pvp::IsHealImmune(bot))
+        return false;
+
+    if (ai::pvp::FindEnemyPlayerOnBot(bot, ELEMENTAL_MELEE_RANGE) ||
+        ai::pvp::FindEnemyMeleePlayerNear(bot, AI_VALUE(GuidVector, "nearest enemy players"), ELEMENTAL_MELEE_RANGE))
+        return false;
+
+    if (bot->GetHealthPct() < ELEMENTAL_SELF_HEAL_ALONE_HEALTH)
+        return true;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, ELEMENTAL_HEALER_RANGE, false))
+        if (PlayerbotAI::IsHeal(member, true) && !ai::pvp::IsCastLockedOut(member) && member->IsWithinLOSInMap(bot))
+            return false;
+
+    return true;
+}
+// ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------

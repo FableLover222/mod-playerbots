@@ -13,6 +13,7 @@
 #include "PriestActions.h"
 #include "PriestNonCombatStrategy.h"
 #include "PriestTriggers.h"
+#include "PvpBurst.h"
 #include "PullStrategy.h"
 #include "ShadowPriestStrategy.h"
 
@@ -116,6 +117,11 @@ public:
         creators["pvp power infusion"] = &PriestTriggerFactoryInternal::pvp_power_infusion;
         creators["pvp inner focus emergency"] = &PriestTriggerFactoryInternal::pvp_inner_focus_emergency;
         creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
+        creators["pvp shadow emergency heal"] = &PriestTriggerFactoryInternal::pvp_shadow_emergency_heal;
+        creators["pvp shadow word death cc break"] = &PriestTriggerFactoryInternal::pvp_shadow_word_death_cc_break;
+        creators["pvp fade snare"] = &PriestTriggerFactoryInternal::pvp_fade_snare;
+        creators["pvp healer lockout silence"] = &PriestTriggerFactoryInternal::pvp_healer_lockout_silence;
+        creators["pvp healer lockout psychic horror"] = &PriestTriggerFactoryInternal::pvp_healer_lockout_psychic_horror;
         creators["shadowfiend"] = &PriestTriggerFactoryInternal::shadowfiend;
         creators["mind sear channel check"] = &PriestTriggerFactoryInternal::mind_sear_channel_check;
     }
@@ -179,6 +185,20 @@ private:
     static Trigger* pvp_power_infusion(PlayerbotAI* botAI) { return new PvpPowerInfusionTrigger(botAI); }
     static Trigger* pvp_inner_focus_emergency(PlayerbotAI* botAI) { return new PvpInnerFocusEmergencyTrigger(botAI); }
     static Trigger* pvp_desperate_prayer(PlayerbotAI* botAI) { return new PvpDesperatePrayerTrigger(botAI); }
+    static Trigger* pvp_shadow_emergency_heal(PlayerbotAI* botAI) { return new PvpShadowEmergencyHealTrigger(botAI); }
+    static Trigger* pvp_shadow_word_death_cc_break(PlayerbotAI* botAI)
+    {
+        return new PvpShadowWordDeathCcBreakTrigger(botAI);
+    }
+    static Trigger* pvp_fade_snare(PlayerbotAI* botAI) { return new PvpFadeSnareTrigger(botAI); }
+    static Trigger* pvp_healer_lockout_silence(PlayerbotAI* botAI)
+    {
+        return new PvpHealerLockoutTrigger(botAI, "pvp healer lockout silence", "silence");
+    }
+    static Trigger* pvp_healer_lockout_psychic_horror(PlayerbotAI* botAI)
+    {
+        return new PvpHealerLockoutTrigger(botAI, "pvp healer lockout psychic horror", "psychic horror");
+    }
     static Trigger* silence(PlayerbotAI* botAI) { return new SilenceTrigger(botAI); }
     static Trigger* chastise(PlayerbotAI* botAI) { return new ChastiseTrigger(botAI); }
     static Trigger* binding_heal(PlayerbotAI* botAI) { return new BindingHealTrigger(botAI); }
@@ -279,6 +299,12 @@ public:
         creators["mass dispel on immune"] = &PriestAiObjectContextInternal::mass_dispel_on_immune;
         creators["psychic horror on melee"] = &PriestAiObjectContextInternal::psychic_horror_on_melee;
         creators["power infusion on pvp partner"] = &PriestAiObjectContextInternal::power_infusion_on_pvp_partner;
+        creators["flash heal on pvp critical"] = &PriestAiObjectContextInternal::flash_heal_on_pvp_critical;
+        creators["shadow word: death cc break"] = &PriestAiObjectContextInternal::shadow_word_death_cc_break;
+        creators["fade snare"] = &PriestAiObjectContextInternal::fade_snare;
+        creators["silence on pvp lockout healer"] = &PriestAiObjectContextInternal::silence_on_pvp_lockout_healer;
+        creators["psychic horror on pvp lockout healer"] =
+            &PriestAiObjectContextInternal::psychic_horror_on_pvp_lockout_healer;
     }
 
 private:
@@ -385,6 +411,17 @@ private:
         return new CastPowerInfusionOnPvpPartnerAction(botAI);
     }
     static Action* shadowfiend(PlayerbotAI* botAI) { return new CastShadowfiendAction(botAI); }
+    static Action* flash_heal_on_pvp_critical(PlayerbotAI* botAI) { return new CastFlashHealOnPvpCriticalAction(botAI); }
+    static Action* shadow_word_death_cc_break(PlayerbotAI* botAI) { return new CastShadowWordDeathCcBreakAction(botAI); }
+    static Action* fade_snare(PlayerbotAI* botAI) { return new CastFadeSnareAction(botAI); }
+    static Action* silence_on_pvp_lockout_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpHealerLockoutAction(botAI, "silence on pvp lockout healer", "silence");
+    }
+    static Action* psychic_horror_on_pvp_lockout_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpHealerLockoutAction(botAI, "psychic horror on pvp lockout healer", "psychic horror");
+    }
     static Action* shadow_word_death(PlayerbotAI* botAI) { return new CastShadowWordDeathAction(botAI); }
     static Action* chastise(PlayerbotAI* botAI) { return new CastChastiseAction(botAI); }
     static Action* consume_magic(PlayerbotAI* botAI) { return new CastConsumeMagicAction(botAI); }

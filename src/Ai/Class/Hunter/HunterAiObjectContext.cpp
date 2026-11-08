@@ -13,6 +13,7 @@
 #include "HunterPvpCc.h"
 #include "HunterTriggers.h"
 #include "MarksmanshipHunterStrategy.h"
+#include "PvpBurst.h"
 #include "NamedObjectContext.h"
 #include "Playerbots.h"
 #include "SurvivalHunterStrategy.h"
@@ -94,6 +95,8 @@ public:
         creators["lock and load"] = &HunterTriggerFactoryInternal::lock_and_load;
         creators["silencing shot"] = &HunterTriggerFactoryInternal::silencing_shot;
         creators["silencing shot on enemy healer"] = &HunterTriggerFactoryInternal::silencing_shot_on_enemy_healer;
+        creators["pvp healer lockout silencing shot"] =
+            &HunterTriggerFactoryInternal::pvp_healer_lockout_silencing_shot;
         creators["intimidation"] = &HunterTriggerFactoryInternal::intimidation;
         creators["volley channel check"] = &HunterTriggerFactoryInternal::volley_channel_check;
         creators["scatter freezing arrow"] = &HunterTriggerFactoryInternal::scatter_freezing_arrow;
@@ -155,6 +158,10 @@ private:
     static Trigger* silencing_shot_on_enemy_healer(PlayerbotAI* botAI)
     {
         return new SilencingShotOnEnemyHealerTrigger(botAI);
+    }
+    static Trigger* pvp_healer_lockout_silencing_shot(PlayerbotAI* botAI)
+    {
+        return new PvpHealerLockoutTrigger(botAI, "pvp healer lockout silencing shot", "silencing shot");
     }
     static Trigger* intimidation(PlayerbotAI* botAI) { return new IntimidationTrigger(botAI); }
     static Trigger* volley_channel_check(PlayerbotAI* botAI) { return new VolleyChannelCheckTrigger(botAI); }
@@ -251,6 +258,8 @@ public:
         creators["misdirection on main tank"] = &HunterAiObjectContextInternal::misdirection_on_main_tank;
         creators["silencing shot"] = &HunterAiObjectContextInternal::silencing_shot;
         creators["silencing shot on enemy healer"] = &HunterAiObjectContextInternal::silencing_shot_on_enemy_healer;
+        creators["silencing shot on pvp lockout healer"] =
+            &HunterAiObjectContextInternal::silencing_shot_on_pvp_lockout_healer;
         creators["disengage"] = &HunterAiObjectContextInternal::disengage;
         creators["immolation trap"] = &HunterAiObjectContextInternal::immolation_trap;
         creators["explosive trap"] = &HunterAiObjectContextInternal::explosive_trap;
@@ -331,6 +340,10 @@ private:
     static Action* silencing_shot_on_enemy_healer(PlayerbotAI* botAI)
     {
         return new CastSilencingShotOnEnemyHealerAction(botAI);
+    }
+    static Action* silencing_shot_on_pvp_lockout_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpHealerLockoutAction(botAI, "silencing shot on pvp lockout healer", "silencing shot");
     }
     static Action* disengage(PlayerbotAI* botAI) { return new CastDisengageAction(botAI); }
     static Action* immolation_trap(PlayerbotAI* botAI) { return new CastImmolationTrapAction(botAI); }
