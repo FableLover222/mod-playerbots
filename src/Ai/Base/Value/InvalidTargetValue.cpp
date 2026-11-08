@@ -27,7 +27,7 @@ bool InvalidTargetValue::Calculate()
         !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
     {
         bool const spellDamage = PlayerbotAI::IsCaster(bot);
-        if (ai::pvp::IsPoorPvpTarget(bot, target, spellDamage) && !ai::pvp::IsPoorPvpTarget(bot, enemy, spellDamage))
+        if (ai::pvp::IsPoorPvpTargetFor(bot, target, spellDamage) && !ai::pvp::IsPoorPvpTargetFor(bot, enemy, spellDamage))
             return true;
     }
 

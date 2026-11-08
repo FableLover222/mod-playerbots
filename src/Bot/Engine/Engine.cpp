@@ -205,6 +205,13 @@ std::unordered_set<std::string> const& PostV22Triggers()
         // v54 Disc under melee pressure, Inner Fire in combat
         "pvp disc self pressure",
         "inner fire combat",
+        // v55 hunter guides (Nibbai / Jess)
+        "pvp scorpid disarm",
+        "pvp chimera disarm",
+        "pvp deterrence cancel silence",
+        "pvp silencing shot dk",
+        "pvp roar of recovery",
+        "pvp viper between fights",
     };
     return names;
 }
@@ -335,6 +342,11 @@ std::unordered_set<std::string> const& PostV22Actions()
         "pvp disc self penance",
         "pvp disc self mending",
         "pvp disc self renew",
+        // v55 hunter guides (Nibbai / Jess)
+        "scorpid sting on disarm",
+        "chimera shot on disarm",
+        "cancel deterrence",
+        "roar of recovery",
     };
     return names;
 }

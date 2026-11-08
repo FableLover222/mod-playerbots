@@ -73,6 +73,12 @@ namespace
             spellTarget->GetHealthPct() >= ai::pvp::BREAKABLE_CC_FINISH_HEALTH)
             return true;
 
+        // v55 (hunter, Jess guide): no shot wasted into Dispersion, magic shots into Anti-Magic Shell, Aimed / Steady
+        // Shot into Shield Block - the engine takes the next action (a physical shot, Hunter's Mark, a switch...).
+        if (bot->getClass() == CLASS_HUNTER && spellTarget && spellTarget != bot &&
+            ai::pvp::IsHunterShotWasted(spellTarget, info))
+            return true;
+
         return ai::pvp::castgate::BreaksTeamControl(bot, spellTarget, info,
                                                     context->GetValue<GuidVector>("possible targets")->Get());
     }

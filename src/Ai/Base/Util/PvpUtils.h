@@ -925,6 +925,35 @@ inline bool IsPoorPvpTarget(Player* bot, Unit* target, bool spellDamage)
            IsImmuneToBotDamage(target, spellDamage);
 }
 
+// v55 (hunter, Jess 3.3.5 MM guide: "hitting someone with -50% damage taken is a poor idea"): the big damage-reduction
+// cooldowns a hunter switches off - Shield Wall, Shield Block, Divine Protection, Dispersion, Icebound Fortitude.
+constexpr uint32 SPELL_SHIELD_WALL = 871;
+constexpr uint32 SPELL_SHIELD_BLOCK = 2565;
+constexpr uint32 SPELL_DIVINE_PROTECTION = 498;
+constexpr uint32 SPELL_DISPERSION = 47585;
+constexpr uint32 SPELL_ICEBOUND_FORTITUDE = 48792;
+
+inline bool HasMajorDamageReduction(Unit* target)
+{
+    if (!target)
+        return false;
+
+    for (uint32 spellId : {SPELL_SHIELD_WALL, SPELL_SHIELD_BLOCK, SPELL_DIVINE_PROTECTION, SPELL_DISPERSION,
+                           SPELL_ICEBOUND_FORTITUDE})
+        if (target->HasAura(spellId))
+            return true;
+
+    return false;
+}
+
+// IsPoorPvpTarget, plus (v55, hunters only) a target behind a big damage reduction: the target pickers switch off it
+// while another enemy is available. Callers gate on IsInPvpCombat / !IsLegacyPvp like for IsPoorPvpTarget.
+inline bool IsPoorPvpTargetFor(Player* bot, Unit* target, bool spellDamage)
+{
+    return IsPoorPvpTarget(bot, target, spellDamage) ||
+           (bot && bot->getClass() == CLASS_HUNTER && HasMajorDamageReduction(target));
+}
+
 // v52: `info` deals damage to its target (direct, weapon, periodic or leech) or is an auto-repeat ranged attack.
 inline bool IsDamagingSpell(SpellInfo const* info)
 {
@@ -961,6 +990,27 @@ inline bool IsDamagingSpell(SpellInfo const* info)
                 break;
         }
     }
+
+    return false;
+}
+
+// v55 (hunter, Jess guide): a hunter shot that is wasted into `target`'s defensive - any damage into Dispersion (the
+// stored auto shot / Chimera go out when it ends), magic-school damage (Arcane / Chimera / Serpent Sting) into
+// Anti-Magic Shell, Aimed / Steady Shot into Shield Block.
+inline bool IsHunterShotWasted(Unit* target, SpellInfo const* info)
+{
+    if (!target || !info || !IsDamagingSpell(info))
+        return false;
+
+    if (target->HasAura(SPELL_DISPERSION))
+        return true;
+
+    if (target->HasAura(SPELL_ANTI_MAGIC_SHELL) && (info->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC))
+        return true;
+
+    if (target->HasAura(SPELL_SHIELD_BLOCK) && info->SpellName[0] &&
+        (!std::strcmp(info->SpellName[0], "Aimed Shot") || !std::strcmp(info->SpellName[0], "Steady Shot")))
+        return true;
 
     return false;
 }

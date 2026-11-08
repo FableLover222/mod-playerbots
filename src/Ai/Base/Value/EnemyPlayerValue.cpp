@@ -5,6 +5,9 @@
  */
 
 #include "EnemyPlayerValue.h"
+
+#include <tuple>
+
 #include "CombatManager.h"
 #include "Playerbots.h"
 #include "PvpUtils.h"
@@ -65,7 +68,7 @@ Unit* EnemyPlayerValue::Calculate()
     Unit* poorFallback = nullptr;
     auto const isPoor = [&](Unit* unit)
     {
-        if (!avoidPoor || !ai::pvp::IsPoorPvpTarget(bot, unit, spellDamage))
+        if (!avoidPoor || !ai::pvp::IsPoorPvpTargetFor(bot, unit, spellDamage))
             return false;
         if (!poorFallback)
             poorFallback = unit;
@@ -107,9 +110,23 @@ Unit* EnemyPlayerValue::Calculate()
     }
 
     // Closest first; poor targets only as the fallback.
-    std::sort(targets.begin(), targets.end(),
-              [&](Unit const* pUnit1, Unit const* pUnit2)
-              { return bot->GetDistance(pUnit1) < bot->GetDistance(pUnit2); });
+    // v55 (hunter PvP, not legacy; Jess guide: "too much PvE gear, low resilience, easy kill"): among the players in
+    // shooting range, the one with the lowest max health first (2000 HP bands), then the closest.
+    if (avoidPoor && bot->getClass() == CLASS_HUNTER)
+    {
+        auto const key = [&](Unit const* unit)
+        {
+            float const distance = bot->GetDistance(unit);
+            bool const inRange = distance <= 35.0f;
+            return std::make_tuple(inRange ? 0 : 1, inRange ? unit->GetMaxHealth() / 2000 : 0u, distance);
+        };
+        std::sort(targets.begin(), targets.end(),
+                  [&](Unit const* pUnit1, Unit const* pUnit2) { return key(pUnit1) < key(pUnit2); });
+    }
+    else
+        std::sort(targets.begin(), targets.end(),
+                  [&](Unit const* pUnit1, Unit const* pUnit2)
+                  { return bot->GetDistance(pUnit1) < bot->GetDistance(pUnit2); });
     for (Unit* target : targets)
         if (!isPoor(target))
             return target;

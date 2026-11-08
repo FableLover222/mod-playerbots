@@ -51,6 +51,19 @@ constexpr float FREEZE_PEEL_HEALTH = 75.0f;    // Freezing Arrow on the healer's
 constexpr float FREEZE_PEEL_KILL_TARGET_HEALTH = 50.0f;  // ... on our own kill target only below this
 constexpr uint32 HOLD_FIRE_INTERVAL_MS = 1000;
 
+// v55 stop-and-go (Jess guide: "Auto Shot only fires while you are standing"). In this core the auto shot is instant
+// but Spell::CheckCast fails it while the player moves (SPELL_FAILED_MOVING) and the ranged swing timer stays at 0
+// until the hunter stops - every step that runs over the swing loses that much auto-shot time. So a kite step is sized
+// to end before the next swing, and the hunter stands (facing the target) while the swing is due.
+constexpr int32 SWING_STAND_WINDOW_MS = 250;    // the swing is this close: stand for it
+constexpr int32 SWING_STEP_MARGIN_MS = 200;     // a step ends this long before the swing
+constexpr uint32 SWING_STAND_MAX_MS = 700;      // a swing that does not go out (line of sight...) is not waited for
+constexpr uint32 SWING_STAND_MAX_CLOSE_MS = 350;  // ... with a free melee inside the dead zone
+constexpr float SWING_MIN_STEP = 3.0f;          // a shorter step is not worth the lost swing: wait for the shot first
+constexpr float AUTO_SHOT_MIN_RANGE = 5.0f;
+constexpr float AUTO_SHOT_MAX_RANGE = 41.0f;    // 35 yd + Hawk Eye
+constexpr uint32 SWING_STEP_SLACK_MS = 150;     // the next step decision comes right after the step ends
+
 inline bool Active(PlayerbotAI* botAI) { return !botAI->IsLegacyPvp() && IsInPvpCombat(botAI->GetBot()); }
 
 // `melee` can reach the hunter within `castMs` (rooted / controlled ones cannot).
@@ -167,13 +180,91 @@ inline Unit* AutoShotTarget(Player* bot)
     return autoShot ? autoShot->m_targets.GetUnitTarget() : nullptr;
 }
 
+// The unit our Auto Shot is shooting when the next swing can actually go out once the hunter stands: alive, 5-41 yd,
+// in line of sight, not pacified (Deterrence) - or nullptr.
+inline Unit* LiveAutoShotTarget(Player* bot)
+{
+    Unit* target = AutoShotTarget(bot);
+    if (!target || !target->IsAlive() || !target->IsInWorld() || !target->IsInMap(bot) ||
+        bot->HasUnitFlag(UNIT_FLAG_PACIFIED))
+        return nullptr;
+
+    float const distance = bot->GetDistance(target);
+    if (distance < AUTO_SHOT_MIN_RANGE || distance > AUTO_SHOT_MAX_RANGE || !bot->IsWithinLOSInMap(target))
+        return nullptr;
+
+    return target;
+}
+
+// v55 Disengage toward the team (Jess guide: "turn your back to your teammates, jump and Disengage"): Disengage leaps
+// backwards, so the hunter faces away from the landing direction. The landing direction is the straight line away
+// from the melee turned toward our healer (else the centre of the group members in range) by at most 70 degrees - never
+// over or past the melee. No member farther than DISENGAGE_TEAM_MIN_RANGE: straight away.
+constexpr float DISENGAGE_TEAM_RANGE = 60.0f;
+constexpr float DISENGAGE_TEAM_MIN_RANGE = 8.0f;
+constexpr float DISENGAGE_MAX_TURN = 1.22f;  // 70 degrees
+
+inline float DisengageFacing(Player* bot, Unit* melee)
+{
+    float const away = melee->GetAngle(bot);
+    float const straight = Position::NormalizeOrientation(away + static_cast<float>(M_PI));
+
+    Unit* anchor = nullptr;
+    float sumX = 0.0f;
+    float sumY = 0.0f;
+    uint32 count = 0;
+    for (Player* member : GroupMembersInRange(bot, DISENGAGE_TEAM_RANGE, false))
+    {
+        if (!member->IsAlive())
+            continue;
+
+        if (PlayerbotAI::IsHeal(member, true) && (!anchor || bot->GetDistance(member) < bot->GetDistance(anchor)))
+            anchor = member;
+
+        sumX += member->GetPositionX();
+        sumY += member->GetPositionY();
+        ++count;
+    }
+
+    float toTeam = 0.0f;
+    if (anchor && bot->GetExactDist2d(anchor) > DISENGAGE_TEAM_MIN_RANGE)
+        toTeam = bot->GetAngle(anchor);
+    else if (count)
+    {
+        float const x = sumX / float(count);
+        float const y = sumY / float(count);
+        if (bot->GetExactDist2d(x, y) <= DISENGAGE_TEAM_MIN_RANGE)
+            return straight;
+        toTeam = bot->GetAngle(x, y);
+    }
+    else
+        return straight;
+
+    float diff = Position::NormalizeOrientation(toTeam - away);
+    if (diff > static_cast<float>(M_PI))
+        diff -= 2.0f * static_cast<float>(M_PI);
+    diff = std::clamp(diff, -DISENGAGE_MAX_TURN, DISENGAGE_MAX_TURN);
+
+    return Position::NormalizeOrientation(away + diff + static_cast<float>(M_PI));
+}
+
+// Milliseconds until the next ranged swing (<= 0: due now).
+inline int32 RangedSwingDueMs(Player* bot) { return bot->getAttackTimer(RANGED_ATTACK); }
+
+// v55 (Jess guide): Auto Shot at a shadow priest in Dispersion - stop it; the ranged swing timer keeps running, so the
+// shot is stored and goes out with the Chimera Shot when Dispersion ends.
+inline bool AutoShotWasted(Unit* target)
+{
+    return target && target->IsAlive() && target->HasAura(SPELL_DISPERSION);
+}
+
 inline bool HoldFireDue(PlayerbotAI* botAI)
 {
     if (!Active(botAI))
         return false;
 
     Player* bot = botAI->GetBot();
-    if (HittingTeamControl(bot, AutoShotTarget(bot)))
+    if (HittingTeamControl(bot, AutoShotTarget(bot)) || AutoShotWasted(AutoShotTarget(bot)))
         return true;
 
     // The pet: only when the pet finder has nowhere else to send it ("pvp hunter pet target" retargets otherwise).
@@ -237,7 +328,7 @@ public:
         nextMs = getMSTime() + HOLD_FIRE_INTERVAL_MS;
 
         bool done = false;
-        if (HittingTeamControl(bot, AutoShotTarget(bot)))
+        if (HittingTeamControl(bot, AutoShotTarget(bot)) || AutoShotWasted(AutoShotTarget(bot)))
         {
             bot->InterruptSpell(CURRENT_AUTOREPEAT_SPELL);
             done = true;

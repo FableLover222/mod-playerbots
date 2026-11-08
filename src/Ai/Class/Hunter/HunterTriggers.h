@@ -85,6 +85,8 @@ class RapidFireTrigger : public BoostTrigger
 {
 public:
     RapidFireTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "rapid fire") {}
+    // v55 (PvP, not legacy): the opener on the kill target - only once it is in shooting range and worth it.
+    bool IsActive() override;
 };
 
 class BestialWrathTrigger : public BuffTrigger

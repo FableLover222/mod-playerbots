@@ -105,9 +105,19 @@ public:
     bool isUseful() override;
 
 private:
-    bool ZigzagStep();  // v52 (PvP, not legacy): HunterPvpMove.h
+    // v55 stop-and-go: what the auto-shot swing allows now (HunterPvpMove.h).
+    enum class SwingPlan
+    {
+        Step,   // step (at most `maxStep` yards: it ends before the swing)
+        Stand,  // the swing is due: stand for it
+        Face    // stand, and turn to the auto-shot target first
+    };
+
+    SwingPlan PlanSwing(Unit* melee, float& maxStep);
+    bool ZigzagStep(float maxStep);  // v52 (PvP, not legacy): HunterPvpMove.h
 
     uint32 nextStepMs = 0;
+    uint32 swingStandSinceMs = 0;
     float zigzagSide = 1.0f;
 };
 

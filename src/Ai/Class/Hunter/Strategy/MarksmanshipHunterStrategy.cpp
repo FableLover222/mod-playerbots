@@ -59,6 +59,9 @@ void MarksmanshipHunterStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     // v48 (PvP, not legacy): Chimera Shot on cooldown on the stung kill target - below Kill Shot (18), above
     // "pvp aimed shot" (17.9) and the stings (17); a default action at 5.5, it starved under the PvP trigger actions.
     triggers.push_back(new TriggerNode("pvp chimera shot", { NextAction("chimera shot", 17.95f) }));
+    // v55 (Jess guide, PvP, not legacy): vs a Death Knight kill target Silencing Shot first (off the global cooldown)
+    // while its Anti-Magic Shell is ready, then the magic shots (above Kill Shot 18 / Chimera 17.95).
+    triggers.push_back(new TriggerNode("pvp silencing shot dk", { NextAction("silencing shot", 18.2f) }));
     triggers.push_back(
         new TriggerNode(
             "kill command",

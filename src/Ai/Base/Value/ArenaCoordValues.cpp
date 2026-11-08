@@ -116,7 +116,7 @@ bool ArenaKillTargetValue::AvoidAsKillTarget(Player* enemy)
     if (HasTurtleAura(enemy))
         return true;
 
-    return !botAI->IsLegacyPvp() && ai::pvp::IsPoorPvpTarget(bot, enemy, PlayerbotAI::IsCaster(bot));
+    return !botAI->IsLegacyPvp() && ai::pvp::IsPoorPvpTargetFor(bot, enemy, PlayerbotAI::IsCaster(bot));
 }
 
 uint8 ArenaKillTargetValue::SharpnessFor(Player* bot, uint8 arenaType)

@@ -24,6 +24,9 @@ void GenericHunterNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& tri
     triggers.push_back(new TriggerNode("no ammo", { NextAction("equip upgrades packet action", ACTION_HIGH + 1) }));
     // PvP round 4: Feign Death drops the hunter out of combat; stand up here too (battleground / arena only).
     triggers.push_back(new TriggerNode("pvp feign death stand up", { NextAction("feign death stand up", 71.0f) }));
+    // v55 (Jess guide, never for legacy bots): Aspect of the Viper between fights in a battleground / arena below 80%
+    // mana with no enemy near; the Dragonhawk trigger keeps it to 95% there (or until combat).
+    triggers.push_back(new TriggerNode("pvp viper between fights", { NextAction("aspect of the viper", ACTION_HIGH + 1) }));
 }
 
 void HunterPetStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

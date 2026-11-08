@@ -58,7 +58,7 @@ constexpr float EXECUTE_RANGE = 41.0f;
 constexpr float FREEDOM_HEALER_PEEL_HEALTH = 70.0f;
 constexpr float ROAR_RANGE = 40.0f;
 constexpr float ROAR_HEALTH = 65.0f;
-constexpr float PET_RECALL_HEALTH = 25.0f;
+constexpr float PET_RECALL_HEALTH = 35.0f;      // v55: was 25 (Jess guide: heal the pet and pull it back when it is hit)
 constexpr float PET_RELEASE_HEALTH = 60.0f;
 constexpr int32 FEIGN_DOT_LANDING_MS = 600;
 constexpr float FEIGN_DOT_HEALTH = 70.0f;
@@ -88,6 +88,13 @@ inline bool HasMeleeBurst(Unit* unit)
             return true;
 
     return false;
+}
+
+// Vampiric Touch, Unstable Affliction, Haunt (any rank).
+inline bool IsKeyDotCast(SpellInfo const* info)
+{
+    uint32 const first = info ? sSpellMgr->GetFirstSpellInChain(info->Id) : 0;
+    return first == 34914 || first == 30108 || first == 48181;
 }
 
 struct KeyCast
@@ -153,6 +160,9 @@ inline KeyCast FindKeyCast(PlayerbotAI* botAI, bool needReady, uint8 minScore)
         }
         else if (!info->IsPositive() && IsOurSide(bot, target) && spell->GetCastTime() >= KEY_CAST_LONG_MS)
             score = target->GetHealthPct() < KEY_NUKE_CRITICAL_PCT && target != bot ? 3 : 2;
+        // v55 (Jess guide: "no VT on target, no SP damage"): Vampiric Touch / Unstable Affliction / Haunt at us.
+        else if (!info->IsPositive() && IsOurSide(bot, target) && IsKeyDotCast(info))
+            score = 2;
 
         if (score < minScore || score < best.score)
             return;
@@ -283,7 +293,8 @@ inline Unit* FindDeterrencePreemptThreat(PlayerbotAI* botAI)
 inline bool WantsExecuteSnakeTrap(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    if (!Active(botAI) || bot->HasAura(SPELL_DETERRENCE) || !Ready(botAI, "snake trap"))
+    // v55: also inside Deterrence (traps are not pacified).
+    if (!Active(botAI) || !Ready(botAI, "snake trap"))
         return false;
 
     Unit* kill = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
@@ -328,6 +339,41 @@ inline Pet* FreeHunterPet(Player* bot)
         return nullptr;
 
     return pet;
+}
+
+// v55 (Jess guide: "every pet macro also casts Dash"): the pet sprints (Dash / Dive, +80% speed, 30 focus) when it must
+// cover more than PET_DASH_MIN_RANGE yards to `dest` - a stun / root on a far melee, or back to the hunter. Returns
+// true when it dashed. The caller checks PvP.
+constexpr float PET_DASH_MIN_RANGE = 15.0f;
+
+inline bool PetDashTo(Pet* pet, Unit* dest)
+{
+    if (!pet || !dest || !pet->IsAlive() || pet->HasUnitState(UNIT_STATE_CONTROLLED) || !pet->GetCharmInfo() ||
+        pet->HasAuraType(SPELL_AURA_MOD_INCREASE_SPEED) || pet->GetDistance(dest) <= PET_DASH_MIN_RANGE)
+        return false;
+
+    for (uint32 spellId : {61684u /*Dash*/, 23145u /*Dive*/})
+    {
+        if (!pet->HasSpell(spellId) || pet->HasSpellCooldown(spellId))
+            continue;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info || pet->GetCharmInfo()->GetGlobalCooldownMgr().HasGlobalCooldown(info))
+            continue;
+
+        int32 const cost = info->CalcPowerCost(pet, info->GetSchoolMask());
+        if (cost > 0 && int32(pet->GetPower(Powers(info->PowerType))) < cost)
+            continue;
+
+        if (pet->CastSpell(pet, spellId, false) != SPELL_CAST_OK)
+            continue;
+
+        // A direct creature cast starts no cooldown (see PetControlOnMeleeAction): start it like the pet-cast opcode.
+        pet->AddSpellCooldown(spellId, 0, 0);
+        return true;
+    }
+
+    return false;
 }
 
 // The member (the hunter included) Roar of Sacrifice should cover: an enemy melee player on it and it is below 65% or
@@ -655,6 +701,7 @@ public:
 
         pet->SetReactState(REACT_PASSIVE);
         botAI->PetFollow();
+        ai::pvp::hunter::PetDashTo(pet, bot);  // v55: sprint back
         return true;
     }
 };

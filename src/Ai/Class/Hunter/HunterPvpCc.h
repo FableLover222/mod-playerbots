@@ -181,8 +181,8 @@ inline Unit* TrapMelee(PlayerbotAI* botAI)
 // Frost Trap (or, `snake`, Snake Trap while Frost Trap is down / unknown) at the hunter's feet now.
 inline bool WantsTrapAtFeet(PlayerbotAI* botAI, bool snake)
 {
-    Player* bot = botAI->GetBot();
-    if (!Active(botAI) || bot->HasAura(SPELL_DETERRENCE) || !Ready(botAI, snake ? "snake trap" : "frost trap"))
+    // v55: also inside Deterrence (traps are not pacified; Jess guide "lay any trap from inside Deterrence").
+    if (!Active(botAI) || !Ready(botAI, snake ? "snake trap" : "frost trap"))
         return false;
 
     if (snake && (Ready(botAI, "frost trap") || CastWithin(botAI, "frost trap", 5)))

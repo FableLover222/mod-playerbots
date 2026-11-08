@@ -10,6 +10,7 @@
 #include "Map.h"
 #include "HunterActions.h"
 #include "HunterPvpMove.h"
+#include "HunterPvpGuide.h"
 #include "HunterPvpVideo.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -53,7 +54,11 @@ bool HunterAspectOfTheDragonhawkTrigger::IsActive()
     {
         // v49 (PvP, not legacy): Viper halves the damage - back to Dragonhawk at 30% mana, not 60% (the guides only
         // use Viper "when about to run out of mana"; Viper Sting / Chimera Shot refill the rest).
-        uint8 const backAt = (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot)) ? 30 : 60;
+        // v55 (Jess guide: Viper while running between fights below 80%): out of combat in a battleground with no
+        // enemy near, Viper stays to 95% ("pvp viper between fights" put it up).
+        uint8 backAt = (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot)) ? 30 : 60;
+        if (ai::pvp::hunter::ViperRegenWindow(botAI))
+            backAt = uint8(ai::pvp::hunter::VIPER_BETWEEN_FIGHTS_BACK_MANA);
         return AI_VALUE2(uint8, "mana", "self target") >= backAt;
     }
 
@@ -63,8 +68,13 @@ bool HunterAspectOfTheDragonhawkTrigger::IsActive()
 bool HunterNoStingsActiveTrigger::IsActive()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
+    bool const pvp = !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot);
+    // v55 (PvP): our Scorpid Sting stays only while its Chimera Shot disarm is still to come (spell 53359 has a 1 min
+    // internal cooldown); once the disarm went out, Serpent Sting goes back on.
+    bool const scorpidKept = target && botAI->HasAura("scorpid sting", target, false, true) &&
+                             !(pvp && bot->HasSpellCooldown(ai::pvp::hunter::SPELL_CHIMERA_SCORPID_DISARM));
     if (!DebuffTrigger::IsActive() || !target || botAI->HasAura("serpent sting", target, false, true) ||
-        botAI->HasAura("scorpid sting", target, false, true) || botAI->HasAura("viper sting", target, false, true))
+        scorpidKept || botAI->HasAura("viper sting", target, false, true))
         return false;
 
     // v48 (PvP, not legacy): a sting gone within 8 s of the cast was dispelled (Cleanse / Cure Poison); recasting it
@@ -1013,4 +1023,27 @@ bool VolleyPvpAllowed(PlayerbotAI* botAI, Unit* target)
 
     GuidVector const enemies = context->GetValue<GuidVector>("nearest enemy players")->Get();
     return ai::pvp::CountEnemyPlayersAround(bot, target, enemies, VOLLEY_PVP_CLUSTER_RADIUS) >= VOLLEY_PVP_MIN_PLAYERS;
+}
+
+// ---- v55: Jess 3.3.5 MM guide / beginner guide (guides/video-hunter-notes.md) ---------------------------------------
+
+namespace
+{
+constexpr float RAPID_FIRE_OPENER_RANGE = 41.0f;  // 35 yd + Hawk Eye
+}  // namespace
+
+bool RapidFireTrigger::IsActive()
+{
+    if (!BoostTrigger::IsActive())
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    // "Rapid Fire before the very first shot": on the player kill target once the shots can land, never while still
+    // running in (the 15 s would be gone) or into an immune / CC'd target.
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->IsPlayer() && target->IsAlive() && target->IsInMap(bot) &&
+           bot->GetDistance(target) <= RAPID_FIRE_OPENER_RANGE && bot->IsWithinLOSInMap(target) &&
+           !ai::pvp::IsPoorPvpTargetFor(bot, target, false);
 }

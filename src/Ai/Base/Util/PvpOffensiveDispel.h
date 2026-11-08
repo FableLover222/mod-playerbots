@@ -53,7 +53,8 @@ inline OffensiveBuffValue ClassifyOffensiveBuff(SpellInfo const* info)
         "Hand of Freedom", "Hand of Protection", "Hand of Sacrifice", "Divine Plea",   "Ice Barrier",
         "Innervate",       "Sacrifice",          "Power Infusion",    "Pain Suppression", "Guardian Spirit",
         "Icy Veins",       "Arcane Power",       "Presence of Mind",  "Combustion",     "Nature's Swiftness",
-        "Elemental Mastery", "Tidal Force",      "Heroism",           "Bloodlust",      "Divine Favor"};
+        "Elemental Mastery", "Tidal Force",      "Heroism",           "Bloodlust",      "Divine Favor",
+        "Divine Protection"};  // v55 (Jess guide: -50% damage taken, "press it on luck ... then you burst him")
     static char const* const KILL_TARGET_ONLY[] = {"Power Word: Shield", "Sacred Shield", "Earth Shield",
                                                    "Mana Shield"};
 
@@ -327,6 +328,7 @@ inline Aura* FindHighValueEnrage(Player* bot, Unit* target)
         char const* name = info->SpellName[0];
         if (!std::strcmp(name, "Death Wish") || !std::strcmp(name, "Enraged Regeneration") ||
             !std::strcmp(name, "Bestial Wrath") || !std::strcmp(name, "The Beast Within") ||
+            !std::strcmp(name, "Recklessness") ||  // v55 (Jess guide; Spell.dbc: Enrage dispel type)
             (!std::strcmp(name, "Berserker Rage") && TeamHasFear(bot)))
             return aura;
     }

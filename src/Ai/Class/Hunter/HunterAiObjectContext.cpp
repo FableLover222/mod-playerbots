@@ -12,6 +12,7 @@
 #include "HunterBuffStrategies.h"
 #include "HunterPvpCc.h"
 #include "HunterPvpMove.h"
+#include "HunterPvpGuide.h"
 #include "HunterPvpVideo.h"
 #include "HunterTriggers.h"
 #include "MarksmanshipHunterStrategy.h"
@@ -141,6 +142,13 @@ public:
         creators["pvp freezing arrow on healer melee"] = &HunterTriggerFactoryInternal::pvp_freezing_arrow_on_healer_melee;
         creators["pvp hunter hold fire"] = &HunterTriggerFactoryInternal::pvp_hunter_hold_fire;
         creators["pvp hunter pet release"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_release;
+        // v55 (HunterPvpGuide.h)
+        creators["pvp scorpid disarm"] = &HunterTriggerFactoryInternal::pvp_scorpid_disarm;
+        creators["pvp chimera disarm"] = &HunterTriggerFactoryInternal::pvp_chimera_disarm;
+        creators["pvp deterrence cancel silence"] = &HunterTriggerFactoryInternal::pvp_deterrence_cancel_silence;
+        creators["pvp silencing shot dk"] = &HunterTriggerFactoryInternal::pvp_silencing_shot_dk;
+        creators["pvp roar of recovery"] = &HunterTriggerFactoryInternal::pvp_roar_of_recovery;
+        creators["pvp viper between fights"] = &HunterTriggerFactoryInternal::pvp_viper_between_fights;
     }
 
 private:
@@ -214,6 +222,15 @@ private:
     }
     static Trigger* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new PvpHunterHoldFireTrigger(botAI); }
     static Trigger* pvp_hunter_pet_release(PlayerbotAI* botAI) { return new PvpHunterPetReleaseTrigger(botAI); }
+    static Trigger* pvp_scorpid_disarm(PlayerbotAI* botAI) { return new PvpScorpidDisarmTrigger(botAI); }
+    static Trigger* pvp_chimera_disarm(PlayerbotAI* botAI) { return new PvpChimeraDisarmTrigger(botAI); }
+    static Trigger* pvp_deterrence_cancel_silence(PlayerbotAI* botAI)
+    {
+        return new PvpDeterrenceCancelSilenceTrigger(botAI);
+    }
+    static Trigger* pvp_silencing_shot_dk(PlayerbotAI* botAI) { return new PvpSilencingShotDkTrigger(botAI); }
+    static Trigger* pvp_roar_of_recovery(PlayerbotAI* botAI) { return new PvpRoarOfRecoveryTrigger(botAI); }
+    static Trigger* pvp_viper_between_fights(PlayerbotAI* botAI) { return new PvpViperBetweenFightsTrigger(botAI); }
     static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
     static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
     static Trigger* pvp_hunter_pet_target(PlayerbotAI* botAI) { return new HunterPetTargetPvpTrigger(botAI); }
@@ -329,6 +346,11 @@ public:
         creators["freezing arrow on healer melee"] = &HunterAiObjectContextInternal::freezing_arrow_on_healer_melee;
         creators["pvp hunter hold fire"] = &HunterAiObjectContextInternal::pvp_hunter_hold_fire;
         creators["hunter pet release"] = &HunterAiObjectContextInternal::hunter_pet_release;
+        // v55 (HunterPvpGuide.h)
+        creators["scorpid sting on disarm"] = &HunterAiObjectContextInternal::scorpid_sting_on_disarm;
+        creators["chimera shot on disarm"] = &HunterAiObjectContextInternal::chimera_shot_on_disarm;
+        creators["cancel deterrence"] = &HunterAiObjectContextInternal::cancel_deterrence;
+        creators["roar of recovery"] = &HunterAiObjectContextInternal::roar_of_recovery;
         creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
         creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
         creators["wyvern sting on pvp cc"] = &HunterAiObjectContextInternal::wyvern_sting_on_pvp_cc;
@@ -430,6 +452,10 @@ private:
     }
     static Action* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new HunterHoldFireAction(botAI); }
     static Action* hunter_pet_release(PlayerbotAI* botAI) { return new HunterPetReleaseAction(botAI); }
+    static Action* scorpid_sting_on_disarm(PlayerbotAI* botAI) { return new CastScorpidStingOnDisarmAction(botAI); }
+    static Action* chimera_shot_on_disarm(PlayerbotAI* botAI) { return new CastChimeraShotOnDisarmAction(botAI); }
+    static Action* cancel_deterrence(PlayerbotAI* botAI) { return new CancelDeterrenceAction(botAI); }
+    static Action* roar_of_recovery(PlayerbotAI* botAI) { return new RoarOfRecoveryAction(botAI); }
     static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
     static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
     static Action* wyvern_sting_on_pvp_cc(PlayerbotAI* botAI)

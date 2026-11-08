@@ -165,6 +165,15 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp hunter peel healer", { NextAction("wing clip on melee", 37.7f),
                                                                    NextAction("concussive shot on melee", 37.55f) }));
     triggers.push_back(new TriggerNode("pvp hunter hold fire", { NextAction("pvp hunter hold fire", 36.9f) }));
+
+    // v55 (HunterPvpGuide.h, beginner + Jess guides; never for legacy bots): Chimera Shot + Scorpid Sting disarm on a
+    // Bladestorm / Shadow Dance / Killing Spree or a bursting two-hander (above the trap / peel chain, the Chimera
+    // after the sting); Deterrence cancelled for a critical Silencing Shot (above "pvp silencing shot key cast" 41,
+    // MM); the pet's Roar of Recovery below 70% mana (beside Aspect of the Viper 28).
+    triggers.push_back(new TriggerNode("pvp chimera disarm", { NextAction("chimera shot on disarm", 40.95f) }));
+    triggers.push_back(new TriggerNode("pvp scorpid disarm", { NextAction("scorpid sting on disarm", 40.9f) }));
+    triggers.push_back(new TriggerNode("pvp deterrence cancel silence", { NextAction("cancel deterrence", 41.2f) }));
+    triggers.push_back(new TriggerNode("pvp roar of recovery", { NextAction("roar of recovery", 28.5f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====
