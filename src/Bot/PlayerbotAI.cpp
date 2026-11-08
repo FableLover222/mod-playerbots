@@ -4821,6 +4821,7 @@ bool PlayerbotAI::HasPlayerNearby(float range)
 };
 
 bool (*PlayerbotAI::forceActiveHook)(Player* bot) = nullptr;
+bool (*PlayerbotAI::keepLevelHook)(Player* bot) = nullptr;
 
 namespace
 {

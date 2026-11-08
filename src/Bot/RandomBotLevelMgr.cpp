@@ -393,6 +393,9 @@ int RandomBotLevelMgr::GetOrFlagPlayerBracket(Player* player)
     if (isRandomBot && IsNameInExcludeList(player, sPlayerbotAIConfig.LevelBracketsExcludeNames))
         return -1;
 
+    if (isRandomBot && PlayerbotAI::keepLevelHook && PlayerbotAI::keepLevelHook(player))
+        return -1;
+
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
     if (isRandomBot && sPlayerbotAIConfig.LevelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
         return -1;
@@ -665,6 +668,8 @@ void RandomBotLevelMgr::RunLevelBracketsDistribution()
             continue;
         if (IsNameInExcludeList(player, sPlayerbotAIConfig.LevelBracketsExcludeNames))
             continue;
+        if (PlayerbotAI::keepLevelHook && PlayerbotAI::keepLevelHook(player))
+            continue;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
         if (sPlayerbotAIConfig.LevelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
@@ -742,6 +747,12 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         }
 
         if (IsNameInExcludeList(bot, sPlayerbotAIConfig.LevelBracketsExcludeNames))
+        {
+            it = _pendingLevelResets.erase(it);
+            continue;
+        }
+
+        if (PlayerbotAI::keepLevelHook && PlayerbotAI::keepLevelHook(bot))
         {
             it = _pendingLevelResets.erase(it);
             continue;

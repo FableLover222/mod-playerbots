@@ -573,6 +573,10 @@ public:
     // Local hook (mod-bot-tactics war-bands): bots for which it returns true are always active, wherever they are.
     // Called from map threads: the implementation must be thread-safe.
     static bool (*forceActiveHook)(Player* bot);
+    // Local hook (mod-bot-tactics war-bands): bots for which it returns true keep their level - the level brackets
+    // (RandomBotLevelMgr) neither count nor re-level them (live: a band member re-levelled mid-hunt by the
+    // brackets got a new spec and a level gap that made it leave its band). Called from the world thread.
+    static bool (*keepLevelHook)(Player* bot);
     // Local A/B bench (mod-bot-tactics bench pvpMask 4/8): a "legacy PvP" bot plays the class logic as of build v22
     // (playerbots 329c5db7); every combat behaviour added after it is gated on IsLegacyPvp(). Setters are thread-safe.
     static void SetLegacyPvp(ObjectGuid guid, bool on);
