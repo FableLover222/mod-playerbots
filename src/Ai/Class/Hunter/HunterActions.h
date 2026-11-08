@@ -122,6 +122,17 @@ public:
 };
 
 // Freezing Arrow on the enemy healer while our kill target is low.
+// v49 (PvP, not legacy): Flare on the spot of a stealthed / invisible enemy player closing on the hunter or a group
+// member (FindPvpFlareTarget). Flare is ground-targeted: cast at the player's position.
+class CastFlareOnStealthAction : public Action
+{
+public:
+    CastFlareOnStealthAction(PlayerbotAI* botAI) : Action(botAI, "flare on stealth") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
 class CastFreezingArrowOnHealerAction : public CastSpellAction
 {
 public:
@@ -259,6 +270,9 @@ class CastReadinessAction : public CastBuffSpellAction
 public:
     CastReadinessAction(PlayerbotAI* botAI) :
         CastBuffSpellAction(botAI, "readiness") {}
+    // v49 (PvP, not legacy): only the defensive or the burst reset (ReadinessPvpDefensiveDue / ReadinessPvpBurstDue) -
+    // the "rapid fire" node's alternative spent it ~20 s into every v47 bench match just to recast Rapid Fire.
+    bool isUseful() override;
 };
 
 class CastDisengageAction : public CastSpellAction
@@ -544,11 +558,13 @@ public:
     bool isUseful() override;
 };
 
+// v49 (PvP, not legacy): never for a Survival hunter - the fire traps share Black Arrow's cooldown.
 class CastExplosiveTrapAction : public CastSpellAction
 {
 public:
     CastExplosiveTrapAction(PlayerbotAI* botAI) :
         CastSpellAction(botAI, "explosive trap") {}
+    bool isUseful() override;
 };
 
 class CastBlackArrowAction : public CastDebuffSpellAction
@@ -685,10 +701,12 @@ public:
     CastMultiShotAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "multi-shot") {}
 };
 
+// v49: VolleyPvpAllowed in PvP (never in an arena; in a battleground only free and on a cluster of 3+ players).
 class CastVolleyAction : public CastSpellAction
 {
 public:
     CastVolleyAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "volley") {}
+    bool isUseful() override;
     ActionThreatType getThreatType() override
     {
         return ActionThreatType::Aoe;

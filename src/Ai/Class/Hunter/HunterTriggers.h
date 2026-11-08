@@ -317,6 +317,7 @@ protected:
 // ---- PvP round 2 (every trigger here checks ai::pvp::IsInPvpCombat) ----
 
 // Player kill target in shooting range without any healing reduction: Aimed Shot (its 50% healing debuff).
+// v49 (not legacy): on cooldown whatever the target carries - the guides fire it on cooldown for its damage too.
 class AimedShotPvpTrigger : public Trigger
 {
 public:
@@ -436,13 +437,21 @@ public:
     bool IsActive() override;
 };
 
+// v49: defensive Readiness (the "pvp readiness" trigger): a melee on the hunter with Deterrence and Disengage both
+// spent. Offensive Readiness: the player kill target is in a burst window (below 50%, or no free enemy healer can reach
+// it) and Rapid Fire plus the hunter's big shots (Chimera Shot / Aimed Shot, whichever it knows) are all on cooldown -
+// Readiness resets them for a second instant-cast sequence. In PvP (not legacy) Readiness is cast for nothing else
+// (the "rapid fire" node's alternative spent it ~20 s into every v47 bench match).
+bool ReadinessPvpDefensiveDue(PlayerbotAI* botAI);
+bool ReadinessPvpBurstDue(PlayerbotAI* botAI);
+
 // Melee on the hunter with Deterrence and Disengage both on cooldown: Readiness resets them.
 class ReadinessPvpTrigger : public Trigger
 {
 public:
     ReadinessPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp readiness") {}
 
-    bool IsActive() override;
+    bool IsActive() override { return ReadinessPvpDefensiveDue(botAI); }
 };
 
 // Feigning in a battleground / arena for 300 ms+: stand up and keep fighting.
@@ -453,5 +462,31 @@ public:
 
     bool IsActive() override;
 };
+
+// ---- v49: WotLK hunter PvP guides audit (never for legacy bots; PvP combat only) -----------------------------------
+
+class ReadinessBurstPvpTrigger : public Trigger
+{
+public:
+    ReadinessBurstPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp readiness burst") {}
+
+    bool IsActive() override { return ReadinessPvpBurstDue(botAI); }
+};
+
+// A hostile stealthed / invisible player the hunter cannot see, within Flare range, closing on the hunter or a group
+// member (10 yd): Flare its spot. nullptr when none.
+Unit* FindPvpFlareTarget(PlayerbotAI* botAI);
+
+class FlarePvpTrigger : public Trigger
+{
+public:
+    FlarePvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp flare") {}
+
+    bool IsActive() override { return FindPvpFlareTarget(botAI) != nullptr; }
+};
+
+// Volley (6 s channel, rooted to the spot) in PvP: never in an arena; in a battleground only with nobody on the hunter
+// (20 yd) and three or more enemy players around the target. Always allowed outside PvP and for legacy bots.
+bool VolleyPvpAllowed(PlayerbotAI* botAI, Unit* target);
 
 #endif

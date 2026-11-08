@@ -132,6 +132,13 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp disengage over trap", { NextAction("disengage over trap", 40.8f) }));
     triggers.push_back(new TriggerNode("pvp frost trap melee", { NextAction("frost trap at feet", 40.6f) }));
     triggers.push_back(new TriggerNode("pvp snake trap melee", { NextAction("snake trap at feet", 40.4f) }));
+
+    // v49 (WotLK hunter PvP guides, never for legacy bots): Flare on a stealthed / invisible player closing on the
+    // hunter or a member (before its opener; above the trap chains); offensive Readiness once Rapid Fire and the big
+    // shots are spent on a kill target in a burst window (above Kill Command 18.5 / Kill Shot 18: the reset re-arms
+    // Rapid Fire 29, Chimera Shot 17.95 and Aimed Shot 17.9). In PvP Readiness fires for nothing else.
+    triggers.push_back(new TriggerNode("pvp flare", { NextAction("flare on stealth", 46.0f) }));
+    triggers.push_back(new TriggerNode("pvp readiness burst", { NextAction("readiness", 18.6f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

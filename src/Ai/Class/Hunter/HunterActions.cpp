@@ -198,10 +198,53 @@ bool CastHuntersMarkAction::Execute(Event event)
     return true;
 }
 
+namespace
+{
+// v49 (PvP, not legacy): a Survival hunter keeps the fire traps' shared cooldown for Black Arrow (its strongest shot;
+// the guides never trade it for a trap at the feet - Frost / Snake Trap do that job).
+bool FireTrapSavedForBlackArrow(PlayerbotAI* botAI)
+{
+    return !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(botAI->GetBot()) && botAI->HasSpell("black arrow");
+}
+}  // namespace
+
 bool CastImmolationTrapAction::isUseful()
 {
     Unit* target = GetTarget();
-    return target && !botAI->HasSpell("explosive trap");
+    return target && !botAI->HasSpell("explosive trap") && !FireTrapSavedForBlackArrow(botAI);
+}
+
+bool CastExplosiveTrapAction::isUseful()
+{
+    return !FireTrapSavedForBlackArrow(botAI) && CastSpellAction::isUseful();
+}
+
+bool CastVolleyAction::isUseful()
+{
+    return VolleyPvpAllowed(botAI, GetTarget()) && CastSpellAction::isUseful();
+}
+
+bool CastReadinessAction::isUseful()
+{
+    if (!CastBuffSpellAction::isUseful())
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    return ReadinessPvpDefensiveDue(botAI) || ReadinessPvpBurstDue(botAI);
+}
+
+bool CastFlareOnStealthAction::isUseful() { return FindPvpFlareTarget(botAI) != nullptr; }
+
+bool CastFlareOnStealthAction::Execute(Event /*event*/)
+{
+    Unit* hidden = FindPvpFlareTarget(botAI);
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "flare");
+    if (!hidden || !spellId)
+        return false;
+
+    return botAI->CastSpell(spellId, hidden->GetPositionX(), hidden->GetPositionY(), hidden->GetPositionZ());
 }
 
 Value<Unit*>* CastFreezingTrap::GetTargetValue()

@@ -184,6 +184,9 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "hunter pet growl off",
         "pvp chimera shot",
         "pvp disc flash heal",
+        // v49 hunter guides audit
+        "pvp flare",
+        "pvp readiness burst",
     };
     return names;
 }
@@ -295,6 +298,8 @@ std::unordered_set<std::string> const& PostV22Actions()
         "silencing shot on pvp lockout healer",
         // v48 hunter / Disc audit
         "hunter pet growl off",
+        // v49 hunter guides audit
+        "flare on stealth",
     };
     return names;
 }

@@ -7,6 +7,7 @@
 #include "HunterTriggers.h"
 #include "GenericSpellActions.h"
 #include "GenericTriggers.h"
+#include "Map.h"
 #include "HunterActions.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -14,6 +15,7 @@
 #include "Playerbots.h"
 #include "Pet.h"
 #include "PetsAction.h"
+#include "PvpBurst.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "TargetValue.h"
@@ -45,7 +47,12 @@ bool HunterAspectOfTheDragonhawkTrigger::IsActive()
         return false;
 
     if (botAI->HasAura("aspect of the viper", target))
-        return AI_VALUE2(uint8, "mana", "self target") >= 60;
+    {
+        // v49 (PvP, not legacy): Viper halves the damage - back to Dragonhawk at 30% mana, not 60% (the guides only
+        // use Viper "when about to run out of mana"; Viper Sting / Chimera Shot refill the rest).
+        uint8 const backAt = (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot)) ? 30 : 60;
+        return AI_VALUE2(uint8, "mana", "self target") >= backAt;
+    }
 
     return true;
 }
@@ -159,6 +166,12 @@ bool SerpentStingOnAttackerTrigger::IsActive()
     if (!target)
         return false;
 
+    // v49 (arena, not legacy): no Serpent Sting spread over off-targets - a damage-over-time on them breaks our own
+    // Wyvern Sting / Freezing Arrow / Scatter and keeps the CC finders (no-DoT rule) from picking them.
+    if (!botAI->IsLegacyPvp() && bot->InArena() && target->IsPlayer() &&
+        target != AI_VALUE(Unit*, "current target"))
+        return false;
+
     return !botAI->HasAura("scorpid sting", target, false, true) &&
            !botAI->HasAura("viper sting", target, false, true);
 }
@@ -178,6 +191,10 @@ bool VolleyChannelCheckTrigger::IsActive()
     if (Spell* spell = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
         spell && VOLLEY_SPELL_IDS.count(spell->m_spellInfo->Id))
     {
+        // v49 (PvP, not legacy): stop the channel once Volley is no longer allowed (an enemy player on the hunter...).
+        if (!VolleyPvpAllowed(botAI, spell->m_targets.GetUnitTarget()))
+            return true;
+
         return !HasEnoughAoeTargets(botAI, bot->GetPosition(), sPlayerbotAIConfig.SightDistance, minEnemies);
     }
 
@@ -337,7 +354,15 @@ bool AimedShotPvpTrigger::IsActive()
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
-    if (!target || !target->IsPlayer() || !target->IsAlive() || ai::pvp::HasHealingReduction(target))
+    if (!target || !target->IsPlayer() || !target->IsAlive())
+        return false;
+
+    // v49 (not legacy): on cooldown - the guides use Aimed Shot on cooldown for its damage as well; the healing
+    // reduction only gated it before (v47 bench: 2.9 Aimed Shots in an ~80 s match, 8 s cooldown with the glyph).
+    if (botAI->IsLegacyPvp() && ai::pvp::HasHealingReduction(target))
+        return false;
+
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsPoorPvpTarget(bot, target, false))
         return false;
 
     float const distance = bot->GetDistance(target);
@@ -674,8 +699,9 @@ bool DeterrencePvpTrigger::IsActive()
     return health < DETERRENCE_ONE_MELEE_HEALTH - 10.0f || bot->HasRootAura() || !KnowsReadySpell(botAI, "disengage");
 }
 
-bool ReadinessPvpTrigger::IsActive()
+bool ReadinessPvpDefensiveDue(PlayerbotAI* botAI)
 {
+    Player* bot = botAI->GetBot();
     if (!Round4Pvp(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !KnowsReadySpell(botAI, "readiness"))
         return false;
 
@@ -810,4 +836,131 @@ bool HunterPetGrowlOffTrigger::IsActive()
     }
 
     return growlOn && ShouldHunterPetGrowlBeOff(botAI);
+}
+
+// ---- v49: WotLK hunter PvP guides audit (Warcraft Tavern / Icy Veins MM + Survival) --------------------------------
+
+namespace
+{
+constexpr float READINESS_BURST_RANGE = 41.0f;     // the kill target within shooting range (Hawk Eye included)
+constexpr float READINESS_BURST_HEALTH = 50.0f;
+constexpr float FLARE_CLOSE_RANGE = 10.0f;         // the stealthed player this close to the hunter / a member
+constexpr float FLARE_MEMBER_RANGE = 40.0f;
+constexpr float VOLLEY_PVP_THREAT_RANGE = 20.0f;
+constexpr float VOLLEY_PVP_CLUSTER_RADIUS = 8.0f;
+constexpr uint8 VOLLEY_PVP_MIN_PLAYERS = 3;
+
+// The spell is known and on cooldown, or not known at all (nothing to reset).
+bool SpentOrUnknown(PlayerbotAI* botAI, std::string const& name)
+{
+    uint32 const spellId = HunterSpellId(botAI, name);
+    return !spellId || botAI->GetBot()->HasSpellCooldown(spellId);
+}
+}  // namespace
+
+bool ReadinessPvpBurstDue(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !KnowsReadySpell(botAI, "readiness"))
+        return false;
+
+    // Rapid Fire spent (and no longer running) plus every big shot the hunter knows; at least one of them known.
+    if (!KnownOnCooldown(botAI, "rapid fire") || botAI->HasAura("rapid fire", bot))
+        return false;
+
+    if (!HunterSpellId(botAI, "chimera shot") && !HunterSpellId(botAI, "aimed shot"))
+        return false;
+
+    if (!SpentOrUnknown(botAI, "chimera shot") || !SpentOrUnknown(botAI, "aimed shot"))
+        return false;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* target = context->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsPlayer() || !target->IsAlive() || !target->IsInMap(bot) ||
+        !bot->IsValidAttackTarget(target) || bot->GetDistance(target) > READINESS_BURST_RANGE ||
+        !bot->IsWithinLOSInMap(target) || ai::pvp::IsPoorPvpTarget(bot, target, false))
+        return false;
+
+    if (target->GetHealthPct() < READINESS_BURST_HEALTH)
+        return true;
+
+    GuidVector const enemies = context->GetValue<GuidVector>("nearest enemy players")->Get();
+    return !ai::pvp::FindFreeEnemyHealerFor(bot, target, enemies);
+}
+
+Unit* FindPvpFlareTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !KnowsReadySpell(botAI, "flare"))
+        return nullptr;
+
+    // Only arenas and battlegrounds: the map's player list is small there.
+    Map* map = bot->GetMap();
+    if (!map || !(bot->InArena() || bot->InBattleground()))
+        return nullptr;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(HunterSpellId(botAI, "flare"));
+    if (!info)
+        return nullptr;
+
+    float const range = info->GetMaxRange(false, bot);
+    std::vector<Player*> const members = ai::pvp::GroupMembersInRange(bot, FLARE_MEMBER_RANGE, true);
+
+    Unit* best = nullptr;
+    float bestDistance = range;
+    for (auto& ref : map->GetPlayers())
+    {
+        Player* enemy = ref.GetSource();
+        if (!enemy || enemy == bot || !enemy->IsAlive() || !enemy->IsInWorld() || enemy->IsGameMaster() ||
+            !enemy->IsHostileTo(bot) || !(ai::pvp::IsStealthed(enemy) || enemy->HasInvisibilityAura()) ||
+            bot->CanSeeOrDetect(enemy))
+            continue;
+
+        float const distance = bot->GetDistance(enemy);
+        if (distance > bestDistance || !bot->IsWithinLOSInMap(enemy))
+            continue;
+
+        // A rogue / druid sneaking up on us: Flare where it walks (a stealthed player far from everybody is left
+        // alone; the 20 s cooldown would be gone when it opens).
+        bool close = false;
+        for (Player* member : members)
+        {
+            if (member->GetDistance(enemy) <= FLARE_CLOSE_RANGE)
+            {
+                close = true;
+                break;
+            }
+        }
+
+        if (!close)
+            continue;
+
+        best = enemy;
+        bestDistance = distance;
+    }
+
+    return best;
+}
+
+bool VolleyPvpAllowed(PlayerbotAI* botAI, Unit* target)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    // A 6 s channel rooted to the spot: never in an arena (bench v47: up to 2.4 Volleys a match).
+    if (bot->InArena())
+        return false;
+
+    if (ai::pvp::FindEnemyPlayerOnBot(bot, VOLLEY_PVP_THREAT_RANGE))
+        return false;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    if (!target)
+        target = context->GetValue<Unit*>("current target")->Get();
+    if (!target)
+        return false;
+
+    GuidVector const enemies = context->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::CountEnemyPlayersAround(bot, target, enemies, VOLLEY_PVP_CLUSTER_RADIUS) >= VOLLEY_PVP_MIN_PLAYERS;
 }
