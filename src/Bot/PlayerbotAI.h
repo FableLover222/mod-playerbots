@@ -582,6 +582,16 @@ public:
     static void SetLegacyPvp(ObjectGuid guid, bool on);
     static void ClearAllLegacyPvp();
     bool IsLegacyPvp() const;
+    // Local (mod-bot-tactics scenario tests): a paused bot skips UpdateAI entirely (scripted by the scenario).
+    // Thread-safe, lock-free check; at most 64 paused bots at a time.
+    static void SetAiPaused(ObjectGuid guid, bool on);
+    static void ClearAllAiPaused();
+    bool IsAiPaused() const;
+    // Local (mod-bot-tactics fight recorder): last action executed by the engine and the trigger that pushed it.
+    // Written on the bot's map thread; read by the recorder on the world thread (never concurrent).
+    std::string lastExecAction;
+    std::string lastExecTrigger;
+    uint32 lastExecMs = 0;
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
     bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);

@@ -961,6 +961,14 @@ bool Engine::ListenAndExecute(Action* action, Event event)
         actionExecuted = actionExecutionListeners.AllowExecution(action, event) ? action->Execute(event) : true;
     }
 
+    // Local (mod-bot-tactics fight recorder): the last executed action and the trigger (event source) behind it.
+    if (actionExecuted)
+    {
+        botAI->lastExecAction = action->getName();
+        botAI->lastExecTrigger = event.GetSource();
+        botAI->lastExecMs = getMSTime();
+    }
+
     if (botAI->HasStrategy("debug", BOT_STATE_NON_COMBAT))
     {
         std::ostringstream out;

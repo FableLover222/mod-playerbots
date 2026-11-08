@@ -303,6 +303,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         bot->GetSession()->IsLoggingOut() || bot->IsDuringRemoveFromWorld())
         return;
 
+    // Scenario test: the bot is scripted by mod-bot-tactics, its AI does nothing.
+    if (IsAiPaused())
+        return;
+
     // Bots send no movement opcodes, so m_lastFallZ stays frozen and Player::IsFalling() (a Z test
     // against it) blocks LFG teleports. Unit::IsFalling() is the flag test, so real falls keep theirs.
     if (!bot->Unit::IsFalling())
@@ -4845,6 +4849,58 @@ void PlayerbotAI::ClearAllLegacyPvp()
     std::lock_guard<std::mutex> lock(g_legacyPvpLock);
     g_legacyPvpBots.clear();
     g_legacyPvpGen.fetch_add(1, std::memory_order_release);
+}
+
+namespace
+{
+std::atomic<uint64> g_aiPaused[64];
+std::atomic<uint32> g_aiPausedN{0};
+}  // namespace
+
+void PlayerbotAI::SetAiPaused(ObjectGuid guid, bool on)
+{
+    uint64 const raw = guid.GetRawValue();
+    if (!raw)
+        return;
+    for (auto& slot : g_aiPaused)
+        if (slot.load() == raw)
+        {
+            if (!on)
+            {
+                slot = 0;
+                g_aiPausedN.fetch_sub(1);
+            }
+            return;
+        }
+    if (!on)
+        return;
+    for (auto& slot : g_aiPaused)
+    {
+        uint64 expected = 0;
+        if (slot.compare_exchange_strong(expected, raw))
+        {
+            g_aiPausedN.fetch_add(1);
+            return;
+        }
+    }
+}
+
+void PlayerbotAI::ClearAllAiPaused()
+{
+    for (auto& slot : g_aiPaused)
+        slot = 0;
+    g_aiPausedN = 0;
+}
+
+bool PlayerbotAI::IsAiPaused() const
+{
+    if (!g_aiPausedN.load(std::memory_order_relaxed) || !bot)
+        return false;
+    uint64 const raw = bot->GetGUID().GetRawValue();
+    for (auto const& slot : g_aiPaused)
+        if (slot.load(std::memory_order_relaxed) == raw)
+            return true;
+    return false;
 }
 
 bool PlayerbotAI::IsLegacyPvp() const
