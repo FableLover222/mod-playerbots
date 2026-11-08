@@ -35,6 +35,10 @@ public:
 
     std::string const getSpell() { return spell; }
 
+    // PvP CC chain hold (castgate::WastesHardControl): this spell's hard control at `spellTarget` would land on top
+    // of a running one, beside a group member's control cast, or into immune DR. Never for legacy bots / out of PvP.
+    bool IsWastedPvpControl(Unit* spellTarget);
+
 protected:
     std::string spell;
     float range;

@@ -297,7 +297,9 @@ class CastDeepFreezeAction : public CastSpellAction
 {
 public:
     CastDeepFreezeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "deep freeze") {}
-    bool isPossible() override { return true; }
+    // Stays free of CanCastSpell (the Fingers of Frost "frozen" state), but in PvP it obeys the CC chain hold
+    // (live 2026-11-08: Deep Freeze 0.5 s into the owner's Kidney Shot).
+    bool isPossible() override { return !IsWastedPvpControl(GetTarget()); }
 };
 
 class CastRemoveCurseAction : public CastCureSpellAction

@@ -13,10 +13,16 @@
 #include <unordered_map>
 #include <vector>
 
+#include "Config.h"
+#include "Creature.h"
 #include "GameTime.h"
+#include "Log.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PvpUtils.h"
+#include "Spell.h"
+#include "SpellAuraEffects.h"
+#include "SpellAuras.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 
@@ -349,5 +355,150 @@ bool BreaksTeamControl(Player* bot, Unit* target, SpellInfo const* info, GuidVec
     }
 
     return true;
+}
+
+namespace
+{
+// FREEZE is left out on purpose: Frost Nova / Frostbite are roots (Freezing Trap counts through its MOD_STUN aura).
+constexpr uint64 HARD_CC_MECHANICS =
+    (1ULL << MECHANIC_STUN) | (1ULL << MECHANIC_FEAR) | (1ULL << MECHANIC_CHARM) | (1ULL << MECHANIC_POLYMORPH) |
+    (1ULL << MECHANIC_SAPPED) | (1ULL << MECHANIC_SLEEP) | (1ULL << MECHANIC_HORROR) | (1ULL << MECHANIC_KNOCKOUT) |
+    (1ULL << MECHANIC_DISORIENTED) | (1ULL << MECHANIC_BANISH);
+constexpr int32 PERMANENT_CC_MS = 60000;
+constexpr float CC_CAST_SCAN = 40.0f;
+constexpr uint32 SPELL_DEEP_FREEZE = 44572;
+
+bool IsHardCcAuraType(uint32 aura)
+{
+    switch (aura)
+    {
+        case SPELL_AURA_MOD_STUN:
+        case SPELL_AURA_MOD_FEAR:
+        case SPELL_AURA_MOD_CONFUSE:
+        case SPELL_AURA_MOD_CHARM:
+        case SPELL_AURA_MOD_POSSESS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+uint64 HardCcMechanics(SpellInfo const* info)
+{
+    uint64 m = info->GetAllEffectsMechanicMask();
+    if (info->Mechanic)
+        m |= 1ULL << info->Mechanic;
+    return m & HARD_CC_MECHANICS;
+}
+
+// `info` itself puts a hard control on its target (aura type or mechanic).
+bool AppliesHardCc(SpellInfo const* info)
+{
+    if (!info || info->IsPositive())
+        return false;
+    if (HardCcMechanics(info))
+        return true;
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        if (IsHardCcAuraType(info->Effects[i].ApplyAuraName))
+            return true;
+    return false;
+}
+
+bool IsGapCloser(SpellInfo const* info)
+{
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        switch (info->Effects[i].Effect)
+        {
+            case SPELL_EFFECT_CHARGE:
+            case SPELL_EFFECT_CHARGE_DEST:
+            case SPELL_EFFECT_JUMP:
+            case SPELL_EFFECT_JUMP_DEST:
+                return true;
+            default:
+                break;
+        }
+    return false;
+}
+
+// The spell carrying the hard control of `info`: itself, or a spell it triggers on the target; nullptr if none.
+SpellInfo const* HardCcCarrier(SpellInfo const* info)
+{
+    if (AppliesHardCc(info))
+        return info;
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        SpellEffectInfo const& eff = info->Effects[i];
+        if ((eff.Effect == SPELL_EFFECT_TRIGGER_SPELL || eff.Effect == SPELL_EFFECT_TRIGGER_MISSILE) && eff.TriggerSpell)
+            if (SpellInfo const* trig = sSpellMgr->GetSpellInfo(eff.TriggerSpell); AppliesHardCc(trig))
+                return trig;
+    }
+    return nullptr;
+}
+
+// The longest hard control running on `u` (any caster), in ms; 0 if none.
+int32 HardCcRemainingMs(Unit* u)
+{
+    int32 best = 0;
+    for (auto const& [auraId, app] : u->GetAppliedAuras())
+    {
+        if (app->IsPositive())
+            continue;
+        Aura const* aura = app->GetBase();
+        SpellInfo const* info = aura->GetSpellInfo();
+        bool hard = HardCcMechanics(info) != 0;
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS && !hard; ++i)
+            if (AuraEffect const* eff = aura->GetEffect(i))
+                hard = IsHardCcAuraType(eff->GetAuraType());
+        if (!hard)
+            continue;
+        int32 const d = aura->GetDuration() < 0 ? PERMANENT_CC_MS : aura->GetDuration();
+        best = std::max(best, d);
+    }
+    return best;
+}
+
+uint32 ChainLeadMs()
+{
+    int32 const lead = sConfigMgr->GetOption<int32>("BotTactics.Pvp.Chain.LeadMs", 300, false);
+    return lead > 0 ? uint32(lead) : 0;
+}
+}  // namespace
+
+bool WastesHardControl(Player* bot, Unit* target, SpellInfo const* info)
+{
+    if (!bot || !target || !info || target == bot || !target->IsAlive() || info->IsPositive() || IsGapCloser(info))
+        return false;
+    SpellInfo const* cc = HardCcCarrier(info);
+    if (!cc || !bot->IsValidAttackTarget(target))
+        return false;
+
+    // Deep Freeze on a stun-immune creature turns into damage (spell_mage_deep_freeze_immunity_state).
+    if (info->Id == SPELL_DEEP_FREEZE)
+        if (Creature* c = target->ToCreature(); c && c->HasMechanicTemplateImmunity(1ULL << MECHANIC_STUN))
+            return false;
+
+    DiminishingGroup const group = GetDiminishingReturnsGroupForSpell(cc, false);
+    bool const drImmune = group != DIMINISHING_NONE && target->GetDiminishing(group) >= DIMINISHING_LEVEL_IMMUNE;
+    if (drImmune)
+        return !IsDamagingSpell(info);  // a damage + control spell still hits; nothing left to waste
+
+    // Already controlled past the chain window: land as the current control ends, not on top of it.
+    uint32 const castMs = info->CalcCastTime(bot);
+    uint32 const travelMs = info->Speed > 0.0f ? uint32(bot->GetDistance(target) / info->Speed * 1000.0f) : 0;
+    int32 const remaining = HardCcRemainingMs(target);
+    if (remaining > int32(castMs + travelMs + ChainLeadMs()))
+    {
+        LOG_DEBUG("playerbots", "PvP CC chain hold: {} holds {} on {} (hard control {} ms left)", bot->GetName(),
+                  info->SpellName[0], target->GetName(), remaining);
+        return true;
+    }
+
+    // A group member's hard control cast is already on its way to the target.
+    for (Player* member : GroupMembersInRange(bot, CC_CAST_SCAN, false))
+        if (Spell* sp = GetHarmfulCastAt(member, target))
+            if (HardCcCarrier(sp->GetSpellInfo()))
+                return true;
+
+    return false;
 }
 }  // namespace ai::pvp::castgate

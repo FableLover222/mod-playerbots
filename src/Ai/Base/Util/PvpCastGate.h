@@ -45,6 +45,20 @@ bool ControlAbandonExhausted(Player* bot);
 // A refusal only fails isPossible, so the engine falls through to the next (single-target) action in the same tick;
 // it lasts no longer than the control itself (no streak state needed).
 bool BreaksTeamControl(Player* bot, Unit* target, SpellInfo const* info, GuidVector const& enemies);
+
+// Local fix (2026-11-08, live: the owner's Kidney Shot, then 0.5 s later his companion mage's Deep Freeze on the same
+// war-band member - the mage rotation casts Deep Freeze on Fingers of Frost and nothing timed it). CC chain hold for
+// every bot (party companions in world PvP, war-bands, arena, battlegrounds): `info` is a hard control (stun,
+// incapacitate, disorient, fear, horror, polymorph, sleep, charm, banish - by aura type and mechanic, also through
+// a triggered spell; roots, slows, silences and interrupts are not) aimed at `target` and would be wasted:
+//  - `target` already has a hard control from anyone (players included) that still runs longer than this spell's
+//    cast + travel time + BotTactics.Pvp.Chain.LeadMs (default 300): the cast waits for the chain window;
+//  - a group member is casting a hard control at `target` right now;
+//  - `target`'s diminishing returns for the spell's DR group are at immune (a spell that also deals damage is then
+//    allowed: no control to waste, and its damage still lands).
+// Deep Freeze at a creature template-immune to stuns is allowed (it deals damage then). Gap closers (Charge,
+// Intercept, Feral Charge: charge / jump effects) are never held. Callers gate on IsInPvpCombat / !IsLegacyPvp.
+bool WastesHardControl(Player* bot, Unit* target, SpellInfo const* info);
 }  // namespace ai::pvp::castgate
 
 #endif

@@ -293,7 +293,19 @@ bool CastSpellAction::isPossible()
     if (BreaksPvpTeamControl(botAI, spell, spellTarget))
         return false;
 
+    if (IsWastedPvpControl(spellTarget))
+        return false;
+
     return !IsLostPvpCastBar(botAI, spell, spellTarget);
+}
+
+bool CastSpellAction::IsWastedPvpControl(Unit* spellTarget)
+{
+    if (!spellTarget || spellTarget == bot || botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+    return info && ai::pvp::castgate::WastesHardControl(bot, spellTarget, info);
 }
 
 CastMeleeSpellAction::CastMeleeSpellAction(
