@@ -7,6 +7,7 @@
 #include "EnemyPlayerValue.h"
 #include "CombatManager.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "PvpValues.h"
 #include "ServerFacade.h"
 #include "Vehicle.h"
@@ -55,6 +56,21 @@ Unit* EnemyPlayerValue::Calculate()
             controllingVehicle = true;
     }
 
+    // PvP (not legacy): an enemy held in our own team's breakable CC or immune to the bot's damage (Divine Shield, Ice
+    // Block, Cyclone, Deterrence, Hand of Protection vs physical; Anti-Magic Shell / Cloak of Shadows vs casters) is
+    // only the fallback when no other enemy qualifies.
+    bool const avoidPoor = !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot);
+    bool const spellDamage = PlayerbotAI::IsCaster(bot);
+    Unit* poorFallback = nullptr;
+    auto const isPoor = [&](Unit* unit)
+    {
+        if (!avoidPoor || !ai::pvp::IsPoorPvpTarget(bot, unit, spellDamage))
+            return false;
+        if (!poorFallback)
+            poorFallback = unit;
+        return true;
+    };
+
     // 1. Check units we are currently in PvP combat with.
     std::vector<Unit*> targets;
     Unit* pVictim = bot->GetVictim();
@@ -75,14 +91,13 @@ Unit* EnemyPlayerValue::Calculate()
         targets.push_back(pTarget);
     }
 
-    if (!targets.empty())
-    {
-        std::sort(targets.begin(), targets.end(),
-                  [&](Unit const* pUnit1, Unit const* pUnit2)
-                  { return bot->GetDistance(pUnit1) < bot->GetDistance(pUnit2); });
-
-        return *targets.begin();
-    }
+    // Closest first; poor targets only as the fallback.
+    std::sort(targets.begin(), targets.end(),
+              [&](Unit const* pUnit1, Unit const* pUnit2)
+              { return bot->GetDistance(pUnit1) < bot->GetDistance(pUnit2); });
+    for (Unit* target : targets)
+        if (!isPoor(target))
+            return target;
 
     // 2. Find enemy player in range.
     // Local change (owner request 2026-11-07): bots led by a real player never START world PvP on their own;
@@ -126,7 +141,8 @@ Unit* EnemyPlayerValue::Calculate()
             continue;
 
         if (bot->IsWithinLOSInMap(pTarget) &&
-            (controllingCannon || (fabs(bot->GetPositionZ() - pTarget->GetPositionZ()) < 30.0f)))
+            (controllingCannon || (fabs(bot->GetPositionZ() - pTarget->GetPositionZ()) < 30.0f)) &&
+            !isPoor(pTarget))
             return pTarget;
     }
 
@@ -148,13 +164,14 @@ Unit* EnemyPlayerValue::Calculate()
                     if (!IsUnavailableCombatTarget(bot, pAttacker) && pAttacker->IsPlayer() &&
                         bot->IsWithinDist(pAttacker, maxAggroDistance * 2.0f) && bot->IsWithinLOSInMap(pAttacker) &&
                         pAttacker != pVictim &&
-                        (bot->InBattleground() ? bot->CanSeeOrDetect(pAttacker) : pAttacker->CanSeeOrDetect(bot)))
+                        (bot->InBattleground() ? bot->CanSeeOrDetect(pAttacker) : pAttacker->CanSeeOrDetect(bot)) &&
+                        !isPoor(pAttacker))
                         return pAttacker;
             }
         }
     }
 
-    return nullptr;
+    return poorFallback;
 }
 
 float EnemyPlayerValue::GetMaxAttackDistance()

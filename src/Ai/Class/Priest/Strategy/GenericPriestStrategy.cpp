@@ -65,6 +65,10 @@ void PriestCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("dispel magic", { NextAction("dispel magic", 41.0f) }));
     triggers.push_back(new TriggerNode("dispel magic on party",
                                        { NextAction("dispel magic on party", 40.0f) }));
+    // PvP cleanse ASAP: a teammate in polymorph / fear / Hammer of Justice / Deep Freeze / silence (roots on melee)
+    // gets Dispel Magic above every heal and the other PvP reactions.
+    triggers.push_back(new TriggerNode("dispel magic cc on party",
+                                       { NextAction("dispel magic cc on party", ACTION_DISPEL + 3) }));
     triggers.push_back(
         new TriggerNode("cure disease", { NextAction("abolish disease", 31.0f) }));
     triggers.push_back(new TriggerNode(

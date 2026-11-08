@@ -6,6 +6,7 @@
 
 #include "BattleGroundTactics.h"
 #include "ArenaCoordValues.h"
+#include "PvpUtils.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
 #include "BattleGroundJoinAction.h"
@@ -5263,7 +5264,9 @@ bool ArenaTactics::Execute(Event /*event*/)
     static std::vector<uint32> const tunnelPcts =
         ArenaKillTargetValue::ParseBands("ArenaCoord.TunnelPct", {60, 30, 10, 0});
     uint32 tunnelPct = tunnelPcts[std::min<size_t>(sharp >= 1 ? sharp - 1 : 0, tunnelPcts.size() - 1)];
-    if (kill && bot->GetVictim() && bot->GetVictim() != kill && urand(0, 99) < tunnelPct)
+    // Never tunnel onto a victim held in our own team's breakable CC or immune to this bot's damage (not legacy).
+    if (kill && bot->GetVictim() && bot->GetVictim() != kill && urand(0, 99) < tunnelPct &&
+        (botAI->IsLegacyPvp() || !ai::pvp::IsPoorPvpTarget(bot, bot->GetVictim(), PlayerbotAI::IsCaster(bot))))
         kill = bot->GetVictim();
 
     // Human master's target outranks the function (partner bots follow the player).

@@ -7,6 +7,7 @@
 #include "InvalidTargetValue.h"
 #include "AttackersValue.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "PvpValues.h"
 #include "Unit.h"
 
@@ -19,6 +20,16 @@ bool InvalidTargetValue::Calculate()
     Unit* enemy = AI_VALUE(Unit*, "enemy player target");
     if (target && enemy && target == enemy && target->IsAlive())
         return false;
+
+    // PvP (not legacy): drop a current target held in our own team's breakable CC or immune to the bot's damage once
+    // "enemy player target" offers a usable alternative (it never returns the bot's current victim).
+    if (target && enemy && qualifier == "current target" && target != enemy && enemy->IsAlive() &&
+        !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+    {
+        bool const spellDamage = PlayerbotAI::IsCaster(bot);
+        if (ai::pvp::IsPoorPvpTarget(bot, target, spellDamage) && !ai::pvp::IsPoorPvpTarget(bot, enemy, spellDamage))
+            return true;
+    }
 
     if (target && qualifier == "current target")
     {

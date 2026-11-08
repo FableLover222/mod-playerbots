@@ -93,6 +93,7 @@ public:
         creators["molten armor"] = &MageTriggerFactoryInternal::molten_armor;
         creators["remove curse"] = &MageTriggerFactoryInternal::remove_curse;
         creators["remove curse on party"] = &MageTriggerFactoryInternal::remove_curse_on_party;
+        creators["remove curse cc on party"] = &MageTriggerFactoryInternal::remove_curse_cc_on_party;
         creators["counterspell"] = &MageTriggerFactoryInternal::counterspell;
         creators["blink stunned"] = &MageTriggerFactoryInternal::blink_stunned;
         creators["pvp melee on mage"] = &MageTriggerFactoryInternal::pvp_melee_on_mage;
@@ -154,6 +155,10 @@ private:
     static Trigger* molten_armor(PlayerbotAI* botAI) { return new MoltenArmorTrigger(botAI); }
     static Trigger* remove_curse(PlayerbotAI* botAI) { return new RemoveCurseTrigger(botAI); }
     static Trigger* remove_curse_on_party(PlayerbotAI* botAI) { return new PartyMemberRemoveCurseTrigger(botAI); }
+    static Trigger* remove_curse_cc_on_party(PlayerbotAI* botAI)
+    {
+        return new PartyMemberControlDispelTrigger(botAI, "remove curse", DISPEL_CURSE);
+    }
     static Trigger* counterspell(PlayerbotAI* botAI) { return new CounterspellInterruptSpellTrigger(botAI); }
     static Trigger* blink_stunned(PlayerbotAI* botAI) { return new BlinkStunnedTrigger(botAI); }
     static Trigger* pvp_melee_on_mage(PlayerbotAI* botAI) { return new MagePvpMeleeTrigger(botAI); }
@@ -224,6 +229,7 @@ public:
         creators["counterspell"] = &MageAiObjectContextInternal::counterspell;
         creators["remove curse"] = &MageAiObjectContextInternal::remove_curse;
         creators["remove curse on party"] = &MageAiObjectContextInternal::remove_curse_on_party;
+        creators["remove curse cc on party"] = &MageAiObjectContextInternal::remove_curse_cc_on_party;
         creators["icy veins"] = &MageAiObjectContextInternal::icy_veins;
         creators["cold snap"] = &MageAiObjectContextInternal::cold_snap;
         creators["ice barrier"] = &MageAiObjectContextInternal::ice_barrier;
@@ -291,6 +297,10 @@ private:
     static Action* counterspell(PlayerbotAI* botAI) { return new CastCounterspellAction(botAI); }
     static Action* remove_curse(PlayerbotAI* botAI) { return new CastRemoveCurseAction(botAI); }
     static Action* remove_curse_on_party(PlayerbotAI* botAI) { return new CastRemoveCurseOnPartyAction(botAI); }
+    static Action* remove_curse_cc_on_party(PlayerbotAI* botAI)
+    {
+        return new CureControlOnPartyAction(botAI, "remove curse", DISPEL_CURSE);
+    }
     static Action* icy_veins(PlayerbotAI* botAI) { return new CastIcyVeinsAction(botAI); }
     static Action* cold_snap(PlayerbotAI* botAI) { return new CastColdSnapAction(botAI); }
     static Action* ice_barrier(PlayerbotAI* botAI) { return new CastIceBarrierAction(botAI); }

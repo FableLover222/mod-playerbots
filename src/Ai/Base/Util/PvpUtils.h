@@ -805,4 +805,117 @@ inline bool JustFeignedDeath(Unit* unit, int32 withinMs)
 }  // namespace ai::pvp
 // ---- end cross-class PvP reflexes ---------------------------------------------------------------------------------
 
+// ---- PvP aura categories: cleanse ASAP, do-not-dispel, do-not-heal, own team's CC, immunities -----------------------
+// WotLK 3.3.5 ids (spell_names.tsv). Every caller gates on IsInPvpCombat and !IsLegacyPvp.
+
+namespace ai::pvp
+{
+constexpr uint32 SPELL_CYCLONE = 33786;
+constexpr uint32 SPELL_ICE_BLOCK = 45438;
+constexpr uint32 SPELL_DIVINE_SHIELD = 642;
+constexpr uint32 SPELL_DETERRENCE = 19263;
+constexpr uint32 SPELL_ANTI_MAGIC_SHELL = 48707;
+constexpr uint32 SPELL_CLOAK_OF_SHADOWS = 31224;
+
+// Do-not-dispel: Unstable Affliction (ranks 1-5, plus the 43522 / 65813 variants). Dispelling it silences the
+// dispeller for 5 s and deals heavy shadow damage (31117). A magic dispel removes a random dispellable aura, so a
+// target carrying UA is not magic-dispelled at all in PvP. (Vampiric Touch has no dispel backlash in 3.3.5.)
+inline bool HasUnstableAffliction(Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    for (uint32 spellId : {30108u, 30404u, 30405u, 43522u, 47841u, 47843u, 65813u})
+        if (unit->HasAura(spellId))
+            return true;
+
+    return false;
+}
+
+// Cleanse ASAP: a harmful aura of `dispelMask` that takes control away (polymorph, fear, Psychic Scream, Seduction,
+// Howl of Terror, Repentance, Hammer of Justice, Freezing Trap, Deep Freeze, silences, Hex, Wyvern Sting...), or a
+// root (Frost Nova, Entangling Roots) when `rootsCount` (a melee partner).
+inline bool HasUrgentDispel(Unit* unit, uint32 dispelMask, bool rootsCount)
+{
+    if (!unit)
+        return false;
+
+    for (auto const& [spellId, application] : unit->GetAppliedAuras())
+    {
+        Aura const* aura = application->GetBase();
+        SpellInfo const* info = aura->GetSpellInfo();
+        if (application->IsPositive() || aura->IsPassive() || !(info->GetDispelMask() & dispelMask))
+            continue;
+
+        if (IsLossOfControlSpell(info) || (rootsCount && info->HasAura(SPELL_AURA_MOD_ROOT)))
+            return true;
+    }
+
+    return false;
+}
+
+// Do-not-heal: Cyclone makes the member immune to healing; Ice Block / Divine Shield members take no damage, so a heal
+// on them only matters when nobody else needs one.
+inline bool IsHealImmune(Unit* unit) { return unit && unit->HasAura(SPELL_CYCLONE); }
+inline bool IsDamageImmuneTurtle(Unit* unit)
+{
+    return unit && (unit->HasAura(SPELL_ICE_BLOCK) || unit->HasAura(SPELL_DIVINE_SHIELD));
+}
+
+// Our side (the bot, its group / raid, its battleground team, or their pets) holds `target` in a control that damage
+// breaks (Polymorph, Hex, Repentance, Sap, Gouge, Blind, Freezing Trap, Wyvern Sting, Scatter Shot) or a fear
+// (Fear, Seduction, Psychic Scream, Howl of Terror: damage-capped). Controls with under 1 s left are ignored.
+inline bool HasTeamBreakableControl(Player* bot, Unit* target)
+{
+    if (!bot || !target)
+        return false;
+
+    for (auto const& [spellId, application] : target->GetAppliedAuras())
+    {
+        Aura const* aura = application->GetBase();
+        SpellInfo const* info = aura->GetSpellInfo();
+        if (application->IsPositive() || aura->IsPassive() || (!aura->IsPermanent() && aura->GetDuration() < 1000))
+            continue;
+
+        bool const fear = info->HasAura(SPELL_AURA_MOD_FEAR);
+        if (!fear && !((info->AuraInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE) && IsLossOfControlSpell(info)))
+            continue;
+
+        Unit* caster = aura->GetCaster();
+        Player* owner = caster ? caster->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
+        if (owner && (bot->IsInSameRaidWith(owner) ||
+                      (bot->InBattleground() && owner->GetBgTeamId() == bot->GetBgTeamId())))
+            return true;
+    }
+
+    return false;
+}
+
+// `target` takes nothing from the bot's main damage: physical (`spellDamage` false: melee, hunters) or spells (casters).
+// Divine Shield, Ice Block, Cyclone and Hand of Protection show as school immunity; Deterrence parries / deflects
+// frontal attacks and spells; Anti-Magic Shell and Cloak of Shadows soak / resist spells.
+inline bool IsImmuneToBotDamage(Unit* target, bool spellDamage)
+{
+    if (!target)
+        return false;
+
+    if (target->HasAura(SPELL_DETERRENCE) || target->HasAura(SPELL_CYCLONE))
+        return true;
+
+    if (spellDamage)
+        return target->IsImmunedToDamage(SPELL_SCHOOL_MASK_MAGIC) || target->HasAura(SPELL_ANTI_MAGIC_SHELL) ||
+               target->HasAura(SPELL_CLOAK_OF_SHADOWS);
+
+    return target->IsImmunedToDamage(SPELL_SCHOOL_MASK_NORMAL);
+}
+
+// A poor PvP damage target for `bot`: held in our own team's breakable control, or immune to the bot's damage. Target
+// pickers rank these last and keep them only when no other enemy is available.
+inline bool IsPoorPvpTarget(Player* bot, Unit* target, bool spellDamage)
+{
+    return HasTeamBreakableControl(bot, target) || IsImmuneToBotDamage(target, spellDamage);
+}
+}  // namespace ai::pvp
+// ---- end PvP aura categories ----------------------------------------------------------------------------------------
+
 #endif

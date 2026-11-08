@@ -15,6 +15,7 @@
 #include "Config.h"
 #include "Group.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "StringConvert.h"
 #include "Tokenize.h"
 
@@ -108,6 +109,14 @@ bool ArenaKillTargetValue::HasTurtleAura(Unit* u)
             return true;
 
     return false;
+}
+
+bool ArenaKillTargetValue::AvoidAsKillTarget(Player* enemy)
+{
+    if (HasTurtleAura(enemy))
+        return true;
+
+    return !botAI->IsLegacyPvp() && ai::pvp::IsPoorPvpTarget(bot, enemy, PlayerbotAI::IsCaster(bot));
 }
 
 uint8 ArenaKillTargetValue::SharpnessFor(Player* bot, uint8 arenaType)
@@ -206,7 +215,7 @@ Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg, bool armorFirst
         }
     }
 
-    // Rank key: non-turtled first, executable (<= ExecutePct) first, then DPS before a healthy
+    // Rank key: non-turtled (AvoidAsKillTarget) first, executable (<= ExecutePct) first, then DPS before a healthy
     // healer (a healer is a target only when it is already low or there is no DPS left),
     // squishiest, lowest GUID. Only shared world state => the whole team agrees.
     using RankKey = std::tuple<bool, uint8, uint8, uint8, ObjectGuid>;
@@ -226,8 +235,8 @@ Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg, bool armorFirst
         uint8 role = (healer && anyDps && hp > healerLowPct) ? 1 : 0;
         // Mode 2 (armorFirst): squishiest first, role only breaks armor ties (DPS before healer).
         RankKey key = armorFirst
-                          ? RankKey{HasTurtleAura(enemy), exec, SquishRank(enemy->getClass()), uint8(healer ? 1 : 0), enemy->GetGUID()}
-                          : RankKey{HasTurtleAura(enemy), exec, role, SquishRank(enemy->getClass()), enemy->GetGUID()};
+                          ? RankKey{AvoidAsKillTarget(enemy), exec, SquishRank(enemy->getClass()), uint8(healer ? 1 : 0), enemy->GetGUID()}
+                          : RankKey{AvoidAsKillTarget(enemy), exec, role, SquishRank(enemy->getClass()), enemy->GetGUID()};
         if (!best || key < bestKey)
         {
             best = enemy;
@@ -240,7 +249,7 @@ Unit* ArenaKillTargetValue::CalculateCompAware(Battleground* bg, bool armorFirst
 
 Unit* ArenaKillTargetValue::CalculateHealerFirst(Battleground* bg)
 {
-    // Rank key: non-turtled first, healers first, squishiest first, lowest GUID first.
+    // Rank key: non-turtled (AvoidAsKillTarget) first, healers first, squishiest first, lowest GUID first.
     // Every team member computes the same ordering => shared focus target with no messaging.
     using RankKey = std::tuple<bool, uint8, uint8, ObjectGuid>;
 
@@ -257,7 +266,7 @@ Unit* ArenaKillTargetValue::CalculateHealerFirst(Battleground* bg)
         if (enemy->GetBgTeamId() == bot->GetBgTeamId())
             continue;
 
-        RankKey key{HasTurtleAura(enemy), IsHealerSpec(enemy) ? 0 : 1, SquishRank(enemy->getClass()),
+        RankKey key{AvoidAsKillTarget(enemy), IsHealerSpec(enemy) ? 0 : 1, SquishRank(enemy->getClass()),
                     enemy->GetGUID()};
         if (!best || key < bestKey)
         {

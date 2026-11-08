@@ -123,6 +123,8 @@ void MageCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     triggers.push_back(new TriggerNode("remove curse", { NextAction("remove curse", 41.0f) }));
     triggers.push_back(new TriggerNode("remove curse on party", { NextAction("remove curse on party", 40.0f) }));
+    // PvP cleanse ASAP (Hex on a teammate): above the class rotation and the plain cures.
+    triggers.push_back(new TriggerNode("remove curse cc on party", { NextAction("remove curse cc on party", ACTION_DISPEL + 3) }));
 }
 
 void MageBoostStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

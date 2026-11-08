@@ -4533,6 +4533,12 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
 
     bool isFriend = bot->IsFriendlyTo(target);
 
+    // PvP do-not-dispel: a magic dispel removes a random dispellable aura and Unstable Affliction silences and burns the
+    // dispeller, so no magic dispel (Cleanse always includes one) on a teammate carrying it.
+    if (isFriend && (dispelType == DISPEL_MAGIC || bot->getClass() == CLASS_PALADIN) && !IsLegacyPvp() &&
+        ai::pvp::IsInPvpCombat(bot) && ai::pvp::HasUnstableAffliction(target))
+        return false;
+
     Unit::VisibleAuraMap const* visibleAuras = target->GetVisibleAuras();
     if (!visibleAuras)
         return false;

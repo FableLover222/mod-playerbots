@@ -6,6 +6,7 @@
 
 #include "AttackerWithoutAuraTargetValue.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "Strategy.h"
 #include "TargetValue.h"
 
@@ -13,13 +14,16 @@ Unit* AttackerWithoutAuraTargetValue::Calculate()
 {
     GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
     GuidSet const dynamicExclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DebuffTarget);
+    // PvP (not legacy): never spread a DoT onto an enemy held in our own team's breakable CC.
+    bool const pvpCc = !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot);
     // Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
     uint32 max_health = 0;
     Unit* result = nullptr;
     for (ObjectGuid const guid : attackers)
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive() || dynamicExclusions.find(guid) != dynamicExclusions.end())
+        if (!unit || !unit->IsAlive() || dynamicExclusions.find(guid) != dynamicExclusions.end() ||
+            (pvpCc && ai::pvp::HasTeamBreakableControl(bot, unit)))
             continue;
 
         if (!bot->IsWithinCombatRange(unit, botAI->GetRange(range)))
@@ -42,13 +46,16 @@ Unit* MeleeAttackerWithoutAuraTargetValue::Calculate()
 {
     GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
     GuidSet const dynamicExclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DebuffTarget);
+    // PvP (not legacy): never spread a DoT onto an enemy held in our own team's breakable CC.
+    bool const pvpCc = !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot);
     // Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
     uint32 max_health = 0;
     Unit* result = nullptr;
     for (ObjectGuid const guid : attackers)
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive() || dynamicExclusions.find(guid) != dynamicExclusions.end())
+        if (!unit || !unit->IsAlive() || dynamicExclusions.find(guid) != dynamicExclusions.end() ||
+            (pvpCc && ai::pvp::HasTeamBreakableControl(bot, unit)))
             continue;
 
         if (!bot->IsWithinMeleeRange(unit))

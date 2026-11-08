@@ -50,6 +50,19 @@ public:
     bool IsActive() override;
 };
 
+// PvP cleanse ASAP (not for legacy bots): "party member to dispel" (in PvP a member held by a control of this dispel
+// type comes first) is under such a control. Strategies give it a relevance above every heal.
+class PartyMemberControlDispelTrigger : public PartyMemberNeedCureTrigger
+{
+public:
+    PartyMemberControlDispelTrigger(PlayerbotAI* botAI, std::string const spell, uint32 dispelType)
+        : PartyMemberNeedCureTrigger(botAI, spell, dispelType)
+    {
+    }
+
+    bool IsActive() override;
+};
+
 class NeedWorldBuffTrigger : public Trigger
 {
 public:

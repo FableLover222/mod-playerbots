@@ -57,6 +57,9 @@ public:
 private:
     Unit* CalculateHealerFirst(Battleground* bg);
     Unit* CalculateCompAware(Battleground* bg, bool armorFirst);
+    // Ranked last: turtled (HasTurtleAura), or (not for legacy PvP bots) held in our own team's breakable CC / immune
+    // to this bot's damage (ai::pvp::IsPoorPvpTarget).
+    bool AvoidAsKillTarget(Player* enemy);
 };
 
 #endif

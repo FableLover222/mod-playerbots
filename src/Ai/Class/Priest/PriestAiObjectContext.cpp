@@ -79,6 +79,7 @@ public:
         creators["shadow word: pain on attacker"] = &PriestTriggerFactoryInternal::shadow_word_pain_on_attacker;
         creators["dispel magic"] = &PriestTriggerFactoryInternal::dispel_magic;
         creators["dispel magic on party"] = &PriestTriggerFactoryInternal::dispel_magic_party_member;
+        creators["dispel magic cc on party"] = &PriestTriggerFactoryInternal::dispel_magic_cc_on_party;
         creators["cure disease"] = &PriestTriggerFactoryInternal::cure_disease;
         creators["party member cure disease"] = &PriestTriggerFactoryInternal::party_member_cure_disease;
         creators["power word: fortitude"] = &PriestTriggerFactoryInternal::power_word_fortitude;
@@ -131,6 +132,10 @@ private:
         return new ShadowWordPainOnAttackerTrigger(botAI);
     }
     static Trigger* dispel_magic(PlayerbotAI* botAI) { return new ai::pvp::PvpHeldCure<DispelMagicTrigger>(botAI); }
+    static Trigger* dispel_magic_cc_on_party(PlayerbotAI* botAI)
+    {
+        return new PartyMemberControlDispelTrigger(botAI, "dispel magic", DISPEL_MAGIC);
+    }
     static Trigger* dispel_magic_party_member(PlayerbotAI* botAI)
     {
         return new ai::pvp::PvpHeldCure<DispelMagicPartyMemberTrigger>(botAI);
@@ -218,6 +223,7 @@ public:
         creators["flash heal on party"] = &PriestAiObjectContextInternal::flash_heal_on_party;
         creators["dispel magic"] = &PriestAiObjectContextInternal::dispel_magic;
         creators["dispel magic on party"] = &PriestAiObjectContextInternal::dispel_magic_on_party;
+        creators["dispel magic cc on party"] = &PriestAiObjectContextInternal::dispel_magic_cc_on_party;
         creators["dispel magic on target"] = &PriestAiObjectContextInternal::dispel_magic_on_target;
         creators["cure disease"] = &PriestAiObjectContextInternal::cure_disease;
         creators["cure disease on party"] = &PriestAiObjectContextInternal::cure_disease_on_party;
@@ -335,6 +341,10 @@ private:
     static Action* flash_heal_on_party(PlayerbotAI* botAI) { return new CastFlashHealOnPartyAction(botAI); }
     static Action* dispel_magic(PlayerbotAI* botAI) { return new CastDispelMagicAction(botAI); }
     static Action* dispel_magic_on_party(PlayerbotAI* botAI) { return new CastDispelMagicOnPartyAction(botAI); }
+    static Action* dispel_magic_cc_on_party(PlayerbotAI* botAI)
+    {
+        return new CureControlOnPartyAction(botAI, "dispel magic", DISPEL_MAGIC);
+    }
     static Action* dispel_magic_on_target(PlayerbotAI* botAI) { return new CastDispelMagicOnTargetAction(botAI); }
     static Action* cure_disease(PlayerbotAI* botAI) { return new CastCureDiseaseAction(botAI); }
     static Action* cure_disease_on_party(PlayerbotAI* botAI) { return new CastCureDiseaseOnPartyAction(botAI); }

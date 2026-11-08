@@ -6,6 +6,7 @@
 
 #include "CureTriggers.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "WorldBuffAction.h"
 
 bool NeedCureTrigger::IsActive()
@@ -23,6 +24,20 @@ bool PartyMemberNeedCureTrigger::IsActive()
 {
     Unit* target = GetTarget();
     return target && target->IsInWorld();
+}
+
+bool PartyMemberControlDispelTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || dispelType >= DISPEL_MAX)
+        return false;
+
+    Unit* target = GetTarget();
+    if (!target || !target->IsInWorld())
+        return false;
+
+    Player* player = target->ToPlayer();
+    return ai::pvp::HasUrgentDispel(target, SpellInfo::GetDispelMask(DispelType(dispelType)),
+                                    player && PlayerbotAI::IsMelee(player));
 }
 
 bool NeedWorldBuffTrigger::IsActive() { return !WorldBuffAction::NeedWorldBuffs(bot).empty(); }

@@ -237,7 +237,8 @@ Unit* FindCleanseControlTarget(PlayerbotAI* botAI)
             bot->GetExactDist2d(member) > CLEANSE_RANGE || !bot->IsWithinLOSInMap(member))
             continue;
 
-        if (!ai::pvp::HasDispellableControl(member, dispelMask))
+        // Unstable Affliction: Cleanse could land on it (silence + backlash damage on the paladin).
+        if (!ai::pvp::HasDispellableControl(member, dispelMask) || ai::pvp::HasUnstableAffliction(member))
             continue;
 
         // A controlled healer first, then the lowest member.

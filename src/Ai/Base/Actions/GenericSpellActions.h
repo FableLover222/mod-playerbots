@@ -243,6 +243,21 @@ protected:
     uint32 dispelType;
 };
 
+// PvP cleanse ASAP: the cure on "party member to dispel" for a "<spell> cc on party" trigger node (registry name).
+class CureControlOnPartyAction : public CurePartyMemberAction
+{
+public:
+    CureControlOnPartyAction(PlayerbotAI* botAI, std::string const spell, uint32 dispelType)
+        : CurePartyMemberAction(botAI, spell, dispelType), ccName(spell + " cc on party")
+    {
+    }
+
+    std::string const getName() override { return ccName; }
+
+private:
+    std::string ccName;
+};
+
 class BuffOnPartyAction : public CastBuffSpellAction, public PartyMemberActionNameSupport
 {
 public:

@@ -7,6 +7,7 @@
 #include "PartyMemberToHeal.h"
 #include "BattlegroundWS.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "ServerFacade.h"
 
 class IsTargetOfHealingSpell : public SpellEntryPredicate
@@ -74,12 +75,16 @@ Unit* PartyMemberToHeal::Calculate()
         return (Unit*)calc.param;
     }
 
+    // PvP do-not-heal: a Cycloned member cannot be healed (the heal action would stall on it), and an Ice Block /
+    // Divine Shield member takes no damage, so it is healed only when nobody else needs a heal.
+    bool const pvpHealFilter = !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot);
+
     for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
     {
         Player* player = gref->GetSource();
         if (!player || player->IsGameMaster())
             continue;
-        if (player && player->IsAlive())
+        if (player->IsAlive() && !(pvpHealFilter && ai::pvp::IsHealImmune(player)))
         {
             float health = player->GetHealthPct();
             if (isRaid || health < sPlayerbotAIConfig.MediumHealth || !IsTargetOfSpellCast(player, predicate))
@@ -99,6 +104,8 @@ Unit* PartyMemberToHeal::Calculate()
                     player->GetDistance2d(bot) <= sPlayerbotAIConfig.HealDistance && player->IsInWorld() &&
                     player->GetMap() == bot->GetMap())
                     probeValue -= carrierPriority;
+                if (pvpHealFilter && ai::pvp::IsDamageImmuneTurtle(player))
+                    probeValue = 99.0f + health / 100.0f;  // only when nobody else probes under 99
                 // delay Check player to here for better performance
                 if (probeValue < calc.minValue && Check(player))
                     calc.probe(probeValue, player);
