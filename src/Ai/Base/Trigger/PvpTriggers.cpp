@@ -12,8 +12,10 @@
 #include "GameObject.h"
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "PvpValues.h"
 #include "ServerFacade.h"
+#include "SpellMgr.h"
 #include "Timer.h"
 
 bool WsgSupportThreat::IsActive()
@@ -397,3 +399,140 @@ bool VehicleNearTrigger::IsActive()
 }
 
 bool InVehicleTrigger::IsActive() { return botAI->IsInVehicle(); }
+
+namespace
+{
+constexpr float TOTEM_KILL_RANGE = 20.0f;
+constexpr float GROUNDING_KILL_RANGE_RANGED = 30.0f;
+constexpr float TOTEM_KILL_EXECUTE_PCT = 25.0f;  // the kill target below this keeps the global cooldown
+constexpr float DECOY_RETARGET_RANGE = 40.0f;
+constexpr int32 FEIGN_DEATH_RETARGET_MS = 3000;
+
+// Instants (and the wand) cheap enough to spend on a totem; the first the bot knows, can pay for and reach wins.
+char const* const TOTEM_KILL_SPELLS[] = {"ice lance",          "fire blast",          "earth shock",
+                                         "frost shock",        "flame shock",         "moonfire",
+                                         "arcane shot",        "icy touch",           "judgement of justice",
+                                         "judgement of light", "judgement of wisdom", "shadow word: death",
+                                         "shoot"};
+
+// How `bot` kills `totem` right now: an instant / wand shot in `spell`, or an empty `spell` for a melee swing.
+bool ChooseTotemKill(PlayerbotAI* botAI, Unit* totem, bool caster, std::string& spell)
+{
+    Player* bot = botAI->GetBot();
+    float const distance = bot->GetDistance(totem);
+    for (char const* name : TOTEM_KILL_SPELLS)
+    {
+        uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+        if (!info || info->IsPositive())
+            continue;
+
+        bool const instant = !info->IsChanneled() && info->CalcCastTime(bot) <= 0;
+        if (!instant && !info->IsAutoRepeatRangedSpell())
+            continue;
+
+        if (distance > info->GetMaxRange(false, bot) || distance < info->GetMinRange(false))
+            continue;
+
+        if (!ai::pvp::HasPowerForSpell(bot, info) || !ai::pvp::HasRunesFor(bot, info) ||
+            !botAI->CanCastSpell(spellId, totem, true))
+            continue;
+
+        spell = name;
+        return true;
+    }
+
+    if (!caster && bot->IsWithinMeleeRange(totem))
+    {
+        spell.clear();
+        return true;
+    }
+
+    return false;
+}
+}  // namespace
+
+Unit* FindPvpTotemToKill(PlayerbotAI* botAI, std::string& spell)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || PlayerbotAI::IsHeal(bot) ||
+        bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false, false, true))
+        return nullptr;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* target = context->GetValue<Unit*>("current target")->Get();
+    if (target && target->IsAlive() && target->GetHealthPct() < TOTEM_KILL_EXECUTE_PCT)
+        return nullptr;
+
+    bool const ranged = PlayerbotAI::IsRanged(bot);
+    bool const caster = ranged && bot->getClass() != CLASS_HUNTER;
+
+    Unit* best = nullptr;
+    uint8 bestPriority = 0;
+    for (ObjectGuid const& guid : context->GetValue<GuidVector>("possible targets")->Get())
+    {
+        if (!guid.IsCreature())
+            continue;
+
+        Unit* unit = botAI->GetUnit(guid);
+        uint8 const priority = ai::pvp::EnemyTotemPriority(bot, unit, caster);
+        if (priority <= bestPriority)
+            continue;
+
+        bool const grounding = unit->GetUInt32Value(UNIT_CREATED_BY_SPELL) == ai::pvp::GROUNDING_TOTEM_SPELL;
+        float const range = grounding && ranged ? GROUNDING_KILL_RANGE_RANGED : TOTEM_KILL_RANGE;
+        if (!unit->IsInMap(bot) || bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit))
+            continue;
+
+        std::string how;
+        if (!ChooseTotemKill(botAI, unit, caster, how))
+            continue;
+
+        best = unit;
+        bestPriority = priority;
+        spell = how;
+    }
+
+    return best;
+}
+
+Unit* FindPvpDecoyRetarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        (!ai::pvp::IsInPvpCombat(bot) && !bot->InBattleground()))
+        return nullptr;
+
+    auto attackable = [bot](Unit* unit)
+    {
+        return unit && unit->IsAlive() && unit->IsInMap(bot) && unit->IsHostileTo(bot) &&
+               bot->GetDistance(unit) <= DECOY_RETARGET_RANGE && bot->IsWithinLOSInMap(unit) &&
+               bot->IsValidAttackTarget(unit) && !IsUnavailableCombatTarget(bot, unit);
+    };
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* current = context->GetValue<Unit*>("current target")->Get();
+
+    // Mirror Image: the images are decoys, the mage is the kill.
+    if (Player* mage = ai::pvp::MirrorImageOwner(current))
+        return attackable(mage) ? mage : nullptr;
+
+    // Feign Death: keep hitting the hunter. A melee bot whose swing stopped re-engages the same target...
+    if (ai::pvp::JustFeignedDeath(current, FEIGN_DEATH_RETARGET_MS))
+        return PlayerbotAI::IsMelee(bot) && bot->GetVictim() != current && attackable(current) ? current : nullptr;
+
+    // ...and a bot that dropped him for another target goes back.
+    Unit* old = context->GetValue<Unit*>("old target")->Get();
+    if (old && old != current && ai::pvp::JustFeignedDeath(old, FEIGN_DEATH_RETARGET_MS) && attackable(old))
+        return old;
+
+    return nullptr;
+}
+
+bool PvpEnemyTotemTrigger::IsActive()
+{
+    std::string spell;
+    return FindPvpTotemToKill(botAI, spell) != nullptr;
+}
+
+bool PvpDecoyTargetTrigger::IsActive() { return FindPvpDecoyRetarget(botAI) != nullptr; }

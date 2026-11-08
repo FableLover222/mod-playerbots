@@ -221,3 +221,27 @@ bool AttackRtiTargetAction::isUseful()
 
     return true;
 }
+
+bool AttackEnemyTotemAction::isUseful()
+{
+    std::string spell;
+    return FindPvpTotemToKill(botAI, spell) != nullptr;
+}
+
+bool AttackEnemyTotemAction::Execute(Event /*event*/)
+{
+    std::string spell;
+    Unit* totem = FindPvpTotemToKill(botAI, spell);
+    if (!totem)
+        return false;
+
+    // Totems have a handful of health: one instant or wand shot, the kill target stays selected.
+    if (!spell.empty())
+        return botAI->CastSpell(spell, totem);
+
+    return Attack(totem);
+}
+
+bool PvpRetargetDecoyAction::isUseful() { return FindPvpDecoyRetarget(botAI) != nullptr; }
+
+bool PvpRetargetDecoyAction::Execute(Event /*event*/) { return Attack(FindPvpDecoyRetarget(botAI)); }

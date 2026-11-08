@@ -92,6 +92,26 @@ public:
     bool isUseful() override;
 };
 
+// PvP reflexes: kill an enemy Grounding / Tremor / Cleansing / Earthbind totem with an instant, the wand or a swing.
+class AttackEnemyTotemAction : public AttackAction
+{
+public:
+    AttackEnemyTotemAction(PlayerbotAI* botAI) : AttackAction(botAI, "attack enemy totem") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
+// PvP reflexes: back onto the mage behind a Mirror Image, or the hunter who just Feigned Death.
+class PvpRetargetDecoyAction : public AttackAction
+{
+public:
+    PvpRetargetDecoyAction(PlayerbotAI* botAI) : AttackAction(botAI, "pvp retarget decoy") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 class DropTargetAction : public Action
 {
 public:

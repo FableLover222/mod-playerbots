@@ -50,6 +50,25 @@ void CombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+    // Cross-class PvP reflexes (both triggers are false outside PvP and for legacy-PvP bench bots): back onto the mage
+    // behind a Mirror Image / the hunter who just Feigned Death; break an enemy Grounding / Tremor / Cleansing /
+    // Earthbind totem with an instant, the wand or a swing.
+    triggers.push_back(
+        new TriggerNode(
+            "pvp decoy target",
+            {
+                NextAction("pvp retarget decoy", ACTION_MOVE + 8)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
+            "pvp enemy totem",
+            {
+                NextAction("attack enemy totem", ACTION_HIGH + 8)
+            }
+        )
+    );
     // The pet-attack trigger is commented out because it was forcing the bot's pet to attack, overriding stay and follow commands.
     // Pets will automatically attack the bot's enemy if they are in "defensive" or "aggressive"
     // stance, or if the master issues an attack command.

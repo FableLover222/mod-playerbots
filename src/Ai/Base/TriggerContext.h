@@ -165,6 +165,8 @@ public:
         creators["group heal setting"] = &TriggerContext::group_heal_occasion;
         creators["medium group heal setting"] = &TriggerContext::medium_group_heal_occasion;
         creators["invalid target"] = &TriggerContext::invalid_target;
+        creators["pvp enemy totem"] = &TriggerContext::pvp_enemy_totem;
+        creators["pvp decoy target"] = &TriggerContext::pvp_decoy_target;
         creators["lfg proposal active"] = &TriggerContext::lfg_proposal_active;
 
         creators["unknown dungeon"] = &TriggerContext::unknown_dungeon;
@@ -271,6 +273,8 @@ private:
     static Trigger* lfg_proposal_active(PlayerbotAI* botAI) { return new LfgProposalActiveTrigger(botAI); }
     static Trigger* unknown_dungeon(PlayerbotAI* botAI) { return new UnknownDungeonTrigger(botAI); }
     static Trigger* invalid_target(PlayerbotAI* botAI) { return new InvalidTargetTrigger(botAI); }
+    static Trigger* pvp_enemy_totem(PlayerbotAI* botAI) { return new PvpEnemyTotemTrigger(botAI); }
+    static Trigger* pvp_decoy_target(PlayerbotAI* botAI) { return new PvpDecoyTargetTrigger(botAI); }
     static Trigger* critical_aoe_heal(PlayerbotAI* botAI)
     {
         return new AoeHealTrigger(botAI, "critical aoe heal", "critical", 2);

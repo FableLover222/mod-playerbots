@@ -41,6 +41,7 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
+#include "PvpUtils.h"
 #include "RBAC.h"
 #include "RaceMgr.h"
 #include "RandomPlayerbotMgr.h"
@@ -72,6 +73,41 @@ constexpr uint32 SPELL_DK_FROST_PRESENCE = 48263;
 constexpr uint32 SPELL_GRAVITY_LAPSE_TK = 39432;
 constexpr uint32 SPELL_GRAVITY_LAPSE_MGT = 44226;
 constexpr uint32 VEHICLE_FLAG_FIXED_POSITION = 0x00200000;
+
+// PvP: no interrupt into a fake cast (ai::pvp::InterruptTimingAllows). Other content is unchanged.
+bool PvpInterruptTimingAllows(PlayerbotAI* botAI, Unit* target)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !target->GetCharmerOrOwnerPlayerOrPlayerItself() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    return ai::pvp::InterruptTimingAllows(target);
+}
+
+// PvP: the bot's cast bar is already lost - its target started reflecting or got grounded, or a polymorph / fear /
+// hex / cyclone lands on the bot first.
+bool ShouldAbandonPvpCast(PlayerbotAI* botAI, Spell* spell)
+{
+    Player* bot = botAI->GetBot();
+    if (!spell || botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    SpellInfo const* info = spell->GetSpellInfo();
+    if (!info || spell->GetCastTimeRemaining() <= 0)
+        return false;
+
+    if (ai::pvp::IsWastedIntoReflect(bot, spell->m_targets.GetUnitTarget(), info))
+        return true;
+
+    // Only in the last half second before the control lands (a partner may still interrupt it) and with the global
+    // cooldown free for the instant that replaces this cast.
+    constexpr int32 ABANDON_BEFORE_CONTROL_MS = 500;
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    int32 const landing = ai::pvp::ControlCastLandingMs(bot, enemies);
+    return landing <= ABANDON_BEFORE_CONTROL_MS &&
+           spell->GetCastTimeRemaining() + ai::pvp::CONTROL_LANDING_MARGIN_MS > landing &&
+           !bot->GetGlobalCooldownMgr().HasGlobalCooldown(info);
+}
 }
 
 std::vector<std::string> PlayerbotAI::dispel_whitelist = {
@@ -383,6 +419,16 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
                 if (isHeal && isSingleTarget && spellTarget && spellTarget->IsFullHealth())
                 {
                     bot->InterruptSpell(currentSpell->GetCurrentContainer());
+                    YieldThread(bot, GetReactDelay());
+                    return;
+                }
+
+                // PvP: drop a cast bar that is already lost - its target started reflecting or got grounded, or a
+                // polymorph / fear / hex / cyclone lands on the bot first - so the next tick can use an instant.
+                if (currentSpell->GetCurrentContainer() == CURRENT_GENERIC_SPELL &&
+                    ShouldAbandonPvpCast(this, currentSpell))
+                {
+                    bot->InterruptSpell(CURRENT_GENERIC_SPELL);
                     YieldThread(bot, GetReactDelay());
                     return;
                 }
@@ -4463,15 +4509,15 @@ bool PlayerbotAI::IsInterruptableSpellCasting(Unit* target, std::string const sp
     {
         if ((spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_INTERRUPT) &&
             spellInfo->PreventionType == SPELL_PREVENTION_TYPE_SILENCE)
-            return true;
+            return PvpInterruptTimingAllows(this, target);
 
         if (spellInfo->Effects[i].Effect == SPELL_EFFECT_INTERRUPT_CAST &&
             !target->IsImmunedToSpellEffect(spellInfo, i))
-            return true;
+            return PvpInterruptTimingAllows(this, target);
 
         if ((spellInfo->Effects[i].Effect == SPELL_EFFECT_APPLY_AURA) &&
             spellInfo->Effects[i].ApplyAuraName == SPELL_AURA_MOD_SILENCE)
-            return true;
+            return PvpInterruptTimingAllows(this, target);
     }
 
     return false;

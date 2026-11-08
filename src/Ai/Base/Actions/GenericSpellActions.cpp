@@ -14,6 +14,7 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "WorldPacket.h"
@@ -26,6 +27,26 @@ using ai::spell::HasSpellOrCategoryCooldown;
 
 namespace
 {
+    // PvP reflexes: no cast bar into Spell Reflection / an enemy Grounding Totem, and none that an incoming
+    // polymorph / fear / hex / cyclone would cut; the instants of the rotation take the global cooldown instead.
+    bool IsLostPvpCastBar(PlayerbotAI* botAI, std::string const& spell, Unit* spellTarget)
+    {
+        Player* bot = botAI->GetBot();
+        if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+            return false;
+
+        AiObjectContext* context = botAI->GetAiObjectContext();
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(context->GetValue<uint32>("spell id", spell)->Get());
+        if (!ai::pvp::HasCastBar(bot, info))
+            return false;
+
+        if (ai::pvp::IsWastedIntoReflect(bot, spellTarget, info))
+            return true;
+
+        return ai::pvp::CastLostToIncomingControl(bot, info,
+                                                  context->GetValue<GuidVector>("nearest enemy players")->Get());
+    }
+
     std::unordered_set<uint32> const& GetMixedTriggerTrinketSpellIds()
     {
         static std::unordered_set<uint32> const mixedTriggerSpellIds = []()
@@ -229,7 +250,11 @@ bool CastSpellAction::isPossible()
     }
 
     // Spell* currentSpell = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL); //not used, line marked for removal.
-    return botAI->CanCastSpell(spell, GetTarget());
+    Unit* spellTarget = GetTarget();
+    if (!botAI->CanCastSpell(spell, spellTarget))
+        return false;
+
+    return !IsLostPvpCastBar(botAI, spell, spellTarget);
 }
 
 CastMeleeSpellAction::CastMeleeSpellAction(

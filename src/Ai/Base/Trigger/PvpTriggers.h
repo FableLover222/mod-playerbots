@@ -11,6 +11,7 @@
 #include "Trigger.h"
 
 class PlayerbotAI;
+class Unit;
 
 class WsgSupportThreat : public Trigger
 {
@@ -180,6 +181,30 @@ class InVehicleTrigger : public Trigger
 {
 public:
     InVehicleTrigger(PlayerbotAI* botAI) : Trigger(botAI, "in vehicle") {}
+
+    bool IsActive() override;
+};
+
+// Cross-class PvP reflexes (PvpUtils.h "cross-class PvP reflexes"); both are nullptr for legacy-PvP bots.
+// An enemy Grounding / Tremor / Cleansing / Earthbind totem the bot can kill now, and how: `spell` is an instant
+// (or the wand) to fire at it, empty for a melee swing.
+Unit* FindPvpTotemToKill(PlayerbotAI* botAI, std::string& spell);
+// The unit the bot should attack instead of its decoyed target: the mage behind a Mirror Image, or a hunter who just
+// Feigned Death and was dropped.
+Unit* FindPvpDecoyRetarget(PlayerbotAI* botAI);
+
+class PvpEnemyTotemTrigger : public Trigger
+{
+public:
+    PvpEnemyTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp enemy totem", 500) {}
+
+    bool IsActive() override;
+};
+
+class PvpDecoyTargetTrigger : public Trigger
+{
+public:
+    PvpDecoyTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp decoy target") {}
 
     bool IsActive() override;
 };

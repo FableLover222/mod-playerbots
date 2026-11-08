@@ -197,6 +197,7 @@ inline Player* FindMostTargetedMember(Player* bot, GuidVector const& enemies, fl
 
 // ---- Mage / Warlock / Priest / Hunter PvP helpers ---------------------------------------------------------------
 #include <cstring>
+#include "Pet.h"
 #include "SpellAuras.h"
 
 namespace ai::pvp
@@ -601,5 +602,207 @@ inline uint8 CountEnemyPlayersAround(Player* bot, Unit* center, GuidVector const
 }
 }  // namespace ai::pvp
 // ---- end round 3 PvP helpers --------------------------------------------------------------------------------------
+
+// ---- cross-class PvP reflexes (reflect / grounding, CC landing, interrupt timing, totems, decoys) ------------------
+#include <algorithm>
+#include <limits>
+
+namespace ai::pvp
+{
+constexpr uint32 SPELL_REFLECTION_AURA = 23920;                 // Spell Reflection
+constexpr uint32 IMPROVED_SPELL_REFLECTION_PARTY_AURA = 59725;  // Improved Spell Reflection (party copy)
+constexpr uint32 NPC_MIRROR_IMAGE_ENTRY = 31216;
+constexpr uint32 GROUNDING_TOTEM_SPELL = 8177;
+constexpr uint32 TREMOR_TOTEM_SPELL = 8143;
+constexpr uint32 CLEANSING_TOTEM_SPELL = 8170;
+constexpr uint32 EARTHBIND_TOTEM_SPELL = 2484;
+
+// `info` has a cast bar or is channeled: the casts a reflect, a grounding totem or an incoming control wastes.
+inline bool HasCastBar(Player* bot, SpellInfo const* info)
+{
+    return bot && info && (info->IsChanneled() || info->CalcCastTime(bot) > 0);
+}
+
+// `info` cast at `target` would be reflected (Spell Reflection or another reflect aura). Mirrors the core's
+// Spell::m_canReflect for the spell side; the reflect chance is not rolled, any reflect aura counts.
+inline bool WouldBeReflected(Unit* target, SpellInfo const* info)
+{
+    if (!target || !info || info->DmgClass != SPELL_DAMAGE_CLASS_MAGIC || info->IsPositive() || info->IsPassive() ||
+        info->HasAttribute(SPELL_ATTR0_IS_ABILITY) || info->HasAttribute(SPELL_ATTR1_NO_REFLECTION) ||
+        info->HasAttribute(SPELL_ATTR0_NO_IMMUNITIES))
+        return false;
+
+    return target->HasAura(SPELL_REFLECTION_AURA) || target->HasAura(IMPROVED_SPELL_REFLECTION_PARTY_AURA) ||
+           target->GetTotalAuraModifier(SPELL_AURA_REFLECT_SPELLS) > 0 ||
+           target->GetTotalAuraModifierByMiscMask(SPELL_AURA_REFLECT_SPELLS_SCHOOL, info->GetSchoolMask()) >= 50;
+}
+
+// `info` cast at `target` would be eaten by an enemy Grounding Totem: its spell magnet area aura sits on `target`
+// (Unit::GetMagicHitRedirectTarget).
+inline bool WouldBeGrounded(Unit* target, SpellInfo const* info)
+{
+    return target && info && !info->IsPositive() && info->CanBeRedirectedBySpellMagnet() &&
+           target->HasAuraType(SPELL_AURA_SPELL_MAGNET);
+}
+
+// A cast-bar harmful spell at a hostile player that is reflecting or grounded only feeds the enemy. Instants are left
+// alone: they are the cheap way to eat the reflect or the totem.
+inline bool IsWastedIntoReflect(Player* bot, Unit* target, SpellInfo const* info)
+{
+    if (!bot || !target || !info || target == bot || !target->IsPlayer() || !target->IsHostileTo(bot))
+        return false;
+
+    return HasCastBar(bot, info) && (WouldBeReflected(target, info) || WouldBeGrounded(target, info));
+}
+
+// Milliseconds until the first loss-of-control cast (polymorph, fear, seduction, hex, cyclone...) from a hostile
+// player in `enemies`, or from that player's pet, lands on `bot`; INT32_MAX when none is coming. Casts `bot` is
+// immune to, or that a friendly Grounding Totem will take, are skipped.
+inline int32 ControlCastLandingMs(Player* bot, GuidVector const& enemies)
+{
+    int32 landing = std::numeric_limits<int32>::max();
+    if (!bot)
+        return landing;
+
+    bool const grounded = bot->HasAuraType(SPELL_AURA_SPELL_MAGNET);
+    auto consider = [&](Unit* caster)
+    {
+        if (!caster || !caster->IsAlive() || !caster->IsInMap(bot))
+            return;
+
+        Spell* spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (!spell || spell->getState() != SPELL_STATE_PREPARING || spell->m_targets.GetUnitTarget() != bot)
+            return;
+
+        SpellInfo const* info = spell->m_spellInfo;
+        if (!IsLossOfControlSpell(info) || bot->IsImmunedToSpell(info) ||
+            (grounded && info->CanBeRedirectedBySpellMagnet()))
+            return;
+
+        landing = std::min(landing, std::max<int32>(0, spell->GetCastTimeRemaining()));
+    };
+
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsHostileTo(bot))
+            continue;
+
+        consider(enemy);
+        consider(enemy->GetPet());
+    }
+
+    return landing;
+}
+
+constexpr int32 CONTROL_LANDING_MARGIN_MS = 150;  // server tick + latency between our cast end and theirs
+
+// `info`'s cast bar cannot finish before an incoming control cast lands on `bot`: the cast would be lost.
+inline bool CastLostToIncomingControl(Player* bot, SpellInfo const* info, GuidVector const& enemies)
+{
+    if (!bot || !info || info->IsChanneled())
+        return false;
+
+    int32 const castTime = info->CalcCastTime(bot);
+    if (castTime <= 0)
+        return false;
+
+    int32 const landing = ControlCastLandingMs(bot, enemies);
+    return landing != std::numeric_limits<int32>::max() && castTime + CONTROL_LANDING_MARGIN_MS > landing;
+}
+
+constexpr int32 INTERRUPT_LONG_CAST_MS = 1500;   // shorter casts are interrupted on sight
+constexpr float INTERRUPT_CAST_ELAPSED = 0.40f;  // part of a long cast bar that must pass before the interrupt
+constexpr float INTERRUPT_HEAL_URGENT_PCT = 30.0f;
+
+// PvP interrupt timing against `caster`: channels and casts under 1.5 s at once; longer casts only after 40% of the
+// bar (a fake cast is cancelled before that), unless it is a heal on a target under 30% health.
+inline bool InterruptTimingAllows(Unit* caster)
+{
+    if (!caster)
+        return false;
+
+    if (caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return true;
+
+    Spell* spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    if (!spell)
+        return true;
+
+    int32 const total = spell->GetCastTime();
+    if (total < INTERRUPT_LONG_CAST_MS)
+        return true;
+
+    SpellInfo const* info = spell->m_spellInfo;
+    if (info && info->IsPositive() &&
+        (info->HasEffect(SPELL_EFFECT_HEAL) || info->HasEffect(SPELL_EFFECT_HEAL_PCT) ||
+         info->HasAura(SPELL_AURA_PERIODIC_HEAL)))
+    {
+        Unit* healed = spell->m_targets.GetUnitTarget();
+        if (!healed)
+            healed = caster;
+
+        if (healed->GetHealthPct() < INTERRUPT_HEAL_URGENT_PCT)
+            return true;
+    }
+
+    int32 const elapsed = total - spell->GetCastTimeRemaining();
+    return elapsed >= int32(total * INTERRUPT_CAST_ELAPSED);
+}
+
+// Kill priority of an enemy player's Grounding / Tremor / Cleansing / Earthbind totem (higher first), 0 for any other
+// unit. Grounding leads for casters (it eats their spells), Tremor otherwise.
+inline uint8 EnemyTotemPriority(Player* bot, Unit* unit, bool caster)
+{
+    if (!bot || !unit || !unit->IsTotem() || !unit->IsAlive() || !unit->IsHostileTo(bot))
+        return 0;
+
+    Unit* owner = unit->GetOwner();
+    if (!owner || !owner->IsPlayer())
+        return 0;
+
+    switch (unit->GetUInt32Value(UNIT_CREATED_BY_SPELL))
+    {
+        case GROUNDING_TOTEM_SPELL:
+            return caster ? 5 : 3;
+        case TREMOR_TOTEM_SPELL:
+            return 4;
+        case CLEANSING_TOTEM_SPELL:
+            return 2;
+        case EARTHBIND_TOTEM_SPELL:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+// The living mage behind `unit` when `unit` is a Mirror Image, else nullptr.
+inline Player* MirrorImageOwner(Unit* unit)
+{
+    if (!unit || unit->IsPlayer() || unit->GetEntry() != NPC_MIRROR_IMAGE_ENTRY)
+        return nullptr;
+
+    Unit* owner = unit->GetOwner();
+    Player* mage = owner ? owner->ToPlayer() : nullptr;
+    return mage && mage->IsAlive() ? mage : nullptr;
+}
+
+// `unit` is a player that cast Feign Death within the last `withinMs` milliseconds and is still feigning.
+inline bool JustFeignedDeath(Unit* unit, int32 withinMs)
+{
+    if (!unit || !unit->IsPlayer() || !unit->IsAlive())
+        return false;
+
+    for (AuraEffect const* effect : unit->GetAuraEffectsByType(SPELL_AURA_FEIGN_DEATH))
+    {
+        Aura const* aura = effect->GetBase();
+        if (aura && !aura->IsPermanent() && aura->GetMaxDuration() - aura->GetDuration() <= withinMs)
+            return true;
+    }
+
+    return false;
+}
+}  // namespace ai::pvp
+// ---- end cross-class PvP reflexes ---------------------------------------------------------------------------------
 
 #endif

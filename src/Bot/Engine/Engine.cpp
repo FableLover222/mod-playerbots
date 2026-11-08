@@ -48,6 +48,7 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp curse of tongues",
         "pvp death coil kited",
         "pvp death grip interrupt",
+        "pvp decoy target",
         "pvp desperate prayer",
         "pvp destro corruption",
         "pvp disarm",
@@ -58,6 +59,7 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp drain life filler",
         "pvp earth shield",
         "pvp earthbind totem",
+        "pvp enemy totem",
         "pvp evasion",
         "pvp faerie fire stealther",
         "pvp fear ward",
@@ -133,6 +135,7 @@ std::unordered_set<std::string> const& PostV22Actions()
 {
     static std::unordered_set<std::string> const names = {
         "anti magic zone on party",
+        "attack enemy totem",
         "berserk break fear",
         "cleanse cc on party",
         "curse of exhaustion on melee",
@@ -177,6 +180,7 @@ std::unordered_set<std::string> const& PostV22Actions()
         "pvp pummel",
         "pvp rend",
         "pvp pummel on enemy healer",
+        "pvp retarget decoy",
         "pvp summon pet",
         "sacred shield on self",
         "scare beast on feral",
