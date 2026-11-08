@@ -17,10 +17,15 @@
 #include "RandomPlayerbotMgr.h"
 #include "Talentspec.h"
 #include "TravelMgr.h"
+#include "DBCStores.h"
+#include "ObjectMgr.h"
+#include "SpellMgr.h"
 #include <algorithm>
 #include <cctype>
 #include <iostream>
 #include <sstream>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 template <class T>
@@ -521,6 +526,7 @@ bool PlayerbotAIConfig::Initialize()
             os.clear();
             os << "Playerbots.PremadeSpecGlyph." << cls << "." << spec;
             PremadeSpecGlyph[cls][spec] = sConfigMgr->GetOption<std::string>(os.str().c_str(), "", false);
+            ParsedSpecGlyph[cls][spec].clear();  // config reload
             std::vector<std::string> splitSpecGlyph = split(PremadeSpecGlyph[cls][spec], ',');
             for (std::string& split : splitSpecGlyph)
             {
@@ -566,6 +572,7 @@ bool PlayerbotAIConfig::Initialize()
             RandomClassSpecIndex[cls][spec] = sConfigMgr->GetOption<uint32>(os.str().c_str(), spec, false);
         }
     }
+    ValidatePremades();
 
     BotCheats.clear();
     LoadListString<std::vector<std::string>>(sConfigMgr->GetOption<std::string>("Playerbots.BotCheats", "food,taxi,raid"),
@@ -1215,6 +1222,177 @@ std::vector<std::vector<uint32>> PlayerbotAIConfig::ParseTempTalentsOrder(uint32
         res.insert(res.end(), order.begin(), order.end());
     }
     return res;
+}
+
+void PlayerbotAIConfig::ValidatePremades()
+{
+    // Glyph slot type of each config position: config index -> glyph slot (InitGlyphs' glyphOrder) -> the
+    // GlyphSlot.dbc entry of that slot (Player::InitGlyphsForLevel: slot = Order - 1).
+    static uint8 const glyphOrder[6] = {0, 1, 3, 2, 4, 5};
+    int32 slotType[MAX_GLYPH_SLOT_INDEX];
+    std::fill(std::begin(slotType), std::end(slotType), -1);
+    for (uint32 i = 0; i < sGlyphSlotStore.GetNumRows(); ++i)
+        if (GlyphSlotEntry const* gs = sGlyphSlotStore.LookupEntry(i))
+            if (gs->Order && gs->Order <= MAX_GLYPH_SLOT_INDEX)
+                slotType[gs->Order - 1] = int32(gs->TypeFlags);
+
+    uint32 checked = 0;
+    uint32 problems = 0;
+    for (uint32 cls = 1; cls < MAX_CLASSES; ++cls)
+    {
+        if (cls == 10)
+            continue;
+        uint32 const classMask = 1 << (cls - 1);
+        // The class's talents per tree, in link order (row, then column), as ParseTempTalentsOrder reads them.
+        std::vector<TalentEntry const*> tree[3];
+        for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
+        {
+            TalentEntry const* talent = sTalentStore.LookupEntry(i);
+            if (!talent)
+                continue;
+            TalentTabEntry const* tab = sTalentTabStore.LookupEntry(talent->TalentTab);
+            if (!tab || !(tab->ClassMask & classMask) || tab->tabpage > 2)
+                continue;
+            tree[tab->tabpage].push_back(talent);
+        }
+        for (auto& t : tree)
+            std::sort(t.begin(), t.end(), [](TalentEntry const* lhs, TalentEntry const* rhs)
+                      { return lhs->Row != rhs->Row ? lhs->Row < rhs->Row : lhs->Col < rhs->Col; });
+
+        for (uint32 spec = 0; spec < MAX_SPECNO; ++spec)
+        {
+            std::string const& name = PremadeSpecName[cls][spec];
+            if (name.empty())
+                continue;
+            ++checked;
+            auto report = [&](std::string const& what)
+            {
+                ++problems;
+                LOG_ERROR("server.loading", "Playerbots premade {}.{} '{}': {}", cls, spec, name, what);
+            };
+
+            for (uint32 level = 1; level < MAX_LEVEL; ++level)
+            {
+                std::string const& link = PremadeSpecLink[cls][spec][level];
+                if (link.empty())
+                    continue;
+                std::string const key = "PremadeSpecLink." + std::to_string(cls) + "." + std::to_string(spec) + "." +
+                                        std::to_string(level);
+                std::vector<std::string> tabs = Split(link, "-");
+                std::unordered_map<uint32, uint32> rank;  // talent id -> rank
+                uint32 pts[3] = {0, 0, 0};
+                for (uint32 t = 0; t < 3 && t < tabs.size(); ++t)
+                {
+                    if (tabs[t].size() > tree[t].size())
+                        report(key + ": tree " + std::to_string(t) + " has " + std::to_string(tabs[t].size()) +
+                               " digits, the tree only " + std::to_string(tree[t].size()) + " talents");
+                    for (uint32 k = 0; k < tabs[t].size() && k < tree[t].size(); ++k)
+                    {
+                        char const c = tabs[t][k];
+                        if (c < '0' || c > '9')
+                        {
+                            report(key + ": bad character '" + std::string(1, c) + "'");
+                            continue;
+                        }
+                        uint32 const r = uint32(c - '0');
+                        if (!r)
+                            continue;
+                        TalentEntry const* talent = tree[t][k];
+                        uint32 maxRank = 0;
+                        for (uint32 id : talent->RankID)
+                            if (id)
+                                ++maxRank;
+                        if (r > maxRank)
+                            report(key + ": talent " + std::to_string(talent->TalentID) + " (spell " +
+                                   std::to_string(talent->RankID[0]) + ") rank " + std::to_string(r) + " > max " +
+                                   std::to_string(maxRank));
+                        rank[talent->TalentID] = std::min(r, maxRank);
+                        pts[t] += std::min(r, maxRank);
+                    }
+                }
+                uint32 const total = pts[0] + pts[1] + pts[2];
+                uint32 const expected = level >= 10 ? level - 9 : 0;
+                if (total != expected)
+                    report(key + ": " + std::to_string(pts[0]) + "/" + std::to_string(pts[1]) + "/" +
+                           std::to_string(pts[2]) + " = " + std::to_string(total) + " points, level " +
+                           std::to_string(level) + " has " + std::to_string(expected) +
+                           (total < expected ? " (points left unspent)" : " (more than the level allows)"));
+                for (uint32 t = 0; t < 3; ++t)
+                    for (TalentEntry const* talent : tree[t])
+                    {
+                        auto it = rank.find(talent->TalentID);
+                        if (it == rank.end())
+                            continue;
+                        uint32 above = 0;
+                        for (TalentEntry const* other : tree[t])
+                            if (other->Row < talent->Row)
+                            {
+                                auto o = rank.find(other->TalentID);
+                                above += o == rank.end() ? 0 : o->second;
+                            }
+                        if (above < talent->Row * 5)
+                            report(key + ": talent " + std::to_string(talent->TalentID) + " (spell " +
+                                   std::to_string(talent->RankID[0]) + ") in row " + std::to_string(talent->Row) +
+                                   " needs " + std::to_string(talent->Row * 5) + " points above it, has " +
+                                   std::to_string(above));
+                        if (talent->DependsOn && sTalentStore.LookupEntry(talent->DependsOn))
+                        {
+                            auto d = rank.find(talent->DependsOn);
+                            if (d == rank.end() || d->second < talent->DependsOnRank + 1)
+                                report(key + ": talent " + std::to_string(talent->TalentID) + " (spell " +
+                                       std::to_string(talent->RankID[0]) + ") needs talent " +
+                                       std::to_string(talent->DependsOn) + " rank " +
+                                       std::to_string(talent->DependsOnRank + 1));
+                        }
+                    }
+            }
+
+            std::vector<uint32> const& glyphs = ParsedSpecGlyph[cls][spec];
+            if (glyphs.empty())
+                continue;
+            std::string const key = "PremadeSpecGlyph." + std::to_string(cls) + "." + std::to_string(spec);
+            if (glyphs.size() != 6)
+                report(key + ": " + std::to_string(glyphs.size()) +
+                       " glyphs, expected 6 (major,minor,major,minor,minor,major)");
+            std::unordered_set<uint32> seen;
+            for (uint32 i = 0; i < glyphs.size() && i < 6; ++i)
+            {
+                uint32 const itemId = glyphs[i];
+                if (!itemId)
+                    continue;
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+                if (!proto || proto->Class != ITEM_CLASS_GLYPH)
+                {
+                    report(key + ": position " + std::to_string(i + 1) + ": item " + std::to_string(itemId) +
+                           " is not a glyph");
+                    continue;
+                }
+                if (!(proto->AllowableClass & classMask))
+                    report(key + ": position " + std::to_string(i + 1) + ": " + proto->Name1 +
+                           " is not a glyph of this class");
+                GlyphPropertiesEntry const* gp = nullptr;
+                for (uint32 s = 0; s < MAX_ITEM_PROTO_SPELLS && !gp; ++s)
+                    if (SpellInfo const* info = sSpellMgr->GetSpellInfo(proto->Spells[s].SpellId))
+                        for (uint32 e = 0; e <= EFFECT_2 && !gp; ++e)
+                            if (info->Effects[e].Effect == SPELL_EFFECT_APPLY_GLYPH)
+                                gp = sGlyphPropertiesStore.LookupEntry(info->Effects[e].MiscValue);
+                if (!gp)
+                {
+                    report(key + ": position " + std::to_string(i + 1) + ": " + proto->Name1 + " teaches no glyph");
+                    continue;
+                }
+                int32 const want = slotType[glyphOrder[i]];
+                if (want >= 0 && int32(gp->TypeFlags) != want)
+                    report(key + ": position " + std::to_string(i + 1) + ": " + proto->Name1 + " is a " +
+                           (gp->TypeFlags ? "minor" : "major") + " glyph in a " + (want ? "minor" : "major") +
+                           " slot (order is major,minor,major,minor,minor,major)");
+                if (!seen.insert(itemId).second)
+                    report(key + ": " + proto->Name1 + " is listed twice");
+            }
+        }
+    }
+    LOG_INFO("server.loading", "Playerbots premade check: {} premades, {} problem(s){}", checked, problems,
+             problems ? " (see the errors above)" : "");
 }
 
 std::vector<std::vector<uint32>> PlayerbotAIConfig::ParseTempPetTalentsOrder(uint32 spec, std::string tab_link)

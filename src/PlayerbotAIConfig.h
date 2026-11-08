@@ -483,6 +483,9 @@ public:
     void LoadWorldBuff();
 
     static std::vector<std::vector<uint32>> ParseTempTalentsOrder(uint32 cls, std::string temp_talents_order);
+    // Startup check of the premade builds: link points (level - 9, so 71 at 80), tree rows, talent prerequisites,
+    // ranks; 6 glyphs in the major,minor,major,minor,minor,major order, no duplicates. Logs an ERROR per problem.
+    void ValidatePremades();
     static std::vector<std::vector<uint32>> ParseTempPetTalentsOrder(uint32 spec, std::string temp_talents_order);
 
     bool RestrictHealerDPS = false;
