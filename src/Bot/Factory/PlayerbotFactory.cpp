@@ -11,6 +11,7 @@
 #include "AiObjectContext.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
+#include "Config.h"
 #include "DBCStores.h"
 #include "DBCStructure.h"
 #include "GuildMgr.h"
@@ -588,10 +589,9 @@ PlayerbotFactory::PlayerbotFactory(Player* bot, uint32 level, uint32 itemQuality
     botAI = GET_PLAYERBOT_AI(bot);
     if (!this->itemQuality)
     {
-        uint32 gs = sPlayerbotAIConfig.RandomGearScoreLimit == 0
-                        ? 0
-                        : PlayerbotFactory::CalcMixedGearScore(sPlayerbotAIConfig.RandomGearScoreLimit,
-                                                               sPlayerbotAIConfig.RandomGearQualityLimit);
+        uint32 const ilvlCap = RandomBotItemLevelCap(bot);
+        uint32 gs = ilvlCap == 0 ? 0
+                                 : PlayerbotFactory::CalcMixedGearScore(ilvlCap, sPlayerbotAIConfig.RandomGearQualityLimit);
         this->itemQuality = sPlayerbotAIConfig.RandomGearQualityLimit;
         this->gearScoreLimit = gs;
     }
@@ -2433,6 +2433,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     int32 delta = std::min(blevel, 10u);
 
     bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot);
+    uint32 const hardIlvlCap = GearMaxItemLevel();  // Playerbots.GearMaxItemLevel, applies on every path
 
     StatsWeightCalculator calculator(bot);
     if (isPvp)
@@ -2452,6 +2453,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
             if (!proto) continue;
             // Respect gear quality limit: trinket must not exceed itemQuality setting
             if (static_cast<int32>(proto->Quality) > static_cast<int32>(itemQuality)) continue;
+            if (hardIlvlCap && proto->ItemLevel > hardIlvlCap) continue;
             if (proto->RequiredLevel > level) continue;
             if (!CanEquipItem(proto)) continue;
             uint16 dest;
@@ -2589,6 +2591,9 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
                             continue;
 
                         if (!proto)
+                            continue;
+
+                        if (hardIlvlCap && proto->ItemLevel > hardIlvlCap)
                             continue;
 
                         if (shouldCheckGS && gearScoreLimit != 0 &&
@@ -4110,6 +4115,59 @@ uint32 PlayerbotFactory::CalcMixedGearScore(uint32 gs, uint32 quality)
     return gs * PlayerbotAI::GetItemScoreMultiplier(ItemQualities(quality));
 }
 
+// Read live (once per gear pass / factory), so ".reload config" changes it without a restart.
+uint32 PlayerbotFactory::GearMaxItemLevel()
+{
+    return sConfigMgr->GetOption<uint32>("Playerbots.GearMaxItemLevel", 0, false);
+}
+
+// Playerbots.RandomGearItemLevelBands = "ilvl:weight,ilvl:weight,..." (empty = off: RandomGearScoreLimit for all).
+// Every bot gets one band, picked by a hash of its guid so the same bot keeps the same band across re-gears and
+// maintenance passes; the band is its gear ceiling, so the population is spread by the weights.
+uint32 PlayerbotFactory::RandomBotItemLevelCap(Player* bot)
+{
+    uint32 cap = sPlayerbotAIConfig.RandomGearScoreLimit > 0 ? uint32(sPlayerbotAIConfig.RandomGearScoreLimit) : 0;
+
+    std::string const bandsCfg = sConfigMgr->GetOption<std::string>("Playerbots.RandomGearItemLevelBands", "", false);
+    if (bot && !bandsCfg.empty())
+    {
+        std::vector<std::pair<uint32, uint32>> bands;
+        uint64 total = 0;
+        for (std::string const& token : split(bandsCfg, ','))
+        {
+            std::vector<std::string> kv = split(token, ':');
+            if (kv.size() != 2)
+                continue;
+            uint32 const ilvl = uint32(std::strtoul(kv[0].c_str(), nullptr, 10));
+            uint32 const weight = uint32(std::strtoul(kv[1].c_str(), nullptr, 10));
+            if (!ilvl || !weight)
+                continue;
+            bands.emplace_back(ilvl, weight);
+            total += weight;
+        }
+        if (total)
+        {
+            uint32 h = bot->GetGUID().GetCounter() * 2654435761u;  // Knuth multiplicative hash
+            h ^= h >> 15;
+            uint64 roll = h % total;
+            for (auto const& band : bands)
+            {
+                if (roll < band.second)
+                {
+                    cap = cap ? std::min(cap, band.first) : band.first;
+                    break;
+                }
+                roll -= band.second;
+            }
+        }
+    }
+
+    uint32 const hardCap = GearMaxItemLevel();
+    if (hardCap && (cap == 0 || cap > hardCap))
+        cap = hardCap;
+    return cap;
+}
+
 void PlayerbotFactory::DestroyEquippedGear(Player* bot)
 {
     for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
@@ -5049,11 +5107,15 @@ void PlayerbotFactory::InitInventoryEquip()
         desiredQuality--;
     }
 
+    uint32 const hardIlvlCap = GearMaxItemLevel();
     ItemTemplateContainer const* itemTemplates = sObjectMgr->GetItemTemplateStore();
     for (auto const& itr : *itemTemplates)
     {
         ItemTemplate const* proto = &itr.second;
         if (!proto)
+            continue;
+
+        if (hardIlvlCap && proto->ItemLevel > hardIlvlCap)
             continue;
 
         if ((proto->Class != ITEM_CLASS_ARMOR && proto->Class != ITEM_CLASS_WEAPON) ||

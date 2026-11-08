@@ -106,6 +106,11 @@ public:
     void InitPet();
     void InitAmmo();
     static uint32 CalcMixedGearScore(uint32 gs, uint32 quality);
+    // Item-level ceiling for a random/alt bot's generated gear: its own band from Playerbots.RandomGearItemLevelBands
+    // (stable per bot), clamped by Playerbots.RandomGearScoreLimit and Playerbots.GearMaxItemLevel. 0 = no limit.
+    static uint32 RandomBotItemLevelCap(Player* bot);
+    // Playerbots.GearMaxItemLevel: hard ceiling for every item the factory generates on any path (0 = off).
+    static uint32 GearMaxItemLevel();
     static void DestroyEquippedGear(Player* bot);
     static void AutoGear(Player* bot, uint32 itemQuality, uint32 ilvl, bool incremental, bool secondChance = false,
                         bool applyFinishers = true);

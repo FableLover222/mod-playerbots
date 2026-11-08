@@ -470,10 +470,15 @@ bool BisGearAction::Execute(Event event)
     // 3. Apply BiS: only touch slots where the bot can actually equip the BiS item.
     //    If item requires reputation, grant the required rank first. If CanUseItem still
     //    fails (class/race/skill/level), keep autogear's pick for that slot.
+    uint32 const hardIlvlCap = PlayerbotFactory::GearMaxItemLevel();
     for (auto const& kv : bisMap)
     {
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(kv.second);
         if (!proto)
+            continue;
+
+        // Playerbots.GearMaxItemLevel: a BiS row above the server's gear ceiling keeps the autogear pick.
+        if (hardIlvlCap && proto->ItemLevel > hardIlvlCap)
             continue;
 
         // Grant required reputation rank if the item gates on it.
