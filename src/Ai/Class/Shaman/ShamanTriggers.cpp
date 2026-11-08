@@ -287,6 +287,27 @@ static uint32 GetRequiredTotemSpellId(PlayerbotAI* botAI, char const* strategies
     return 0;  // No relevant strategy active, or bot doesn't know any rank
 }
 
+// PvP: a situational totem the PvP triggers just dropped (Tremor / Earthbind, Grounding) holds its slot while it is in
+// range. Without this the slot's "no <element> totem" trigger saw the wrong totem and put the strategy totem back one
+// GCD later: the v30 legacy A/B Resto shaman vs an Affliction warlock alternated Tremor / Stoneskin every ~1 s (11.6 +
+// 10.6 casts/min, Riptide + Healing Wave 0.3/min vs 4.3/min legacy, heal per match 26k vs 45k) and every Grounding
+// Totem was replaced by Wrath of Air within 3 s (25/25). Legacy (v22) bots keep the old behaviour.
+static bool PvpSituationalTotemHoldsSlot(PlayerbotAI* botAI, Creature* totem, uint32 currentSpell,
+                                         uint32 const* spells[], size_t const counts[], size_t n)
+{
+    Player* bot = botAI->GetBot();
+    if (!totem || !currentSpell || botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) ||
+        totem->GetDistance(bot) > 30.0f)
+        return false;
+
+    for (size_t s = 0; s < n; ++s)
+        for (size_t i = 0; i < counts[s]; ++i)
+            if (currentSpell == spells[s][i])
+                return true;
+
+    return false;
+}
+
 bool NoEarthTotemTrigger::IsActive()
 {
     // Check if the bot has Stoneskin Totem (required level 4) and prevents the trigger firing if it doesn't
@@ -319,6 +340,11 @@ bool NoEarthTotemTrigger::IsActive()
         if (currentSpell == STONECLAW_TOTEM[i] && totem && totem->GetDistance(bot) <= 30.0f)
             return false;
     }
+
+    static uint32 const* pvpSpells[] = {TREMOR_TOTEM, EARTHBIND_TOTEM};
+    static const size_t pvpCounts[] = {TREMOR_TOTEM_COUNT, EARTHBIND_TOTEM_COUNT};
+    if (PvpSituationalTotemHoldsSlot(botAI, totem, currentSpell, pvpSpells, pvpCounts, 2))
+        return false;
 
     // If no relevant strategy, only care if the slot is empty or totem is too far away
     if (!requiredSpell)
@@ -438,6 +464,11 @@ bool NoAirTotemTrigger::IsActive()
                                     GROUNDING_TOTEM_COUNT};
 
     uint32 requiredSpell = GetRequiredTotemSpellId(botAI, names, spells, counts, 4);
+
+    static uint32 const* pvpSpells[] = {GROUNDING_TOTEM};
+    static const size_t pvpCounts[] = {GROUNDING_TOTEM_COUNT};
+    if (PvpSituationalTotemHoldsSlot(botAI, totem, currentSpell, pvpSpells, pvpCounts, 1))
+        return false;
 
     // If no relevant strategy, only care if the slot is empty or totem is too far away
     if (!requiredSpell)
