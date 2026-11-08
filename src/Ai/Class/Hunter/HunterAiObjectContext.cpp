@@ -141,6 +141,8 @@ public:
         creators["pvp hunter peel healer"] = &HunterTriggerFactoryInternal::pvp_hunter_peel_healer;
         creators["pvp freezing arrow on healer melee"] = &HunterTriggerFactoryInternal::pvp_freezing_arrow_on_healer_melee;
         creators["pvp hunter hold fire"] = &HunterTriggerFactoryInternal::pvp_hunter_hold_fire;
+        // v61 (HunterPvpMove.h): fight a free full-speed melee in contact
+        creators["pvp hunter melee contact"] = &HunterTriggerFactoryInternal::pvp_hunter_melee_contact;
         creators["pvp hunter pet release"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_release;
         // v55 (HunterPvpGuide.h)
         creators["pvp scorpid disarm"] = &HunterTriggerFactoryInternal::pvp_scorpid_disarm;
@@ -221,6 +223,7 @@ private:
         return new PvpFreezingArrowHealerMeleeTrigger(botAI);
     }
     static Trigger* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new PvpHunterHoldFireTrigger(botAI); }
+    static Trigger* pvp_hunter_melee_contact(PlayerbotAI* botAI) { return new PvpHunterMeleeContactTrigger(botAI); }
     static Trigger* pvp_hunter_pet_release(PlayerbotAI* botAI) { return new PvpHunterPetReleaseTrigger(botAI); }
     static Trigger* pvp_scorpid_disarm(PlayerbotAI* botAI) { return new PvpScorpidDisarmTrigger(botAI); }
     static Trigger* pvp_chimera_disarm(PlayerbotAI* botAI) { return new PvpChimeraDisarmTrigger(botAI); }
@@ -345,6 +348,10 @@ public:
         // v52 (HunterPvpMove.h)
         creators["freezing arrow on healer melee"] = &HunterAiObjectContextInternal::freezing_arrow_on_healer_melee;
         creators["pvp hunter hold fire"] = &HunterAiObjectContextInternal::pvp_hunter_hold_fire;
+        // v61 (HunterPvpMove.h)
+        creators["hunter melee contact"] = &HunterAiObjectContextInternal::hunter_melee_contact;
+        creators["mongoose bite on melee"] = &HunterAiObjectContextInternal::mongoose_bite_on_melee;
+        creators["raptor strike on melee"] = &HunterAiObjectContextInternal::raptor_strike_on_melee;
         creators["hunter pet release"] = &HunterAiObjectContextInternal::hunter_pet_release;
         // v55 (HunterPvpGuide.h)
         creators["scorpid sting on disarm"] = &HunterAiObjectContextInternal::scorpid_sting_on_disarm;
@@ -451,6 +458,9 @@ private:
         return new CastFreezingArrowOnHealerMeleeAction(botAI);
     }
     static Action* pvp_hunter_hold_fire(PlayerbotAI* botAI) { return new HunterHoldFireAction(botAI); }
+    static Action* hunter_melee_contact(PlayerbotAI* botAI) { return new HunterMeleeContactAction(botAI); }
+    static Action* mongoose_bite_on_melee(PlayerbotAI* botAI) { return new CastMongooseBiteOnMeleeAction(botAI); }
+    static Action* raptor_strike_on_melee(PlayerbotAI* botAI) { return new CastRaptorStrikeOnMeleeAction(botAI); }
     static Action* hunter_pet_release(PlayerbotAI* botAI) { return new HunterPetReleaseAction(botAI); }
     static Action* scorpid_sting_on_disarm(PlayerbotAI* botAI) { return new CastScorpidStingOnDisarmAction(botAI); }
     static Action* chimera_shot_on_disarm(PlayerbotAI* botAI) { return new CastChimeraShotOnDisarmAction(botAI); }

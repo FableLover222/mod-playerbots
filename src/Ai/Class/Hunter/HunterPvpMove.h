@@ -9,11 +9,15 @@
 
 #include "GenericSpellActions.h"
 #include "HunterTriggers.h"
+#include "Log.h"
+#include "MotionMaster.h"
 #include "Pet.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpTriggers.h"
 #include "PvpUtils.h"
 #include "ObjectAccessor.h"
+#include "ServerFacade.h"
 #include "Spell.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
@@ -33,18 +37,17 @@
 //    target in the cast arc. Instants (Arcane, Chimera, Kill Shot, Serpent, Silencing, Concussive, Wing Clip, traps,
 //    Disengage) fire between / during the steps; Aimed Shot and Steady Shot are held.
 //  - No move threat: the hunter stands and hard-casts. A step never starts during a cast (casts are never cut).
+//  - v61: the steps only run when they gain distance (MeleeBranch::Kite, see ClassifyMeleeThreat below): no lateral
+//    contact arcs and no backpedal any more; a free full-speed melee is fought where the hunter stands.
 namespace ai::pvp::hunter::move
 {
 constexpr float THREAT_SCAN_RANGE = 30.0f;
 constexpr float DEAD_ZONE = 8.0f;              // a melee this close: step out (no ranged shot inside 5 yd)
 constexpr float CLOSE_BUFFER = 5.0f;           // melee reach plus a reaction margin
 constexpr uint32 AIMED_SHOT_PLAN_MS = 2300;    // the cast the movement plans around (hasted Aimed Shot)
-constexpr float CONTACT_RANGE = 5.0f;
 constexpr float KILL_TARGET_RANGE = 35.0f;
 constexpr float STEP = 7.0f;                   // ~1 s of running: an auto shot / instant fits between steps
-constexpr float CONTACT_STEP = 5.0f;
 constexpr uint32 STEP_INTERVAL_MS = 1800;
-constexpr uint32 CONTACT_STEP_INTERVAL_MS = 1500;
 constexpr float HEALER_PEEL_RANGE = 35.0f;     // Concussive Shot / Freezing Arrow range
 constexpr float HEALER_PEEL_HEALTH = 95.0f;    // any melee on our healer is peeled with the cheap tools
 constexpr float FREEZE_PEEL_HEALTH = 75.0f;    // Freezing Arrow on the healer's melee below this
@@ -108,6 +111,136 @@ inline Unit* FindMoveThreat(PlayerbotAI* botAI, uint32 castMs = AIMED_SHOT_PLAN_
 
 // Aimed Shot / Steady Shot (cast-time shots) may start: no move threat for a cast of `castMs`.
 inline bool HardcastSafe(PlayerbotAI* botAI, uint32 castMs) { return !FindMoveThreat(botAI, castMs); }
+
+// ---- v61: kite only when it gains distance; fight a free full-speed melee in contact ----------------------------------
+// Owner report (open world, BM vs warrior): the hunter backpedalled from a full-speed warrior (back speed 4.5 yd/s
+// against 7) in v52 / v55 lateral contact arcs, never auto-attacked in melee and never shot, while its pet nearly killed
+// the warrior. Moving from a melee that runs as fast as the hunter gains nothing and costs every swing / shot. Now:
+//  - Kite (face away, run forwards; v55 stop-and-go on the auto-shot swing) only when the melee is rooted / stunned /
+//    feared / incapacitated, or the hunter is clearly faster (Wing Clip, Concussive, Frost Trap, Hamstring on our side
+//    removed...: current run speeds compared, snares included).
+//  - A free full-speed melee: no step at all. In melee reach the hunter faces it and auto-attacks, Raptor Strike /
+//    Mongoose Bite, Kill Command / pet as usual; the gap tools (Wing Clip 38, Disengage 37.5, Frost Trap 40.6, Scatter,
+//    pet root / Intimidation, Deterrence) keep their own triggers above it. Wing Clip turns it into a kite.
+//  - Deterrence up and a free melee: stand facing it (the parry / deflect work from the front only; a run exposes the
+//    back and gains nothing), the pet keeps hitting, Mend Pet / traps go out. A slowed one: run forwards (real distance).
+constexpr float SPEED_EDGE = 1.1f;  // the hunter's run speed above the melee's by this factor: a kite gains distance
+
+enum class MeleeBranch
+{
+    None,            // no move threat
+    Kite,            // the melee is controlled / slower: run forwards, shoot between the steps
+    Fight,           // a free full-speed melee: stand, melee it in reach / shoot it outside 5 yd, gap tools first
+    DeterrenceHold   // Deterrence up, a free melee: stand and face it
+};
+
+inline char const* MeleeBranchName(MeleeBranch branch)
+{
+    switch (branch)
+    {
+        case MeleeBranch::Kite:
+            return "kite";
+        case MeleeBranch::Fight:
+            return "fight";
+        case MeleeBranch::DeterrenceHold:
+            return "deterrence-hold";
+        default:
+            return "none";
+    }
+}
+
+// Running away from `melee` gains distance: it is rooted / stunned / feared / incapacitated, or slower than the hunter.
+inline bool KiteGainsDistance(Player* bot, Unit* melee)
+{
+    if (IsHardControlled(melee))
+        return true;
+
+    float const mine = bot->GetSpeed(MOVE_RUN);
+    float const theirs = melee->GetSpeed(MOVE_RUN);
+    return mine > theirs * SPEED_EDGE;
+}
+
+// What the hunter does about its move threat (`melee` receives it, nullptr with None). PvP only (Active).
+inline MeleeBranch ClassifyMeleeThreat(PlayerbotAI* botAI, Unit*& melee)
+{
+    melee = Active(botAI) ? FindMoveThreat(botAI) : nullptr;
+    if (!melee)
+        return MeleeBranch::None;
+
+    Player* bot = botAI->GetBot();
+    if (KiteGainsDistance(bot, melee))
+        return MeleeBranch::Kite;
+
+    return bot->HasAura(SPELL_DETERRENCE) ? MeleeBranch::DeterrenceHold : MeleeBranch::Fight;
+}
+
+// The free full-speed melee in the hunter's melee reach (Fight / DeterrenceHold), or nullptr.
+inline Unit* FindContactMelee(PlayerbotAI* botAI, MeleeBranch* branchOut = nullptr)
+{
+    Unit* melee = nullptr;
+    MeleeBranch const branch = ClassifyMeleeThreat(botAI, melee);
+    if (branchOut)
+        *branchOut = branch;
+
+    if (branch != MeleeBranch::Fight && branch != MeleeBranch::DeterrenceHold)
+        return nullptr;
+
+    Player* bot = botAI->GetBot();
+    if (!bot->IsWithinMeleeRange(melee) || !bot->IsWithinLOSInMap(melee) || !bot->IsValidAttackTarget(melee) ||
+        HasTeamBreakableControl(bot, melee))
+        return nullptr;
+
+    return melee;
+}
+
+// The hunter's kill target can take Auto Shot / instants now: alive, 5-41 yd, in line of sight. A hunter with a melee
+// in contact keeps shooting such a kill target (the auto-shot minimum range is to the shot target) instead of turning
+// its auto attack onto the melee.
+inline bool KillTargetShootable(Player* bot, Unit* target)
+{
+    if (!target || !target->IsAlive() || !target->IsInWorld() || !target->IsInMap(bot))
+        return false;
+
+    float const distance = bot->GetDistance(target);
+    return distance >= AUTO_SHOT_MIN_RANGE && distance <= AUTO_SHOT_MAX_RANGE && bot->IsWithinLOSInMap(target);
+}
+
+// The contact melee the hunter should auto-attack / Raptor Strike (Fight only): the kill target itself, or any contact
+// melee while the kill target cannot be shot. nullptr otherwise.
+inline Unit* FindMeleeSwingTarget(PlayerbotAI* botAI)
+{
+    MeleeBranch branch = MeleeBranch::None;
+    Unit* melee = FindContactMelee(botAI, &branch);
+    if (!melee || branch != MeleeBranch::Fight)
+        return nullptr;
+
+    Player* bot = botAI->GetBot();
+    if (bot->HasUnitFlag(UNIT_FLAG_PACIFIED))
+        return nullptr;
+
+    Unit* kill = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (kill && kill != melee && KillTargetShootable(bot, kill))
+        return nullptr;
+
+    return melee;
+}
+
+// PvP movement debug ("debug move" strategy, non-combat set): one line per branch change.
+inline void LogMeleeBranch(PlayerbotAI* botAI, MeleeBranch branch, Unit* melee, uint8& last, char const* what)
+{
+    if (uint8(branch) == last)
+        return;
+
+    last = uint8(branch);
+    if (!botAI->HasStrategy("debug move", BOT_STATE_NON_COMBAT))
+        return;
+
+    Player* bot = botAI->GetBot();
+    LOG_INFO("playerbots", "hunter pvp move [{}] {}: branch {} vs {} dist {:.1f} speed {:.1f}/{:.1f} deterrence {}",
+             what, bot->GetName(), MeleeBranchName(branch), melee ? melee->GetName() : "-",
+             melee ? bot->GetDistance(melee) : 0.0f, bot->GetSpeed(MOVE_RUN), melee ? melee->GetSpeed(MOVE_RUN) : 0.0f,
+             bot->HasAura(SPELL_DETERRENCE) ? 1 : 0);
+}
 
 // The cast time of the bot's `spell` (0 when unknown).
 inline uint32 CastTimeOf(PlayerbotAI* botAI, std::string const& spell)
@@ -346,6 +479,111 @@ public:
 
 private:
     uint32 nextMs = 0;
+};
+
+// v61: a free full-speed melee in the hunter's melee reach (Fight / DeterrenceHold, see ClassifyMeleeThreat).
+class PvpHunterMeleeContactTrigger : public Trigger
+{
+public:
+    PvpHunterMeleeContactTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hunter melee contact") {}
+
+    bool IsActive() override { return ai::pvp::hunter::move::FindContactMelee(botAI) != nullptr; }
+};
+
+// v61: never stand idle in melee reach. Fight: face the contact melee and switch the auto attack on it (the generic
+// AttackAction picks melee or ranged mode once, at target selection, so a hunter that targeted the melee at range never
+// swung once it arrived). Deterrence: only face it (parry / deflect work from the front). Fires only when something is
+// off (facing, auto attack), so it costs one tick per change.
+class HunterMeleeContactAction : public Action
+{
+public:
+    HunterMeleeContactAction(PlayerbotAI* botAI) : Action(botAI, "hunter melee contact") {}
+
+    bool isUseful() override
+    {
+        using namespace ai::pvp::hunter::move;
+        MeleeBranch branch = MeleeBranch::None;
+        Unit* melee = FindContactMelee(botAI, &branch);
+        // A flag carrier keeps running to its capture (that movement is not ours to stop); a Disengage leap
+        // (controlled motion) and a cast in progress are never cut.
+        if (!melee || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false, false, true) ||
+            bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE ||
+            PlayerHasFlag::IsCapturingFlag(bot))
+            return false;
+
+        bool const facing = bot->HasInArc(CAST_ANGLE_IN_FRONT, melee);
+        if (branch == MeleeBranch::DeterrenceHold)
+            return !facing;
+
+        Unit* swing = FindMeleeSwingTarget(botAI);
+        if (!swing)
+            return false;  // the kill target can be shot: Auto Shot / instants on it
+
+        return !facing || bot->GetVictim() != swing || !bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING);
+    }
+
+    bool Execute(Event /*event*/) override
+    {
+        using namespace ai::pvp::hunter::move;
+        MeleeBranch branch = MeleeBranch::None;
+        Unit* melee = FindContactMelee(botAI, &branch);
+        if (!melee)
+            return false;
+
+        LogMeleeBranch(botAI, branch, melee, lastBranch, "contact");
+
+        Unit* face = branch == MeleeBranch::Fight ? FindMeleeSwingTarget(botAI) : melee;
+        if (!face)
+            return false;
+
+        if (bot->isMoving())
+            bot->StopMoving();
+        if (!bot->HasInArc(CAST_ANGLE_IN_FRONT, face))
+            ServerFacade::instance().SetFacingTo(bot, face);
+
+        if (branch == MeleeBranch::DeterrenceHold)
+            return true;
+
+        if (bot->GetVictim() != face || !bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING))
+        {
+            bot->SetSelection(face->GetGUID());
+            bot->Attack(face, true);
+        }
+
+        return true;
+    }
+
+private:
+    uint8 lastBranch = 0;  // MeleeBranch, for the debug line
+};
+
+// v61: Mongoose Bite / Raptor Strike on the contact melee the hunter auto-attacks (FindMeleeSwingTarget), whatever the
+// kill target value says ("enemy within melee" only looks at the current target).
+class CastMongooseBiteOnMeleeAction : public CastSpellAction
+{
+public:
+    CastMongooseBiteOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "mongoose bite") {}
+
+    std::string const getName() override { return "mongoose bite on melee"; }
+    Unit* GetTarget() override { return ai::pvp::hunter::move::FindMeleeSwingTarget(botAI); }
+    bool isUseful() override { return GetTarget() && CastSpellAction::isUseful(); }
+};
+
+class CastRaptorStrikeOnMeleeAction : public CastSpellAction
+{
+public:
+    CastRaptorStrikeOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "raptor strike") {}
+
+    std::string const getName() override { return "raptor strike on melee"; }
+    Unit* GetTarget() override { return ai::pvp::hunter::move::FindMeleeSwingTarget(botAI); }
+
+    // Raptor Strike goes out with the next swing: only on the unit the auto attack is already swinging at.
+    bool isUseful() override
+    {
+        Unit* target = GetTarget();
+        return target && bot->GetVictim() == target && bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING) &&
+               CastSpellAction::isUseful();
+    }
 };
 
 #endif

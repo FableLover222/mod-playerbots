@@ -28,6 +28,7 @@ constexpr float HUNTER_KITE_STEP = 8.0f;
 constexpr float HUNTER_DISENGAGE_RANGE = 8.0f;   // slowed melee inside this: Disengage
 constexpr float CONCUSSIVE_MIN_RANGE = 5.0f;     // 3.3.5 ranged-shot minimum range
 constexpr float CONCUSSIVE_MAX_RANGE = 25.0f;
+constexpr uint32 DISENGAGE_FREE_CONTACT_MS = 2500;  // v61: a free melee in contact this long (Wing Clip failed)
 }  // namespace
 
 Unit* CastConcussiveShotOnMeleeAction::GetTarget()
@@ -85,7 +86,31 @@ Unit* CastDisengageFromMeleeAction::GetTarget()
         return nullptr;
 
     float const range = botAI->IsLegacyPvp() ? HUNTER_MELEE_RANGE : HUNTER_DISENGAGE_RANGE;
-    return ai::pvp::FindEnemyPlayerOnBot(bot, range, true);
+    if (Unit* slowed = ai::pvp::FindEnemyPlayerOnBot(bot, range, true))
+        return slowed;
+
+    if (!ai::pvp::hunter::move::Active(botAI))
+        return nullptr;
+
+    // v61: a free full-speed melee in contact that Wing Clip cannot slow (immune: Hand of Freedom, Bladestorm...) or
+    // that is still free after DISENGAGE_FREE_CONTACT_MS of contact (Wing Clip missed / dodged / parried): Disengage
+    // anyway - the next gap tool in the order Wing Clip, Disengage, Frost Trap, Scatter, pet root / Intimidation.
+    using namespace ai::pvp::hunter::move;
+    MeleeBranch branch = MeleeBranch::None;
+    Unit* contact = FindContactMelee(botAI, &branch);
+    if (!contact || branch != MeleeBranch::Fight)
+    {
+        freeContactSinceMs = 0;
+        return nullptr;
+    }
+
+    uint32 const now = getMSTime();
+    if (!freeContactSinceMs)
+        freeContactSinceMs = now;
+
+    SpellInfo const* wingClip = sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", "wing clip"));
+    bool const clipImmune = !wingClip || contact->IsImmunedToSpell(wingClip);
+    return clipImmune || getMSTimeDiff(freeContactSinceMs, now) >= DISENGAGE_FREE_CONTACT_MS ? contact : nullptr;
 }
 
 bool CastDisengageFromMeleeAction::isUseful()
@@ -120,12 +145,16 @@ bool HunterKiteAction::isUseful()
         bot->IsNonMeleeSpellCast(false, false, true))
         return false;
 
-    // v52: constant movement against melee (HunterPvpMove.h). v55: also inside Deterrence (backpedalling, facing the
-    // melee: the shots are pacified, the parry / deflect work from the front); stop-and-go on the auto-shot swing.
+    // v52: movement against melee (HunterPvpMove.h); v55 stop-and-go on the auto-shot swing. v61: only when running
+    // gains distance (the melee is controlled or slower: MeleeBranch::Kite); never a step from a free full-speed melee,
+    // Deterrence included (the hunter fights / stands facing it instead, HunterMeleeContactAction).
     if (ai::pvp::hunter::move::Active(botAI))
     {
-        Unit* melee = ai::pvp::hunter::move::FindMoveThreat(botAI);
-        if (!melee || ai::pvp::IsStealthed(bot) || bot->HasAuraType(SPELL_AURA_FEIGN_DEATH))
+        Unit* melee = nullptr;
+        ai::pvp::hunter::move::MeleeBranch const branch = ai::pvp::hunter::move::ClassifyMeleeThreat(botAI, melee);
+        ai::pvp::hunter::move::LogMeleeBranch(botAI, branch, melee, lastBranch, "kite");
+        if (branch != ai::pvp::hunter::move::MeleeBranch::Kite || ai::pvp::IsStealthed(bot) ||
+            bot->HasAuraType(SPELL_AURA_FEIGN_DEATH))
             return false;
 
         float maxStep = 0.0f;
@@ -136,16 +165,15 @@ bool HunterKiteAction::isUseful()
 }
 
 // v55 stop-and-go (Jess guide): step right after an auto shot, sized to end before the next swing; stand (facing the
-// target) while the swing is due. A full-speed melee in contact is outside the auto-shot minimum range anyway: no wait.
+// target) while the swing is due. v61: only in a real kite (MeleeBranch::Kite), always running forwards. A melee still
+// inside the auto-shot minimum range of its own shot target (LiveAutoShotTarget is nullptr then): step at once.
 HunterKiteAction::SwingPlan HunterKiteAction::PlanSwing(Unit* melee, float& maxStep)
 {
     using namespace ai::pvp::hunter::move;
 
     maxStep = STEP;
     Unit* shot = LiveAutoShotTarget(bot);
-    float const distance = bot->GetDistance(melee);
-    bool const impaired = ai::pvp::IsMovementImpaired(melee);
-    if (!shot || (distance <= CONTACT_RANGE && !impaired))
+    if (!shot)
     {
         swingStandSinceMs = 0;
         return SwingPlan::Step;
@@ -158,7 +186,8 @@ HunterKiteAction::SwingPlan HunterKiteAction::PlanSwing(Unit* melee, float& maxS
         if (!swingStandSinceMs)
             swingStandSinceMs = now;
 
-        bool const close = !impaired && distance <= DEAD_ZONE;
+        // Rooted / stunned melee: the full wait; a slowed one still closes, so a shorter one inside the dead zone.
+        bool const close = !ai::pvp::IsHardControlled(melee) && bot->GetDistance(melee) <= DEAD_ZONE;
         if (getMSTimeDiff(swingStandSinceMs, now) >= (close ? SWING_STAND_MAX_CLOSE_MS : SWING_STAND_MAX_MS))
             return SwingPlan::Step;  // the swing does not go out (line of sight, facing...): move on
 
@@ -167,9 +196,7 @@ HunterKiteAction::SwingPlan HunterKiteAction::PlanSwing(Unit* melee, float& maxS
 
     swingStandSinceMs = 0;
 
-    // A backpedal (a free melee in the dead zone, see ZigzagStep) runs at the slower back speed.
-    bool const backpedal = !impaired && distance <= DEAD_ZONE;
-    float const speed = bot->GetSpeed(backpedal ? MOVE_RUN_BACK : MOVE_RUN);
+    float const speed = bot->GetSpeed(MOVE_RUN);
     maxStep = std::min(STEP, speed * float(due - SWING_STEP_MARGIN_MS) / float(IN_MILLISECONDS));
     return maxStep >= SWING_MIN_STEP ? SwingPlan::Step : SwingPlan::Stand;
 }
@@ -178,8 +205,8 @@ bool HunterKiteAction::Execute(Event /*event*/)
 {
     if (ai::pvp::hunter::move::Active(botAI))
     {
-        Unit* melee = ai::pvp::hunter::move::FindMoveThreat(botAI);
-        if (!melee)
+        Unit* melee = nullptr;
+        if (ai::pvp::hunter::move::ClassifyMeleeThreat(botAI, melee) != ai::pvp::hunter::move::MeleeBranch::Kite)
             return false;
 
         float maxStep = 0.0f;
@@ -211,20 +238,19 @@ bool HunterKiteAction::Execute(Event /*event*/)
     return !bot->InArena() && MoveAway(melee, HUNTER_KITE_STEP);
 }
 
-// v52: one zigzag step away from the move threat - alternating left / right arcs backwards relative to it, within
-// 35 yd / line of sight of the kill target, in range of our healer, clear of the other enemies.
+// v52: one zigzag step away from the move threat - alternating left / right arcs away from it, within 35 yd / line of
+// sight of the kill target, in range of our healer, clear of the other enemies. v61: only in a real kite (the melee is
+// controlled or slower), always facing away and running forwards at full speed - never a backpedal (4.5 yd/s), never
+// the lateral contact arcs (they gained nothing on a full-speed melee). Shots turn the hunter between the steps
+// (PlanSwing Face / instants face their target).
 bool HunterKiteAction::ZigzagStep(float maxStep)
 {
     using namespace ai::pvp::hunter::move;
 
-    Unit* melee = FindMoveThreat(botAI);
-    if (!melee)
+    Unit* melee = nullptr;
+    if (ClassifyMeleeThreat(botAI, melee) != MeleeBranch::Kite)
         return false;
 
-    float const distance = bot->GetDistance(melee);
-    bool const impaired = ai::pvp::IsMovementImpaired(melee);
-    bool const contact = distance <= CONTACT_RANGE && !impaired;
-    bool const deterrence = bot->HasAura(ai::pvp::SPELL_DETERRENCE);
     Unit* target = AI_VALUE(Unit*, "current target");
     if (target && (!target->IsAlive() || !target->IsInMap(bot)))
         target = nullptr;
@@ -232,24 +258,21 @@ bool HunterKiteAction::ZigzagStep(float maxStep)
     zigzagSide = zigzagSide > 0.0f ? -1.0f : 1.0f;
 
     PvpStepOptions options;
-    options.step = std::min(contact ? CONTACT_STEP : STEP, maxStep);
+    options.step = std::min(STEP, maxStep);
     options.keepLosTo = target;
     options.keepRange = target && target != melee ? KILL_TARGET_RANGE : 0.0f;
     options.side = zigzagSide;
     options.sidePenalty = 4.0f;
-    options.lateral = contact && !deterrence;
+    options.lateral = false;
     options.avoidEnemies = true;
-    // A full-speed melee in contact cannot be outrun: backpedal when the kill target stays in front (instants go out
-    // without turning). Against a slowed / rooted melee run forwards (distance is what counts). v55: inside Deterrence
-    // backpedal facing the melee itself (its parry / deflect only work from the front).
-    options.faceWhileMoving = deterrence ? melee : (!impaired && distance <= DEAD_ZONE ? target : nullptr);
+    options.faceWhileMoving = nullptr;
 
     // v55 stop-and-go: with Auto Shot running the next decision comes right after the step (PlanSwing then stands
     // for the swing or steps again); otherwise the v52 rhythm.
-    uint32 interval = contact ? CONTACT_STEP_INTERVAL_MS : STEP_INTERVAL_MS;
-    if (LiveAutoShotTarget(bot) && !contact)
+    uint32 interval = STEP_INTERVAL_MS;
+    if (LiveAutoShotTarget(bot))
     {
-        float const speed = bot->GetSpeed(options.faceWhileMoving ? MOVE_RUN_BACK : MOVE_RUN);
+        float const speed = bot->GetSpeed(MOVE_RUN);
         if (speed > 0.0f)
             interval = std::min(interval, uint32(options.step / speed * IN_MILLISECONDS) + SWING_STEP_SLACK_MS);
     }

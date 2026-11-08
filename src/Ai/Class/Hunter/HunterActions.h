@@ -61,6 +61,9 @@ public:
     Unit* GetTarget() override;
     bool isUseful() override;
     bool Execute(Event event) override;
+
+private:
+    uint32 freeContactSinceMs = 0;  // v61: a free full-speed melee in contact since (PvP, not legacy)
 };
 
 class CastMastersCallAction : public CastSpellAction
@@ -119,6 +122,7 @@ private:
     uint32 nextStepMs = 0;
     uint32 swingStandSinceMs = 0;
     float zigzagSide = 1.0f;
+    uint8 lastBranch = 0;  // v61: ai::pvp::hunter::move::MeleeBranch, for the "debug move" line
 };
 
 // ---- PvP round 4 (targets from the finders in HunterTriggers.h; never for legacy bots) ----

@@ -212,6 +212,8 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp silencing shot dk",
         "pvp roar of recovery",
         "pvp viper between fights",
+        // v61 hunter melee contact (no backpedal from a full-speed melee)
+        "pvp hunter melee contact",
     };
     return names;
 }
@@ -347,6 +349,10 @@ std::unordered_set<std::string> const& PostV22Actions()
         "chimera shot on disarm",
         "cancel deterrence",
         "roar of recovery",
+        // v61 hunter melee contact
+        "hunter melee contact",
+        "mongoose bite on melee",
+        "raptor strike on melee",
     };
     return names;
 }

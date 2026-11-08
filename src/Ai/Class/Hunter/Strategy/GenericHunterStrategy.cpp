@@ -174,6 +174,15 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp scorpid disarm", { NextAction("scorpid sting on disarm", 40.9f) }));
     triggers.push_back(new TriggerNode("pvp deterrence cancel silence", { NextAction("cancel deterrence", 41.2f) }));
     triggers.push_back(new TriggerNode("pvp roar of recovery", { NextAction("roar of recovery", 28.5f) }));
+
+    // v61 (HunterPvpMove.h, never for legacy bots): a free full-speed melee in the hunter's reach is fought, not
+    // backpedalled from ("hunter kite" now only runs when it gains distance). Facing + melee auto attack on it above the
+    // gap tools' Wing Clip (38; it fires once per state change), Mongoose Bite / Raptor Strike on it above Kill Command
+    // (18.5, off the GCD anyway) and the generic current-target "enemy within melee" pair (22 / 21). Deterrence up: face
+    // it only (the parry / deflect work from the front).
+    triggers.push_back(new TriggerNode("pvp hunter melee contact", { NextAction("hunter melee contact", 38.1f),
+                                                                     NextAction("mongoose bite on melee", 22.6f),
+                                                                     NextAction("raptor strike on melee", 22.5f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====
