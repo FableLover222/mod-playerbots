@@ -25,6 +25,7 @@ constexpr float MASS_DISPEL_RANGE = 28.0f;            // 30 yd spell, 15 yd radi
 constexpr float MASS_DISPEL_HEAL_FIRST_HEALTH = 40.0f;  // a teammate this low gets the global cooldown instead
 constexpr float PSYCHIC_SCREAM_RANGE = 7.0f;          // 8 yd radius
 constexpr float PSYCHIC_SCREAM_SINGLE_HEALTH = 80.0f;
+constexpr float PSYCHIC_SCREAM_SINGLE_REDUCED_HEALTH = 90.0f;  // v54: under a healing reduction
 constexpr float PSYCHIC_HORROR_RANGE = 8.0f;
 constexpr float PSYCHIC_HORROR_HEALTH = 70.0f;
 constexpr float DISPERSION_CONTROLLED_HEALTH = 60.0f;
@@ -65,6 +66,14 @@ bool KnowsReadySpell(PlayerbotAI* botAI, std::string const& name)
 {
     uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
     return spellId && !botAI->GetBot()->HasSpellCooldown(spellId);
+}
+
+// v54: `unit` would ignore the priest's fear (Berserker Rage, Fear Ward, Will of the Forsaken, Divine Shield...).
+bool IsImmuneToScream(PlayerbotAI* botAI, Unit* unit)
+{
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "psychic scream")->Get();
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    return !info || unit->IsImmunedToSpell(info) || botAI->HasAura("fear ward", unit);
 }
 }  // namespace
 
@@ -108,10 +117,16 @@ Unit* FindPvpShieldTarget(PlayerbotAI* botAI)
     return best;
 }
 
-Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI)
+Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI, ai::pvp::OffensiveDispelMemory const* memory,
+                                   uint32* buffSpellId)
 {
     if (!ai::pvp::IsInPvpCombat(botAI->GetBot()))
         return nullptr;
+
+    // v54 (not legacy): healing first, strict buff list, kill-target-only shields, random-pick odds, per-buff backoff
+    // (PvpOffensiveDispel.h).
+    if (!botAI->IsLegacyPvp())
+        return ai::pvp::FindOffensiveDispelTarget(botAI, "dispel magic", PRIEST_DISPEL_RANGE, memory, buffSpellId);
 
     return FindEnemyPlayer(botAI, PRIEST_DISPEL_RANGE,
                            [](Unit* unit) { return ai::pvp::FindHighValueMagicBuff(unit, false) != nullptr; });
@@ -157,11 +172,18 @@ bool PvpPsychicScreamTrigger::IsActive()
     {
         if (attacker && attacker->IsAlive() && attacker->IsPlayer() && attacker->GetVictim() == bot &&
             bot->GetDistance(attacker) <= PSYCHIC_SCREAM_RANGE && !ai::pvp::IsHardControlled(attacker) &&
-            ai::pvp::DrAllows(attacker, DIMINISHING_FEAR))
+            ai::pvp::DrAllows(attacker, DIMINISHING_FEAR) &&
+            (botAI->IsLegacyPvp() || !IsImmuneToScream(botAI, attacker)))  // v54: Berserker Rage, Fear Ward, ...
             ++fearable;
     }
 
-    return fearable >= 2 || (fearable == 1 && bot->GetHealthPct() < PSYCHIC_SCREAM_SINGLE_HEALTH);
+    // v54 (not legacy): one melee while the priest is under a healing reduction (Mortal Strike, Wound Poison...) is
+    // feared from 90% (was 80%): every heal is halved and the next Mortal Strike keeps it so.
+    float threshold = PSYCHIC_SCREAM_SINGLE_HEALTH;
+    if (!botAI->IsLegacyPvp() && ai::pvp::HasHealingReduction(bot))
+        threshold = PSYCHIC_SCREAM_SINGLE_REDUCED_HEALTH;
+
+    return fearable >= 2 || (fearable == 1 && bot->GetHealthPct() < threshold);
 }
 
 bool PvpFearWardTrigger::IsActive()
@@ -185,6 +207,7 @@ bool PvpOffensiveDispelTrigger::IsActive()
          AI_VALUE2(uint8, "mana", "self target") < OFFENSIVE_DISPEL_MIN_MANA))
         return false;
 
+    // v54: the held conditions (melee on the priest, priest below 80%, teammate below 70%) live in the finder.
     return FindPvpOffensiveDispelTarget(botAI) != nullptr;
 }
 
@@ -486,8 +509,9 @@ bool PvpDiscFlashHealTrigger::IsActive()
 
 namespace
 {
-constexpr float PAIN_SUPPRESSION_SELF_HEALTH = 45.0f;
-constexpr float PAIN_SUPPRESSION_SELF_TWO_HEALTH = 60.0f;
+constexpr float PAIN_SUPPRESSION_SELF_HEALTH = 50.0f;          // v54: was 45
+constexpr float PAIN_SUPPRESSION_SELF_REDUCED_HEALTH = 60.0f;  // v54: a melee on the priest under a healing reduction
+constexpr float PAIN_SUPPRESSION_SELF_TWO_HEALTH = 65.0f;      // v54: was 60
 }  // namespace
 
 bool PvpPainSuppressionSelfTrigger::IsActive()
@@ -503,5 +527,28 @@ bool PvpPainSuppressionSelfTrigger::IsActive()
         return false;
 
     float const health = bot->GetHealthPct();
-    return health < PAIN_SUPPRESSION_SELF_HEALTH || (aiming >= 2 && health < PAIN_SUPPRESSION_SELF_TWO_HEALTH);
+    return health < PAIN_SUPPRESSION_SELF_HEALTH || (aiming >= 2 && health < PAIN_SUPPRESSION_SELF_TWO_HEALTH) ||
+           (melee && ai::pvp::HasHealingReduction(bot) && health < PAIN_SUPPRESSION_SELF_REDUCED_HEALTH);
+}
+
+// ---- v54: Disc under melee pressure (PvP only, not legacy) ----------------------------------------------------------
+
+namespace
+{
+constexpr float DISC_SELF_PRESSURE_MAX_HEALTH = 95.0f;
+constexpr float DISC_SELF_PRESSURE_PARTNER_HEALTH = 50.0f;  // a lower partner below this: the party heals decide
+}  // namespace
+
+bool PvpDiscSelfPressureTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !PlayerbotAI::IsHeal(bot) ||
+        bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->GetHealthPct() >= DISC_SELF_PRESSURE_MAX_HEALTH)
+        return false;
+
+    float const health = bot->GetHealthPct();
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, PRIEST_HEAL_RANGE, false))
+        if (member->GetHealthPct() < DISC_SELF_PRESSURE_PARTNER_HEALTH && member->GetHealthPct() < health)
+            return false;
+
+    return ai::pvp::FindPressuringMelee(botAI) != nullptr;
 }

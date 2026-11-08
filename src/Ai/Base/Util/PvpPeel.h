@@ -131,7 +131,8 @@ inline Unit* FindCasterKiteMelee(PlayerbotAI* botAI, float range)
 }
 
 // v52: the healer regroups with its partner so the partner can peel (bench v48: the Disc priest died 0.88 times a match
-// with the hunter at 87%, often far apart).
+// with the hunter at 87%, often far apart). v54: no longer used by "pvp caster kite" (a full-speed melee follows; the
+// steps only cost cast-time heals); FindHealerPartner still steers the kite steps from an impaired melee.
 constexpr float HEALER_REGROUP_PARTNER_RANGE = 15.0f;  // partner farther than this: step towards it
 
 // The closest living non-healer group member on the bot's map (the healer's damage partner), or nullptr.

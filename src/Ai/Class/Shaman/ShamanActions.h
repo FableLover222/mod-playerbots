@@ -9,6 +9,7 @@
 
 #include "GenericSpellActions.h"
 #include "Playerbots.h"
+#include "PvpOffensiveDispel.h"
 #include "PvpPeel.h"
 #include "SharedDefines.h"
 #include "TotemsShamanStrategy.h"
@@ -178,10 +179,18 @@ public:
         CastSpellOnEnemyHealerAction(botAI, "wind shear") {}
 };
 
+// v54 (PvP, not legacy): the "purge" trigger only fires on a buff ai::pvp::FindOffensiveDispelBuff takes; the action backs
+// off from a buff it already went for on that target (PvpOffensiveDispel.h). PvE unchanged.
 class CastPurgeAction : public CastSpellAction
 {
 public:
     CastPurgeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "purge") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    ai::pvp::OffensiveDispelMemory memory;
 };
 
 class CastCleanseSpiritAction : public CastCureSpellAction
@@ -750,6 +759,10 @@ public:
     std::string const getName() override { return "purge on pvp target"; }
     Unit* GetTarget() override;
     bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    ai::pvp::OffensiveDispelMemory memory;  // v54
 };
 
 // v47: Frost Shock on the current target (the stock "frost shock" picks the "snare target").

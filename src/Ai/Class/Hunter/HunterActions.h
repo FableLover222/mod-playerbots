@@ -11,6 +11,7 @@
 #include "Event.h"
 #include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "PvpOffensiveDispel.h"
 #include "Unit.h"
 
 class PlayerbotAI;
@@ -504,11 +505,21 @@ private:
     uint8 strips = 0;
 };
 
+// v54 (PvP, not legacy, enemy player): only on a buff the offensive dispel rules take, backing off from a buff it already
+// went for on that target (PvpOffensiveDispel.h). PvE unchanged.
 class CastTranquilizingShotAction : public CastSpellAction
 {
 public:
     CastTranquilizingShotAction(PlayerbotAI* botAI) :
         CastSpellAction(botAI, "tranquilizing shot") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 PvpBuffToStrip(Unit* target);  // 0 = none
+
+    ai::pvp::OffensiveDispelMemory memory;
 };
 
 class CastViperStingAction : public CastDebuffSpellAction

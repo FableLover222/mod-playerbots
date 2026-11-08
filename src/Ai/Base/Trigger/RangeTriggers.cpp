@@ -25,6 +25,19 @@ bool PvpHealerEnemyTooCloseTrigger::IsActive()
     if (botAI->IsLegacyPvp() || !PlayerbotAI::IsHeal(bot) || !ai::pvp::IsInPvpCombat(bot))
         return false;
 
+    // v54: no flee while a full-speed enemy melee player is on the healer (within 8 yd, aiming at it): it follows, and
+    // a moving healer only casts instants (v52 bench: the Disc priest died at a median ~70 s with Flash Heal 1.9 and
+    // Renew 0.6 a match vs Arms). Kiting a slowed / rooted melee is "pvp caster kite".
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsInMap(bot) && enemy->IsHostileTo(bot) &&
+            PlayerbotAI::IsMelee(enemy, true) && ai::pvp::IsTargeting(enemy, bot) &&
+            !ai::pvp::IsMovementImpaired(enemy) && bot->GetDistance(enemy) <= 8.0f)
+            return false;
+    }
+
     return TooClose();
 }
 

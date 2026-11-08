@@ -556,9 +556,9 @@ bool PvpCasterKiteTrigger::IsActive()
         return false;
 
     // A rooted / snared / controlled melee, or a full-speed one right after our own slow / root (PvpPeel.h).
-    // v52: a shielded healer with a melee on it also regroups with its partner (PvpPeel.h).
-    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr ||
-           ai::pvp::FindHealerRegroupMelee(botAI) != nullptr;
+    // v54: the v52 healer regroup step (a shielded healer walking to its partner away from a full-speed melee) is gone:
+    // the melee follows at full speed, and the steps cost the Disc priest its cast-time heals (casts/min 30 -> 23-26).
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

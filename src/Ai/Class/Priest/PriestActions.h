@@ -10,6 +10,7 @@
 #include "GenericSpellActions.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "PvpOffensiveDispel.h"
 
 class PlayerbotAI;
 
@@ -92,6 +93,28 @@ public:
     bool isPossible() override;
 };
 HEAL_PARTY_ACTION(CastRenewOnPartyAction, "renew", 15.0f, HealingManaEfficiency::VERY_HIGH);
+
+// v54 (PvP, not legacy; Disc under melee pressure, "pvp disc self pressure"): `spell` on the priest itself below
+// `belowPct` health. Power Word: Shield waits out Weakened Soul; Prayer of Mending counts any priest's copy.
+class CastPvpDiscSelfHealAction : public CastHealingSpellAction
+{
+public:
+    CastPvpDiscSelfHealAction(PlayerbotAI* botAI, std::string const name, std::string const spell, float belowPct,
+                              bool isOwner = true)
+        : CastHealingSpellAction(botAI, spell, 15.0f, HealingManaEfficiency::HIGH, isOwner),
+          actionName(name),
+          belowPct(belowPct)
+    {
+    }
+
+    std::string const getName() override { return actionName; }
+    std::string const GetTargetName() override { return "self target"; }
+    bool isUseful() override;
+
+private:
+    std::string const actionName;
+    float const belowPct;
+};
 // HEAL_PARTY_ACTION(CastPrayerOfMendingAction, "prayer of mending", 10.0f, HealingManaEfficiency::HIGH);
 class CastPrayerOfMendingAction : public HealPartyMemberAction
 {
@@ -361,7 +384,8 @@ public:
 
 BUFF_ACTION(CastFearWardAction, "fear ward");
 
-// Dispel Magic on an enemy player carrying a high-value magic buff.
+// Dispel Magic on an enemy player carrying a high-value magic buff. v54 (PvP, not legacy): remembers the buff it went
+// for and backs off from it on that target (PvpOffensiveDispel.h).
 class CastDispelMagicOnEnemyAction : public CastSpellAction
 {
 public:
@@ -369,6 +393,10 @@ public:
 
     std::string const getName() override { return "dispel magic on enemy"; }
     Unit* GetTarget() override;
+    bool Execute(Event event) override;
+
+private:
+    ai::pvp::OffensiveDispelMemory memory;
 };
 
 // Mass Dispel on the spot of an enemy player in Divine Shield / Ice Block. Cast at the position: the can-cast check

@@ -18,6 +18,7 @@
 #include "Pet.h"
 #include "PetsAction.h"
 #include "PvpBurst.h"
+#include "PvpOffensiveDispel.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "TargetValue.h"
@@ -251,8 +252,21 @@ bool TargetRemoveMagicTrigger::IsActive()
     if (!ai::pvp::IsInPvpCombat(bot))
         return TargetAuraDispelTrigger::IsActive();
 
+    // v54: healing / peeling first, strict buff list, random-pick odds (PvpOffensiveDispel.h); the action backs off.
     Unit* target = GetTarget();
-    return target && target->IsPlayer() && ai::pvp::FindHighValueMagicBuff(target, false);
+    return target && target->IsPlayer() && !ai::pvp::OffensiveDispelHeld(botAI) &&
+           ai::pvp::FindOffensiveDispelBuff(botAI, target, "tranquilizing shot");
+}
+
+bool TargetRemoveEnrageTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return TargetAuraDispelTrigger::IsActive();
+
+    // v54 (PvP): only Death Wish, Enraged Regeneration, Bestial Wrath / The Beast Within, Berserker Rage (our team has a
+    // fear); Enrage / Wrecking Crew procs and Bloodrage return with the next swing.
+    Unit* target = GetTarget();
+    return target && !ai::pvp::OffensiveDispelHeld(botAI) && ai::pvp::FindHighValueEnrage(bot, target);
 }
 
 Unit* FindScatteredForFreezingArrow(PlayerbotAI* botAI)
@@ -414,6 +428,7 @@ constexpr float PET_HEALER_RANGE = 40.0f;          // enemy healer the pet press
 constexpr float PET_HEALER_PEEL_RANGE = 40.0f;     // v48: melee on our healer the pet / Scatter Shot peels
 constexpr float HEALER_PEEL_HEALTH = 85.0f;        // v48: ... once that healer is below this (v52: was 60)
 constexpr float SCATTER_HEALER_PEEL_HEALTH = 70.0f;  // v52: was 45 (the priest died with the hunter at 87%)
+constexpr float PET_HEALER_GUARD_HEALTH = 70.0f;     // v54: the pet stays on the melee beating our healer below this
 constexpr float MASTERS_CALL_PET_RANGE = 40.0f;
 constexpr float MASTERS_CALL_ROOT_THREAT_RANGE = 30.0f;
 constexpr float INTIMIDATION_PEEL_RANGE = 10.0f;
@@ -583,6 +598,13 @@ Unit* FindHunterPetPvpTarget(PlayerbotAI* botAI)
     Unit* melee = FindHunterPetPeelTarget(botAI);
     if (melee && FindReadyPetControlSpell(pet, melee))
         return melee;
+
+    // v54: our healer below 70% with a melee on it - the pet stays on that melee, so its root / stun and Intimidation
+    // land the moment they are ready. v52 bench vs Holy Paladin + Arms: the warrior trained the Disc priest all match
+    // while 60-90% of the pet's attacks went into the paladin (the pet only left it while a control was ready).
+    if (Unit* healerMelee = FindMeleeOnPressuredHealer(botAI, PET_HEALER_PEEL_RANGE, PET_HEALER_GUARD_HEALTH))
+        if (!ai::pvp::IsDamageImmuneTurtle(healerMelee) && !ai::pvp::IsPoorPvpTarget(bot, healerMelee, false))
+            return healerMelee;
 
     // Pressure the kill target (without this the pet stays on its first victim until that one dies).
     Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();

@@ -3026,15 +3026,13 @@ bool PvpCasterKiteAction::isUseful()
     if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false))
         return false;
 
-    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr ||
-           ai::pvp::FindHealerRegroupMelee(botAI) != nullptr;
+    // v54: no healer regroup step from a full-speed melee (see PvpCasterKiteTrigger).
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
 }
 
 bool PvpCasterKiteAction::Execute(Event /*event*/)
 {
     Unit* melee = ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE);
-    if (!melee)
-        melee = ai::pvp::FindHealerRegroupMelee(botAI);
     if (!melee)
         return false;
 

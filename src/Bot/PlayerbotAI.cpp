@@ -4567,6 +4567,14 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
             TempleOfAhnQirajHelpers::HuhuranKeepWyvernSting(bot, target))
             continue;
 
+        // v54 (PvP, not legacy): Judgement of Light / Wisdom on a teammate only heal / give mana to whoever hits it. The
+        // v52 bench Disc priest used Dispel Magic on itself 0.3-0.6 s after each enemy Judgement of Light (cure node 41,
+        // above every heal) while an Arms warrior was on it.
+        if (isFriend && spellInfo->SpellName[0] && !IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) &&
+            (!strcmp(spellInfo->SpellName[0], "Judgement of Light") ||
+             !strcmp(spellInfo->SpellName[0], "Judgement of Wisdom")))
+            continue;
+
         bool isPositiveSpell = spellInfo->IsPositive();
         if (isPositiveSpell && isFriend)
             continue;

@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "PvpBurst.h"
+#include "PvpOffensiveDispel.h"
 #include "PvpUtils.h"
 #include "TotemsShamanStrategy.h"
 #include "Unit.h"
@@ -667,12 +668,19 @@ Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI)
     return nullptr;
 }
 
-Unit* FindPvpPurgeTarget(PlayerbotAI* botAI)
+Unit* FindPvpPurgeTarget(PlayerbotAI* botAI) { return FindPvpPurgeTarget(botAI, nullptr, nullptr); }
+
+Unit* FindPvpPurgeTarget(PlayerbotAI* botAI, ai::pvp::OffensiveDispelMemory const* memory, uint32* buffSpellId)
 {
     Player* bot = botAI->GetBot();
     if (!ai::pvp::IsInPvpCombat(bot) || !IsSpellReady(botAI, "purge") ||
         botAI->GetAiObjectContext()->GetValue<uint8>("mana", "self target")->Get() < PURGE_MIN_MANA)
         return nullptr;
+
+    // v54 (not legacy): healing first, strict buff list, kill-target-only shields, random-pick odds, per-buff backoff
+    // (PvpOffensiveDispel.h).
+    if (!botAI->IsLegacyPvp())
+        return ai::pvp::FindOffensiveDispelTarget(botAI, "purge", PURGE_RANGE, memory, buffSpellId);
 
     GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
     for (ObjectGuid const& guid : enemies)
@@ -869,6 +877,10 @@ bool HasPvpPurgeBuff(PlayerbotAI* botAI, Unit* unit)
 {
     if (!unit)
         return false;
+
+    // v54 (not legacy): the same rules as the "pvp purge" finder (PvpOffensiveDispel.h).
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(botAI->GetBot()))
+        return !ai::pvp::OffensiveDispelHeld(botAI) && ai::pvp::FindOffensiveDispelBuff(botAI, unit, "purge");
 
     for (char const* buff : PVP_PURGE_BUFFS)
     {

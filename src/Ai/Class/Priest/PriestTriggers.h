@@ -8,6 +8,7 @@
 #define PLAYERBOTS_PRIESTTRIGGERS_H
 
 #include "CureTriggers.h"
+#include "PvpOffensiveDispel.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "Trigger.h"
@@ -110,7 +111,9 @@ public:
 
 // PvP targets shared by the triggers and actions below (nullptr = nothing to do).
 Unit* FindPvpShieldTarget(PlayerbotAI* botAI);         // group member focused by enemy players, shieldable
-Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI); // enemy player with a high-value magic buff in range
+// enemy player with a high-value magic buff in range (v54: see PvpOffensiveDispel.h; `memory` = the action's backoff)
+Unit* FindPvpOffensiveDispelTarget(PlayerbotAI* botAI, ai::pvp::OffensiveDispelMemory const* memory = nullptr,
+                                   uint32* buffSpellId = nullptr);
 Unit* FindPvpMassDispelTarget(PlayerbotAI* botAI);      // enemy player in Divine Shield / Ice Block in range
 Unit* FindPvpPsychicHorrorTarget(PlayerbotAI* botAI);   // enemy player in melee on a hurt priest
 
@@ -297,10 +300,22 @@ public:
 
 // v52 (PvP, not legacy; Disc): Pain Suppression on the priest itself under enemy players below 45% (two or more aiming
 // at it: below 60%). Bench v48: it went out at "critical health" only - the priest died with the hunter at 87%.
+// v54: 50% (two aiming: 65%; a melee on the priest under a healing reduction: 60%).
 class PvpPainSuppressionSelfTrigger : public Trigger
 {
 public:
     PvpPainSuppressionSelfTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pain suppression self") {}
+
+    bool IsActive() override;
+};
+
+// v54 (PvP, not legacy; healer priest): an enemy melee player is on the priest (ai::pvp::FindPressuringMelee), the priest
+// is below 95% and no lower partner is below 50%. Drives the self heals of DiscPriestStrategy: Power Word: Shield,
+// Penance, (Flash Heal), Prayer of Mending, Renew on the priest itself - all above the offensive dispel and the flee.
+class PvpDiscSelfPressureTrigger : public Trigger
+{
+public:
+    PvpDiscSelfPressureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp disc self pressure") {}
 
     bool IsActive() override;
 };

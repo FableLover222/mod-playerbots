@@ -11,6 +11,7 @@
 #include "GenericTriggers.h"
 #include "PlayerbotAI.h"
 #include "PvpCcTarget.h"
+#include "PvpOffensiveDispel.h"
 #include "SharedDefines.h"
 #include "TotemsShamanStrategy.h"
 #include "Trigger.h"
@@ -498,6 +499,8 @@ Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI);
 // Enemy player in range carrying a high-value purgeable buff (Power Word: Shield, Ice Barrier, Hand of
 // Protection / Freedom, Innervate, Power Infusion, Icy Veins, ...).
 Unit* FindPvpPurgeTarget(PlayerbotAI* botAI);
+// v54: the same with the purge action's backoff memory; `buffSpellId` gets the buff it goes for.
+Unit* FindPvpPurgeTarget(PlayerbotAI* botAI, ai::pvp::OffensiveDispelMemory const* memory, uint32* buffSpellId);
 
 // Weapon-melee player on the bot, unslowed and in Frost Shock range: kite it.
 Unit* FindPvpFrostShockTarget(PlayerbotAI* botAI);

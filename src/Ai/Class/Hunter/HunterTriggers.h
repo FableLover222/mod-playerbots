@@ -210,6 +210,8 @@ class TargetRemoveEnrageTrigger : public TargetAuraDispelTrigger
 {
 public:
     TargetRemoveEnrageTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "tranquilizing shot", DISPEL_ENRAGE) {}
+
+    bool IsActive() override;  // v54: PvP - high-value enrages only
 };
 
 // PvE: any magic buff on the target. PvP: only a high-value one (ai::pvp::IsHighValueBuff), not every raid buff.

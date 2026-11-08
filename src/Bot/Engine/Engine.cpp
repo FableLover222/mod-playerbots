@@ -202,6 +202,9 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp freezing arrow on healer melee",
         "pvp hunter hold fire",
         "pvp pain suppression self",
+        // v54 Disc under melee pressure, Inner Fire in combat
+        "pvp disc self pressure",
+        "inner fire combat",
     };
     return names;
 }
@@ -327,6 +330,11 @@ std::unordered_set<std::string> const& PostV22Actions()
         "freezing arrow on healer melee",
         "pvp hunter hold fire",
         "pvp disc flash heal",
+        // v54 healer survival under melee pressure
+        "pvp disc self shield",
+        "pvp disc self penance",
+        "pvp disc self mending",
+        "pvp disc self renew",
     };
     return names;
 }

@@ -14,7 +14,18 @@
 
 Unit* CastPowerWordShieldOnPressuredAction::GetTarget() { return FindPvpShieldTarget(botAI); }
 
-Unit* CastDispelMagicOnEnemyAction::GetTarget() { return FindPvpOffensiveDispelTarget(botAI); }
+Unit* CastDispelMagicOnEnemyAction::GetTarget() { return FindPvpOffensiveDispelTarget(botAI, &memory); }
+
+bool CastDispelMagicOnEnemyAction::Execute(Event event)
+{
+    uint32 buffSpellId = 0;
+    Unit* target = FindPvpOffensiveDispelTarget(botAI, &memory, &buffSpellId);
+    if (!CastSpellAction::Execute(event))
+        return false;
+
+    memory.Note(target, buffSpellId);
+    return true;
+}
 
 Unit* CastPsychicHorrorOnMeleeAction::GetTarget() { return FindPvpPsychicHorrorTarget(botAI); }
 
@@ -219,4 +230,17 @@ bool CastPvpDiscFlashHealAction::isPossible()
         bot->StopMoving();
 
     return HealPartyMemberAction::isPossible();
+}
+
+// ---- v54: Disc self heals under melee pressure (PvP, not legacy) ---------------------------------------------------
+
+bool CastPvpDiscSelfHealAction::isUseful()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->GetHealthPct() >= belowPct)
+        return false;
+
+    if (spell == "power word: shield" && botAI->HasAura("weakened soul", bot))
+        return false;
+
+    return CastHealingSpellAction::isUseful();
 }

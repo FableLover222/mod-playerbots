@@ -516,3 +516,43 @@ bool CastBestialWrathAction::isUseful()
     // The Beast Within: Bestial Wrath breaks a stun / fear, so under control it is never held.
     return bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || ai::pvp::BurstWindowOpen(botAI);
 }
+
+// ---- v54: Tranquilizing Shot discipline (PvP, not legacy) -----------------------------------------------------------
+
+uint32 CastTranquilizingShotAction::PvpBuffToStrip(Unit* target)
+{
+    if (ai::pvp::OffensiveDispelHeld(botAI))
+        return 0;
+
+    if (Aura* magic = ai::pvp::FindOffensiveDispelBuff(botAI, target, "tranquilizing shot", &memory))
+        return magic->GetId();
+
+    Aura* enrage = ai::pvp::FindHighValueEnrage(bot, target);
+    return enrage && memory.Allows(target, enrage->GetId()) ? enrage->GetId() : 0;
+}
+
+bool CastTranquilizingShotAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    Unit* target = GetTarget();
+    if (!target || !target->IsPlayer() || botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    return PvpBuffToStrip(target) != 0;
+}
+
+bool CastTranquilizingShotAction::Execute(Event event)
+{
+    Unit* target = GetTarget();
+    uint32 const buffSpellId = target && target->IsPlayer() && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot)
+                                   ? PvpBuffToStrip(target)
+                                   : 0;
+    if (!CastSpellAction::Execute(event))
+        return false;
+
+    if (buffSpellId)
+        memory.Note(target, buffSpellId);
+    return true;
+}

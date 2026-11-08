@@ -148,9 +148,54 @@ Unit* CastEarthShieldOnPvpTargetAction::GetTarget() { return FindPvpEarthShieldT
 
 bool CastEarthShieldOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
 
-Unit* CastPurgeOnPvpTargetAction::GetTarget() { return FindPvpPurgeTarget(botAI); }
+Unit* CastPurgeOnPvpTargetAction::GetTarget() { return FindPvpPurgeTarget(botAI, &memory, nullptr); }
 
 bool CastPurgeOnPvpTargetAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+bool CastPurgeOnPvpTargetAction::Execute(Event event)
+{
+    uint32 buffSpellId = 0;
+    Unit* target = FindPvpPurgeTarget(botAI, &memory, &buffSpellId);
+    if (!CastSpellAction::Execute(event))
+        return false;
+
+    memory.Note(target, buffSpellId);
+    return true;
+}
+
+namespace
+{
+// v54: PvP (not legacy) against an enemy player - the generic "purge" goes through the offensive dispel rules.
+bool IsPvpPurge(PlayerbotAI* botAI, Unit* target)
+{
+    return target && target->IsPlayer() && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(botAI->GetBot());
+}
+}  // namespace
+
+bool CastPurgeAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    Unit* target = GetTarget();
+    if (!IsPvpPurge(botAI, target))
+        return true;
+
+    return !ai::pvp::OffensiveDispelHeld(botAI) && ai::pvp::FindOffensiveDispelBuff(botAI, target, "purge", &memory);
+}
+
+bool CastPurgeAction::Execute(Event event)
+{
+    Unit* target = GetTarget();
+    Aura* buff = IsPvpPurge(botAI, target) ? ai::pvp::FindOffensiveDispelBuff(botAI, target, "purge", &memory) : nullptr;
+    uint32 const buffSpellId = buff ? buff->GetId() : 0;  // the aura may be gone once the cast lands
+    if (!CastSpellAction::Execute(event))
+        return false;
+
+    if (buffSpellId)
+        memory.Note(target, buffSpellId);
+    return true;
+}
 
 Unit* CastFrostShockOnPvpMeleeAction::GetTarget() { return FindPvpFrostShockTarget(botAI); }
 

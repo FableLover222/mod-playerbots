@@ -15,6 +15,7 @@
 #include "Map.h"
 #include "Pet.h"
 #include "PvpBurst.h"
+#include "PvpOffensiveDispel.h"
 #include "PvpTrinketHold.h"
 
 // ---- Hunter PvP v51: techniques from the PvP videos (guides/video-hunter-notes.md) ----------------------------------
@@ -580,7 +581,23 @@ public:
     std::string const getName() override { return "tranquilizing shot on freedom"; }
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
     Unit* GetTarget() override { return ai::pvp::hunter::FindFreedomTranqTarget(botAI); }
-    bool isUseful() override { return GetTarget() && CastSpellAction::isUseful(); }
+    // v54: a missed strip (random pick) or a recast Hand of Freedom backs off 5 / 12 / 25 s on that target.
+    bool isUseful() override
+    {
+        Unit* target = GetTarget();
+        return target && memory.Allows(target, ai::pvp::hunter::SPELL_HAND_OF_FREEDOM) && CastSpellAction::isUseful();
+    }
+    bool Execute(Event event) override
+    {
+        Unit* target = GetTarget();
+        if (!CastSpellAction::Execute(event))
+            return false;
+        memory.Note(target, ai::pvp::hunter::SPELL_HAND_OF_FREEDOM);
+        return true;
+    }
+
+private:
+    ai::pvp::OffensiveDispelMemory memory;
 };
 
 // The pet casts Roar of Sacrifice itself (a pet spell through PlayerbotAI::CastSpell only toggles its autocast).

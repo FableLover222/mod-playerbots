@@ -131,6 +131,16 @@ void DiscPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // v52: Pain Suppression on the priest itself under enemy players below 45% (two aiming at it: 60%).
     triggers.push_back(
         new TriggerNode("pvp pain suppression self", { NextAction("pain suppression", ACTION_EMERGENCY + 2) }));
+    // v54: a melee on the priest (v52 bench vs Arms: died at 98.7% partner HP, 9.75 offensive Dispel Magic a match,
+    // Renew 0.75, Prayer of Mending 3): stand and heal itself - shield, Penance, (Flash Heal 31), Prayer of Mending,
+    // Renew - above the offensive dispel (18), the healer flee (20.5) and the party heals below critical.
+    triggers.push_back(new TriggerNode("pvp disc self pressure",
+                                       {
+                                           NextAction("pvp disc self shield", ACTION_CRITICAL_HEAL + 3.5f),
+                                           NextAction("pvp disc self penance", ACTION_CRITICAL_HEAL + 3.0f),
+                                           NextAction("pvp disc self mending", ACTION_CRITICAL_HEAL + 0.8f),
+                                           NextAction("pvp disc self renew", ACTION_CRITICAL_HEAL + 0.5f)
+                                       }));
     // PvP round 2: Power Infusion on the caster partner while it bursts a low enemy player (critical heals first).
     triggers.push_back(new TriggerNode("pvp power infusion",
                                        { NextAction("power infusion on pvp partner", ACTION_MEDIUM_HEAL + 9) }));

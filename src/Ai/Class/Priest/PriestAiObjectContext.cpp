@@ -118,6 +118,8 @@ public:
         creators["pvp inner focus emergency"] = &PriestTriggerFactoryInternal::pvp_inner_focus_emergency;
         creators["pvp disc flash heal"] = &PriestTriggerFactoryInternal::pvp_disc_flash_heal;
         creators["pvp pain suppression self"] = &PriestTriggerFactoryInternal::pvp_pain_suppression_self;  // v52
+        creators["pvp disc self pressure"] = &PriestTriggerFactoryInternal::pvp_disc_self_pressure;  // v54
+        creators["inner fire combat"] = &PriestTriggerFactoryInternal::inner_fire;                 // v54
         creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
         creators["pvp shadow emergency heal"] = &PriestTriggerFactoryInternal::pvp_shadow_emergency_heal;
         creators["pvp shadow word death cc break"] = &PriestTriggerFactoryInternal::pvp_shadow_word_death_cc_break;
@@ -188,6 +190,7 @@ private:
     static Trigger* pvp_inner_focus_emergency(PlayerbotAI* botAI) { return new PvpInnerFocusEmergencyTrigger(botAI); }
     static Trigger* pvp_disc_flash_heal(PlayerbotAI* botAI) { return new PvpDiscFlashHealTrigger(botAI); }
     static Trigger* pvp_pain_suppression_self(PlayerbotAI* botAI) { return new PvpPainSuppressionSelfTrigger(botAI); }
+    static Trigger* pvp_disc_self_pressure(PlayerbotAI* botAI) { return new PvpDiscSelfPressureTrigger(botAI); }
     static Trigger* pvp_desperate_prayer(PlayerbotAI* botAI) { return new PvpDesperatePrayerTrigger(botAI); }
     static Trigger* pvp_shadow_emergency_heal(PlayerbotAI* botAI) { return new PvpShadowEmergencyHealTrigger(botAI); }
     static Trigger* pvp_shadow_word_death_cc_break(PlayerbotAI* botAI)
@@ -246,6 +249,10 @@ public:
         creators["flash heal"] = &PriestAiObjectContextInternal::flash_heal;
         creators["flash heal on party"] = &PriestAiObjectContextInternal::flash_heal_on_party;
         creators["pvp disc flash heal"] = &PriestAiObjectContextInternal::pvp_disc_flash_heal;  // v52
+        creators["pvp disc self shield"] = &PriestAiObjectContextInternal::pvp_disc_self_shield;    // v54
+        creators["pvp disc self penance"] = &PriestAiObjectContextInternal::pvp_disc_self_penance;  // v54
+        creators["pvp disc self mending"] = &PriestAiObjectContextInternal::pvp_disc_self_mending;  // v54
+        creators["pvp disc self renew"] = &PriestAiObjectContextInternal::pvp_disc_self_renew;      // v54
         creators["dispel magic"] = &PriestAiObjectContextInternal::dispel_magic;
         creators["dispel magic on party"] = &PriestAiObjectContextInternal::dispel_magic_on_party;
         creators["dispel magic cc on party"] = &PriestAiObjectContextInternal::dispel_magic_cc_on_party;
@@ -371,6 +378,23 @@ private:
     static Action* flash_heal(PlayerbotAI* botAI) { return new CastFlashHealAction(botAI); }
     static Action* flash_heal_on_party(PlayerbotAI* botAI) { return new CastFlashHealOnPartyAction(botAI); }
     static Action* pvp_disc_flash_heal(PlayerbotAI* botAI) { return new CastPvpDiscFlashHealAction(botAI); }
+    // v54: Disc self heals under melee pressure (PvP, not legacy).
+    static Action* pvp_disc_self_shield(PlayerbotAI* botAI)
+    {
+        return new CastPvpDiscSelfHealAction(botAI, "pvp disc self shield", "power word: shield", 101.0f);
+    }
+    static Action* pvp_disc_self_penance(PlayerbotAI* botAI)
+    {
+        return new CastPvpDiscSelfHealAction(botAI, "pvp disc self penance", "penance", 85.0f);
+    }
+    static Action* pvp_disc_self_mending(PlayerbotAI* botAI)
+    {
+        return new CastPvpDiscSelfHealAction(botAI, "pvp disc self mending", "prayer of mending", 95.0f, false);
+    }
+    static Action* pvp_disc_self_renew(PlayerbotAI* botAI)
+    {
+        return new CastPvpDiscSelfHealAction(botAI, "pvp disc self renew", "renew", 90.0f);
+    }
     static Action* dispel_magic(PlayerbotAI* botAI) { return new CastDispelMagicAction(botAI); }
     static Action* dispel_magic_on_party(PlayerbotAI* botAI) { return new CastDispelMagicOnPartyAction(botAI); }
     static Action* dispel_magic_cc_on_party(PlayerbotAI* botAI)

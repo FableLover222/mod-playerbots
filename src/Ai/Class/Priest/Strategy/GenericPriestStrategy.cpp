@@ -22,6 +22,10 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         ACTION_HIGH + 5) }));
     triggers.push_back(new TriggerNode(
         "critical health", { NextAction("power word: shield", ACTION_NORMAL) }));
+    // v54 (PvE too): Inner Fire was only cast out of combat ("inner fire" in PriestNonCombatStrategy). Its 20 charges go
+    // one per melee / ranged hit taken, so an Arms warrior stripped it in ~30 s and the priest fought on without the
+    // armor and spell power (4 Inner Fire casts in every 2026-11-08 bench match together).
+    triggers.push_back(new TriggerNode("inner fire combat", { NextAction("inner fire", ACTION_LIGHT_HEAL + 7) }));
     triggers.push_back(new TriggerNode("fear ward on main tank",
         { NextAction("fear ward on main tank", ACTION_HIGH + 3) }));
     triggers.push_back(
