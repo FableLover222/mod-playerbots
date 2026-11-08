@@ -290,6 +290,9 @@ PlayerbotAI::~PlayerbotAI()
         PlayerbotsMgr::instance().RemovePlayerBotData(bot->GetGUID(), true);
 }
 
+// Registered by mod-bot-tactics (PvP brain); returns true when the brain handled this bot's tick.
+bool (*g_btBrainHook)(Player* bot, PlayerbotAI* ai, uint32 elapsed) = nullptr;
+
 void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 {
     // Handle the AI check delay
@@ -305,6 +308,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
     // Scenario test: the bot is scripted by mod-bot-tactics, its AI does nothing.
     if (IsAiPaused())
+        return;
+
+    // mod-bot-tactics PvP brain: while it drives this bot (arena PvP), the playerbots engine does not run.
+    if (g_btBrainHook && g_btBrainHook(bot, this, elapsed))
         return;
 
     // Bots send no movement opcodes, so m_lastFallZ stays frozen and Player::IsFalling() (a Z test
