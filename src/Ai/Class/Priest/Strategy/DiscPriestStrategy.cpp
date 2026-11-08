@@ -122,6 +122,10 @@ void DiscPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                                        { NextAction("power word: shield on pressured", ACTION_MEDIUM_HEAL + 6) }));
     // PvP round 2: Inner Focus right before the emergency heal on a member below 35% (free, higher crit).
     triggers.push_back(new TriggerNode("pvp inner focus emergency", { NextAction("inner focus", ACTION_CRITICAL_HEAL + 9) }));
+    // v48: Flash Heal between the instants on a member below 70% (shield / Weakened Soul on it, Penance on cooldown),
+    // above the PvP healer flee (ACTION_MEDIUM_HEAL + 0.5) that buried every Flash Heal node.
+    triggers.push_back(
+        new TriggerNode("pvp disc flash heal", { NextAction("flash heal on party", ACTION_CRITICAL_HEAL + 1) }));
     // PvP round 2: Power Infusion on the caster partner while it bursts a low enemy player (critical heals first).
     triggers.push_back(new TriggerNode("pvp power infusion",
                                        { NextAction("power infusion on pvp partner", ACTION_MEDIUM_HEAL + 9) }));

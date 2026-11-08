@@ -118,6 +118,8 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp pet control on melee", { NextAction("pet control on melee", 38.4f) }));
     triggers.push_back(new TriggerNode("pvp scatter shot on melee", { NextAction("scatter shot on melee", 38.2f) }));
     triggers.push_back(new TriggerNode("pvp hunter pet target", { NextAction("hunter pet attack pvp", 36.5f) }));
+    // v48: pet Growl autocast off in PvP (not legacy) and in a PvE group with a real tank (PetsAction.h).
+    triggers.push_back(new TriggerNode("hunter pet growl off", { NextAction("hunter pet growl off", 36.4f) }));
 
     // PvP round 5 (HunterPvpCc.h, never for legacy bots). Critical with a melee on the hunter: Disengage first (61,
     // above "pvp deterrence", which then waits for the melee to re-close). Frost Trap (Snake Trap when it is down) at

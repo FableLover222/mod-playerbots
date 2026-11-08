@@ -9,6 +9,8 @@
 #include "Event.h"
 #include "GenericSpellActions.h"
 #include "HunterTriggers.h"
+#include "Pet.h"
+#include "PetsAction.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "PvpBurst.h"
@@ -128,15 +130,71 @@ bool CastAspectOfTheHawkAction::isUseful()
 bool CastArcaneShotAction::isUseful()
 {
     Unit* target = GetTarget();
-    if (!target || !botAI->HasSpell("explosive shot"))
+    if (!target)
         return false;
 
-    // Armor Penetration rating check - will not cast Arcane Shot above 435 ArP
-    int32 armorPenRating =
-        bot->GetUInt32Value(PLAYER_FIELD_COMBAT_RATING_1) + bot->GetUInt32Value(CR_ARMOR_PENETRATION);
+    // v48 (PvP, not legacy): every spec shoots it (instant; Aimed Shot and Multi-Shot keep their own cooldown).
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        return CastSpellAction::isUseful();
+
+    if (!botAI->HasSpell("explosive shot"))
+        return false;
+
+    // Armor Penetration rating check - will not cast Arcane Shot above 435 ArP.
+    // v48 bug fix: this read GetUInt32Value(PLAYER_FIELD_COMBAT_RATING_1) + GetUInt32Value(CR_ARMOR_PENETRATION), i.e.
+    // the weapon-skill rating plus update field 24 (UNIT_FIELD_HEALTH): always above 435, Arcane Shot was never cast.
+    int32 armorPenRating = bot->GetUInt32Value(PLAYER_FIELD_COMBAT_RATING_1 + CR_ARMOR_PENETRATION);
     if (armorPenRating > 435)
         return false;
 
+    return true;
+}
+
+// ---- v48: Hunter's Mark vs. a dispelling healer (PvP, not legacy) ------------------------------------------------
+
+namespace
+{
+constexpr uint32 MARK_DURATION_MS = 5 * MINUTE * IN_MILLISECONDS;  // recast on the same target inside it = dispelled
+constexpr uint32 MARK_NEW_TARGET_HOLD_MS = 10 * IN_MILLISECONDS;
+constexpr uint32 MARK_STRIPPED_HOLD_MS = 15 * IN_MILLISECONDS;  // doubled per strip in a row, at most 60 s
+constexpr uint32 MARK_STRIPPED_MAX_HOLD_MS = 60 * IN_MILLISECONDS;
+}  // namespace
+
+bool CastHuntersMarkAction::isUseful()
+{
+    // Bypass TTL check
+    if (!CastAuraSpellAction::isUseful())
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !lastCastMs)
+        return true;
+
+    Unit* target = GetTarget();
+    if (!target)
+        return false;
+
+    uint32 hold = MARK_NEW_TARGET_HOLD_MS;
+    if (target->GetGUID() == lastTarget)
+        hold = std::min<uint32>(MARK_STRIPPED_HOLD_MS << std::min<uint8>(strips, 2), MARK_STRIPPED_MAX_HOLD_MS);
+
+    return getMSTimeDiff(lastCastMs, getMSTime()) >= hold;
+}
+
+bool CastHuntersMarkAction::Execute(Event event)
+{
+    Unit* target = GetTarget();
+    if (!target || !CastSpellAction::Execute(event))
+        return false;
+
+    uint32 const now = getMSTime();
+    // Cast again on the same target while its mark would still run: someone dispelled it.
+    if (lastCastMs && target->GetGUID() == lastTarget && getMSTimeDiff(lastCastMs, now) < MARK_DURATION_MS)
+        strips = std::min<uint8>(strips + 1, 3);
+    else
+        strips = 0;
+
+    lastTarget = target->GetGUID();
+    lastCastMs = now;
     return true;
 }
 
@@ -292,6 +350,29 @@ bool PetControlOnMeleeAction::Execute(Event /*event*/)
     // A direct creature cast starts no cooldown (see CastGnawAction): start it like the pet-cast opcode does.
     pet->AddSpellCooldown(spellId, 0, 0);
     return true;
+}
+
+bool HunterPetGrowlOffAction::Execute(Event /*event*/)
+{
+    Pet* pet = bot->GetPet();
+    if (!pet || pet->getPetType() != HUNTER_PET || !ShouldHunterPetGrowlBeOff(botAI))
+        return false;
+
+    bool toggled = false;
+    for (auto const& [spellId, petSpell] : pet->m_spells)
+    {
+        if (petSpell.state == PETSPELL_REMOVED || petSpell.active != ACT_ENABLED)
+            continue;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info || !IsHunterPetGrowl(info))
+            continue;
+
+        pet->ToggleAutocast(info, false);
+        toggled = true;
+    }
+
+    return toggled;
 }
 
 bool FeignDeathStandUpAction::isUseful() { return bot->HasAuraType(SPELL_AURA_FEIGN_DEATH); }

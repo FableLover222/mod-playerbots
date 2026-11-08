@@ -13,6 +13,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "Pet.h"
+#include "PetsAction.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "TargetValue.h"
@@ -52,10 +53,20 @@ bool HunterAspectOfTheDragonhawkTrigger::IsActive()
 bool HunterNoStingsActiveTrigger::IsActive()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
-    return DebuffTrigger::IsActive() && target &&
-           !botAI->HasAura("serpent sting", target, false, true) &&
-           !botAI->HasAura("scorpid sting", target, false, true) &&
-           !botAI->HasAura("viper sting", target, false, true);
+    if (!DebuffTrigger::IsActive() || !target || botAI->HasAura("serpent sting", target, false, true) ||
+        botAI->HasAura("scorpid sting", target, false, true) || botAI->HasAura("viper sting", target, false, true))
+        return false;
+
+    // v48 (PvP, not legacy): a sting gone within 8 s of the cast was dispelled (Cleanse / Cure Poison); recasting it
+    // at once only feeds the dispeller global cooldowns for ours (v47 bench: 5.5 Serpent Stings a match).
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+    {
+        time_t const castAt = AI_VALUE2(time_t, "last spell cast time", "serpent sting");
+        if (castAt && time(nullptr) - castAt <= 8)
+            return false;
+    }
+
+    return true;
 }
 
 bool HuntersPetDeadTrigger::IsActive()
@@ -369,6 +380,9 @@ namespace
 {
 constexpr float PET_PEEL_RANGE = 10.0f;            // melee this close to the hunter: the pet roots / stuns it
 constexpr float PET_HEALER_RANGE = 40.0f;          // enemy healer the pet pressures while the kill target is untouchable
+constexpr float PET_HEALER_PEEL_RANGE = 40.0f;     // v48: melee on our healer the pet / Scatter Shot peels
+constexpr float HEALER_PEEL_HEALTH = 60.0f;        // v48: ... once that healer is below this
+constexpr float SCATTER_HEALER_PEEL_HEALTH = 45.0f;
 constexpr float MASTERS_CALL_PET_RANGE = 40.0f;
 constexpr float MASTERS_CALL_ROOT_THREAT_RANGE = 30.0f;
 constexpr float INTIMIDATION_PEEL_RANGE = 10.0f;
@@ -436,7 +450,8 @@ bool IntimidationTrigger::IsActive()
         ai::pvp::HasTeamBreakableControl(bot, victim))
         return false;
 
-    bool const peel = victim->GetVictim() == bot && bot->GetDistance(victim) <= INTIMIDATION_PEEL_RANGE;
+    bool const peel = (victim->GetVictim() == bot && bot->GetDistance(victim) <= INTIMIDATION_PEEL_RANGE) ||
+                      victim == FindMeleeOnPressuredHealer(botAI, PET_HEALER_PEEL_RANGE, HEALER_PEEL_HEALTH);  // v48
     bool const casting = victim->IsNonMeleeSpellCast(false);
     bool const killWindow =
         victim == AI_VALUE(Unit*, "current target") && victim->GetHealthPct() < KILL_WINDOW_HEALTH;
@@ -453,9 +468,31 @@ Unit* FindHunterPetPeelTarget(PlayerbotAI* botAI)
     Player* player = melee ? melee->ToPlayer() : nullptr;
     if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsHardControlled(melee) ||
         ai::pvp::HasTeamBreakableControl(bot, melee) || !bot->IsValidAttackTarget(melee))
-        return nullptr;
+        // v48: else the melee beating our healer (v47 bench: the Disc priest died first, the hunter at 78%).
+        return FindMeleeOnPressuredHealer(botAI, PET_HEALER_PEEL_RANGE, HEALER_PEEL_HEALTH);
 
     return melee;
+}
+
+Unit* FindMeleeOnPressuredHealer(PlayerbotAI* botAI, float range, float healthPct)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI))
+        return nullptr;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, range, false))
+    {
+        if (!PlayerbotAI::IsHeal(member) || member->GetHealthPct() >= healthPct)
+            continue;
+
+        Unit* melee = ai::pvp::FindEnemyPlayerMeleeing(bot, member, range);
+        Player* player = melee ? melee->ToPlayer() : nullptr;
+        if (player && PlayerbotAI::IsMelee(player, true) && !ai::pvp::HasTeamBreakableControl(bot, melee) &&
+            bot->IsValidAttackTarget(melee) && bot->IsWithinLOSInMap(melee))
+            return melee;
+    }
+
+    return nullptr;
 }
 
 uint32 FindReadyPetControlSpell(Unit* unit, Unit* target)
@@ -561,22 +598,29 @@ Unit* FindScatterShotPeelTarget(PlayerbotAI* botAI)
     if (!Round4Pvp(botAI) || !KnowsReadySpell(botAI, "scatter shot"))
         return nullptr;
 
-    // Disengage first; Scatter Shot when that is on cooldown / unknown or the hunter is rooted.
-    if (KnowsReadySpell(botAI, "disengage") && !bot->HasRootAura())
-        return nullptr;
-
     SpellInfo const* info = sSpellMgr->GetSpellInfo(HunterSpellId(botAI, "scatter shot"));
     if (!info)
         return nullptr;
 
-    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, info->GetMaxRange(false));
-    Player* player = melee ? melee->ToPlayer() : nullptr;
-    if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsHardControlled(melee) ||
-        ai::pvp::HasTeamBreakableControl(bot, melee) || !ai::pvp::DrAllowsSpell(melee, info) ||
-        !bot->IsWithinLOSInMap(melee))
-        return nullptr;
+    float const range = info->GetMaxRange(false);
 
-    return melee;
+    // Disengage first; Scatter Shot when that is on cooldown / unknown or the hunter is rooted.
+    if (!KnowsReadySpell(botAI, "disengage") || bot->HasRootAura())
+    {
+        Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, range);
+        Player* player = melee ? melee->ToPlayer() : nullptr;
+        if (player && PlayerbotAI::IsMelee(player, true) && !ai::pvp::IsHardControlled(melee) &&
+            !ai::pvp::HasTeamBreakableControl(bot, melee) && ai::pvp::DrAllowsSpell(melee, info) &&
+            bot->IsWithinLOSInMap(melee))
+            return melee;
+    }
+
+    // v48: the melee player beating our healer below 45% (the v47 Disc priest died first, the hunter at 78%).
+    Unit* healerMelee = FindMeleeOnPressuredHealer(botAI, range, SCATTER_HEALER_PEEL_HEALTH);
+    if (healerMelee && ai::pvp::DrAllowsSpell(healerMelee, info))
+        return healerMelee;
+
+    return nullptr;
 }
 
 bool ScatterShotOnMeleePvpTrigger::IsActive() { return FindScatterShotPeelTarget(botAI) != nullptr; }
@@ -698,4 +742,72 @@ bool FeignDeathPvpTrigger::IsActive()
 
     // Round 4: focused by two or more enemy players at low health: drop their targeting / casts.
     return health < FEIGN_FOCUS_HEALTH && ai::pvp::CountEnemiesTargeting(bot, bot, enemies) >= FEIGN_FOCUS_ENEMIES;
+}
+
+// ---- v48 (arena telemetry v47: MM hunter + Disc priest vs Holy Paladin + Unholy DK) --------------------------------
+
+namespace
+{
+constexpr float CHIMERA_MIN_RANGE = 5.0f;
+constexpr float CHIMERA_MAX_RANGE = 35.0f;
+constexpr time_t STING_STRIPPED_S = 8;  // Serpent Sting runs 15 s: gone within 8 s of the cast = dispelled
+
+bool CastWithinSeconds(PlayerbotAI* botAI, std::string const& spell, time_t seconds)
+{
+    time_t const castAt = botAI->GetAiObjectContext()->GetValue<time_t>("last spell cast time", spell)->Get();
+    return castAt && time(nullptr) - castAt <= seconds;
+}
+
+bool HasOwnSting(PlayerbotAI* botAI, Unit* target)
+{
+    return botAI->HasAura("serpent sting", target, false, true) || botAI->HasAura("viper sting", target, false, true) ||
+           botAI->HasAura("scorpid sting", target, false, true);
+}
+}  // namespace
+
+bool ChimeraShotPvpTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !KnowsReadySpell(botAI, "chimera shot"))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || !target->IsInWorld() || !bot->IsValidAttackTarget(target) ||
+        ai::pvp::HasTeamBreakableControl(bot, target))
+        return false;
+
+    float const distance = bot->GetDistance(target);
+    if (distance < CHIMERA_MIN_RANGE || distance > CHIMERA_MAX_RANGE)
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "chimera shot");
+    if (!ai::pvp::HasPowerForSpell(bot, sSpellMgr->GetSpellInfo(spellId)))
+        return false;
+
+    // Chimera Shot refreshes the sting and adds its burst (Serpent: 40% of the sting's damage, Viper: mana, Scorpid:
+    // disarm-like), so the sting goes first - unless it was just dispelled (waiting for it again starves Chimera).
+    return HasOwnSting(botAI, target) || CastWithinSeconds(botAI, "serpent sting", STING_STRIPPED_S) ||
+           !AI_VALUE2(uint32, "spell id", "serpent sting");
+}
+
+bool HunterPetGrowlOffTrigger::IsActive()
+{
+    Pet* pet = bot->GetPet();
+    if (!pet || pet->getPetType() != HUNTER_PET)
+        return false;
+
+    bool growlOn = false;
+    for (auto const& [spellId, petSpell] : pet->m_spells)
+    {
+        if (petSpell.state == PETSPELL_REMOVED || petSpell.active != ACT_ENABLED)
+            continue;
+
+        if (IsHunterPetGrowl(sSpellMgr->GetSpellInfo(spellId)))
+        {
+            growlOn = true;
+            break;
+        }
+    }
+
+    return growlOn && ShouldHunterPetGrowlBeOff(botAI);
 }

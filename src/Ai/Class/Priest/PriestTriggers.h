@@ -283,4 +283,16 @@ public:
 };
 // ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
 
+// v48 (PvP, not legacy; Disc): "party member to heal" below 70% while Power Word: Shield cannot go on it (shielded or
+// Weakened Soul) and Penance is on cooldown: Flash Heal, above "pvp healer enemy too close" flee (20.5). In the v47
+// bench (vs Holy Paladin + Unholy DK) Flash Heal (below that flee, at 20 / 15) was not in the priest's top 15 casts and
+// the priest died first in every match, the hunter at 78% on average.
+class PvpDiscFlashHealTrigger : public Trigger
+{
+public:
+    PvpDiscFlashHealTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp disc flash heal") {}
+
+    bool IsActive() override;
+};
+
 #endif

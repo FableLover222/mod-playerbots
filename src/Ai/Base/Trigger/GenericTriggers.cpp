@@ -355,6 +355,19 @@ bool HealerShouldAttackTrigger::IsActive()
     if (AI_VALUE2(uint8, "health", "party member to heal") < sPlayerbotAIConfig.AlmostFullHealth)
         return false;
 
+    // v48 (PvP, not legacy): no healer damage while an enemy player is meleeing the healer or a member is below 90%.
+    // The v47 Disc priest spent 5 global cooldowns in 9 s re-applying a Cleansed Shadow Word: Pain with an Unholy DK on
+    // it, then died first.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+    {
+        if (ai::pvp::CountPlayerMeleeOn(bot))
+            return false;
+
+        for (Player* member : ai::pvp::GroupMembersInRange(bot, sPlayerbotAIConfig.SightDistance, true))
+            if (member->GetHealthPct() < 90.0f)
+                return false;
+    }
+
     if (bot->GetAura(33891)) // Tree of Life
     {
         LastSpellCast& lastSpell = botAI->GetAiObjectContext()->GetValue<LastSpellCast&>("last spell cast")->Get();

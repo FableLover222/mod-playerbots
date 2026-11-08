@@ -451,3 +451,30 @@ bool PvpFadeSnareTrigger::IsActive()
                                              FADE_SNARE_MELEE_RANGE);
 }
 // ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
+
+// ---- v48 Disc PvP healing (PvP only, not legacy) -------------------------------------------------------------------
+
+namespace
+{
+constexpr float DISC_FLASH_HEAL_HEALTH = 70.0f;
+constexpr float DISC_FLASH_HEAL_MIN_MANA = 5.0f;
+}  // namespace
+
+bool PvpDiscFlashHealTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !botAI->HasSpell("flash heal") ||
+        ai::pvp::IsCastLockedOut(bot) || bot->GetPowerPct(POWER_MANA) < DISC_FLASH_HEAL_MIN_MANA)
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "party member to heal");
+    if (!target || !target->IsAlive() || target->GetHealthPct() >= DISC_FLASH_HEAL_HEALTH ||
+        ai::pvp::IsHealImmune(target) || bot->GetDistance(target) > PRIEST_HEAL_RANGE ||
+        (target != bot && !bot->IsWithinLOSInMap(target)))
+        return false;
+
+    // The instants first: Power Word: Shield (when it can go on), then Penance.
+    if (!botAI->HasAnyAuraOf(target, "power word: shield", "weakened soul", nullptr))
+        return false;
+
+    return !KnowsReadySpell(botAI, "penance");
+}

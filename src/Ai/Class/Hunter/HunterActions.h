@@ -160,6 +160,15 @@ private:
     uint32 nextTryMs = 0;
 };
 
+// v48: turns the pet's Growl autocast off mid-fight (ShouldHunterPetGrowlBeOff: PvP, or a PvE group with a real tank).
+class HunterPetGrowlOffAction : public Action
+{
+public:
+    HunterPetGrowlOffAction(PlayerbotAI* botAI) : Action(botAI, "hunter pet growl off") {}
+
+    bool Execute(Event event) override;
+};
+
 // Stand up right after Feign Death dropped the incoming casts.
 class FeignDeathStandUpAction : public Action
 {
@@ -422,6 +431,8 @@ public:
     bool isUseful() override;
 };
 
+// PvE: Survival only, at most 435 armor penetration rating. PvP (not legacy): every spec - the instant shot keeps the
+// damage going while the hunter kites (Steady / Aimed Shot cast bars die to movement).
 class CastArcaneShotAction : public CastSpellAction
 {
 public:
@@ -462,11 +473,16 @@ class CastHuntersMarkAction : public CastDebuffSpellAction
 public:
     CastHuntersMarkAction(PlayerbotAI* botAI) :
         CastDebuffSpellAction(botAI, "hunter's mark") {}
-    bool isUseful() override
-    {
-        // Bypass TTL check
-        return CastAuraSpellAction::isUseful();
-    }
+    // Bypasses the TTL check. v48 (PvP, not legacy): the v47 bench recast it 13 times a match (a global cooldown each)
+    // because a Holy Paladin Cleansed it within ~2 s every time. A recast on the same target while its 5 min mark would
+    // still run (it was dispelled) waits 15 s, then 30 s, then 60 s; a new target waits 10 s after the last mark.
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    ObjectGuid lastTarget;
+    uint32 lastCastMs = 0;
+    uint8 strips = 0;
 };
 
 class CastTranquilizingShotAction : public CastSpellAction

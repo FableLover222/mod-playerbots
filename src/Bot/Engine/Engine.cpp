@@ -180,6 +180,10 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "pvp ice armor",
         "pvp shadow emergency heal",
         "pvp shadow word death cc break",
+        // v48 hunter / Disc audit
+        "hunter pet growl off",
+        "pvp chimera shot",
+        "pvp disc flash heal",
     };
     return names;
 }
@@ -289,6 +293,8 @@ std::unordered_set<std::string> const& PostV22Actions()
         "shadow word: death cc break",
         "silence on pvp lockout healer",
         "silencing shot on pvp lockout healer",
+        // v48 hunter / Disc audit
+        "hunter pet growl off",
     };
     return names;
 }

@@ -325,6 +325,29 @@ public:
     bool IsActive() override;
 };
 
+// v48 (PvP, not legacy): Chimera Shot ready and the kill target in range carrying our sting (or the sting was just
+// dispelled). A default action (5.5) before, it starved under the PvP trigger actions: 1.6 casts a match in the v47
+// bench against a Cleansing Holy Paladin.
+class ChimeraShotPvpTrigger : public Trigger
+{
+public:
+    ChimeraShotPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp chimera shot") {}
+
+    bool IsActive() override;
+};
+
+// v48: the hunter pet's Growl autocast should be off: PvP (not legacy; players cannot be taunted, it only burns focus)
+// or a PvE group with a real tank (the pet would pull aggro off it). Off-by-name: "Growl" pet spells.
+bool ShouldPetGrowlBeOff(PlayerbotAI* botAI);
+
+class HunterPetGrowlOffTrigger : public Trigger
+{
+public:
+    HunterPetGrowlOffTrigger(PlayerbotAI* botAI) : Trigger(botAI, "hunter pet growl off", 2) {}
+
+    bool IsActive() override;
+};
+
 // Druid in a beast form (Cat / Bear) on the hunter or a partner, not the kill target: Scare Beast it.
 Unit* FindPvpScareBeastTarget(PlayerbotAI* botAI);
 
@@ -349,8 +372,11 @@ public:
 // ---- PvP round 4: pet control, defensives, trap chain, Feign Death stand-up (never for legacy bots) ----------------
 
 // Enemy melee player on the hunter (10 yd, auto-attacking it) the pet should root / stun: not already hard controlled
-// and not held in our side's breakable control.
+// and not held in our side's breakable control. v48: else the melee player beating our healer below 60%.
 Unit* FindHunterPetPeelTarget(PlayerbotAI* botAI);
+// v48: an uncontrolled enemy melee player (by spec) auto-attacking a healer of our group within `range` yards of the
+// hunter whose health is below `healthPct`, in line of sight; nullptr when none (or not PvP / legacy).
+Unit* FindMeleeOnPressuredHealer(PlayerbotAI* botAI, float range, float healthPct);
 // A ready root / stun among the pet's own spells (Pin, Web, Venom Web Spray, Ravage, Sonic Blast...) whose DR still
 // allows it on `target`; 0 when none.
 uint32 FindReadyPetControlSpell(Unit* pet, Unit* target);
@@ -379,7 +405,7 @@ public:
 };
 
 // Melee player on the hunter within Scatter Shot range while Disengage is unavailable: Scatter Shot (the "scatter
-// freezing arrow" follow-up then traps it).
+// freezing arrow" follow-up then traps it). v48: else the melee player beating our healer below 45%.
 Unit* FindScatterShotPeelTarget(PlayerbotAI* botAI);
 
 class ScatterShotOnMeleePvpTrigger : public Trigger

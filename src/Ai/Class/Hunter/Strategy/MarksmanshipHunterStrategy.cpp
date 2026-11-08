@@ -51,6 +51,9 @@ void MarksmanshipHunterStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     // v47 (PvP, not legacy): planned lockout of the enemy healer while our kill target is below 35%, cast or not.
     triggers.push_back(new TriggerNode("pvp healer lockout silencing shot",
                                        { NextAction("silencing shot on pvp lockout healer", 38.5f) }));
+    // v48 (PvP, not legacy): Chimera Shot on cooldown on the stung kill target - below Kill Shot (18), above
+    // "pvp aimed shot" (17.9) and the stings (17); a default action at 5.5, it starved under the PvP trigger actions.
+    triggers.push_back(new TriggerNode("pvp chimera shot", { NextAction("chimera shot", 17.95f) }));
     triggers.push_back(
         new TriggerNode(
             "kill command",

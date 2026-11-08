@@ -116,6 +116,7 @@ public:
         creators["pvp dispersion controlled"] = &PriestTriggerFactoryInternal::pvp_dispersion_controlled;
         creators["pvp power infusion"] = &PriestTriggerFactoryInternal::pvp_power_infusion;
         creators["pvp inner focus emergency"] = &PriestTriggerFactoryInternal::pvp_inner_focus_emergency;
+        creators["pvp disc flash heal"] = &PriestTriggerFactoryInternal::pvp_disc_flash_heal;
         creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
         creators["pvp shadow emergency heal"] = &PriestTriggerFactoryInternal::pvp_shadow_emergency_heal;
         creators["pvp shadow word death cc break"] = &PriestTriggerFactoryInternal::pvp_shadow_word_death_cc_break;
@@ -184,6 +185,7 @@ private:
     static Trigger* pvp_dispersion_controlled(PlayerbotAI* botAI) { return new PvpDispersionControlledTrigger(botAI); }
     static Trigger* pvp_power_infusion(PlayerbotAI* botAI) { return new PvpPowerInfusionTrigger(botAI); }
     static Trigger* pvp_inner_focus_emergency(PlayerbotAI* botAI) { return new PvpInnerFocusEmergencyTrigger(botAI); }
+    static Trigger* pvp_disc_flash_heal(PlayerbotAI* botAI) { return new PvpDiscFlashHealTrigger(botAI); }
     static Trigger* pvp_desperate_prayer(PlayerbotAI* botAI) { return new PvpDesperatePrayerTrigger(botAI); }
     static Trigger* pvp_shadow_emergency_heal(PlayerbotAI* botAI) { return new PvpShadowEmergencyHealTrigger(botAI); }
     static Trigger* pvp_shadow_word_death_cc_break(PlayerbotAI* botAI)

@@ -121,6 +121,8 @@ public:
         creators["pvp snake trap melee"] = &HunterTriggerFactoryInternal::pvp_snake_trap_melee;
         creators["pvp disengage over trap"] = &HunterTriggerFactoryInternal::pvp_disengage_over_trap;
         creators["pvp critical disengage"] = &HunterTriggerFactoryInternal::pvp_critical_disengage;
+        creators["pvp chimera shot"] = &HunterTriggerFactoryInternal::pvp_chimera_shot;
+        creators["hunter pet growl off"] = &HunterTriggerFactoryInternal::hunter_pet_growl_off;
     }
 
 private:
@@ -172,6 +174,8 @@ private:
     static Trigger* pvp_masters_call(PlayerbotAI* botAI) { return new MastersCallPvpTrigger(botAI); }
     static Trigger* pvp_viper_sting(PlayerbotAI* botAI) { return new ViperStingPvpTrigger(botAI); }
     static Trigger* pvp_aimed_shot(PlayerbotAI* botAI) { return new AimedShotPvpTrigger(botAI); }
+    static Trigger* pvp_chimera_shot(PlayerbotAI* botAI) { return new ChimeraShotPvpTrigger(botAI); }
+    static Trigger* hunter_pet_growl_off(PlayerbotAI* botAI) { return new HunterPetGrowlOffTrigger(botAI); }
     static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
     static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
     static Trigger* pvp_hunter_pet_target(PlayerbotAI* botAI) { return new HunterPetTargetPvpTrigger(botAI); }
@@ -274,6 +278,7 @@ public:
         creators["scatter shot on melee"] = &HunterAiObjectContextInternal::scatter_shot_on_melee;
         creators["freezing arrow on healer"] = &HunterAiObjectContextInternal::freezing_arrow_on_healer;
         creators["hunter pet attack pvp"] = &HunterAiObjectContextInternal::hunter_pet_attack_pvp;
+        creators["hunter pet growl off"] = &HunterAiObjectContextInternal::hunter_pet_growl_off;
         creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
         creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
         creators["wyvern sting on pvp cc"] = &HunterAiObjectContextInternal::wyvern_sting_on_pvp_cc;
@@ -358,6 +363,7 @@ private:
     static Action* scatter_shot_on_melee(PlayerbotAI* botAI) { return new CastScatterShotOnMeleeAction(botAI); }
     static Action* freezing_arrow_on_healer(PlayerbotAI* botAI) { return new CastFreezingArrowOnHealerAction(botAI); }
     static Action* hunter_pet_attack_pvp(PlayerbotAI* botAI) { return new HunterPetAttackPvpAction(botAI); }
+    static Action* hunter_pet_growl_off(PlayerbotAI* botAI) { return new HunterPetGrowlOffAction(botAI); }
     static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
     static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
     static Action* wyvern_sting_on_pvp_cc(PlayerbotAI* botAI)

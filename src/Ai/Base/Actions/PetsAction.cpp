@@ -14,9 +14,11 @@
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include <algorithm>
+#include <cstring>
 #include <vector>
 
 enum PetSpells
@@ -46,6 +48,36 @@ static std::vector<uint32> disabledPetSpells = {
     PET_DEVOUR_MAGIC_1, PET_DEVOUR_MAGIC_2, PET_DEVOUR_MAGIC_3,
     PET_DEVOUR_MAGIC_4, PET_DEVOUR_MAGIC_5, PET_DEVOUR_MAGIC_6, PET_DEVOUR_MAGIC_7, PET_SPIRIT_WOLF_LEAP
 };
+
+bool IsHunterPetGrowl(SpellInfo const* info)
+{
+    // English DBC name (as ai::pvp::IsHighValueBuff); only ever asked about spells in a hunter pet's spell book.
+    return info && info->SpellName[0] && !std::strcmp(info->SpellName[0], "Growl") &&
+           info->SpellFamilyName != SPELLFAMILY_DRUID;
+}
+
+bool ShouldHunterPetGrowlBeOff(PlayerbotAI* botAI)
+{
+    Player* bot = botAI ? botAI->GetBot() : nullptr;
+    if (!bot || bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    if (!botAI->IsLegacyPvp() && (ai::pvp::IsInPvpCombat(bot) || bot->InBattleground() || bot->InArena()))
+        return true;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (member && member != bot && member->IsAlive() && member->IsInMap(bot) && PlayerbotAI::IsTank(member))
+            return true;
+    }
+
+    return false;
+}
 
 bool PetsAction::Execute(Event event)
 {
@@ -363,6 +395,7 @@ bool TogglePetSpellAutoCastAction::Execute(Event /*event*/)
             pet->m_autospells.erase(autospellItr);
     }
     bool toggled = false;
+    bool const growlOff = ShouldHunterPetGrowlBeOff(botAI);
     for (PetSpellMap::const_iterator itr = pet->m_spells.begin(); itr != pet->m_spells.end(); ++itr)
     {
         if (itr->second.state == PETSPELL_REMOVED)
@@ -382,6 +415,9 @@ bool TogglePetSpellAutoCastAction::Execute(Event /*event*/)
                 break;
             }
         }
+        // v48: Growl off in PvP / next to a real tank (the hunter's combat strategy also turns it off mid-fight).
+        if (shouldApply && pet->getPetType() == HUNTER_PET && IsHunterPetGrowl(spellInfo) && growlOff)
+            shouldApply = false;
         bool isAutoCast = false;
         for (unsigned int& m_autospell : pet->m_autospells)
         {

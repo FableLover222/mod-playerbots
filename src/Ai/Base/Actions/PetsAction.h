@@ -11,6 +11,14 @@
 #include <string>
 
 class PlayerbotAI;
+class SpellInfo;
+
+// v48: a hunter pet's Growl (any rank).
+bool IsHunterPetGrowl(SpellInfo const* info);
+// v48: the hunter pet's Growl autocast should be off - PvP (not legacy: players cannot be taunted, it only burns
+// focus; v47 bench: 8 Growls a match) or a PvE group with a real tank (the pet would pull aggro off it). Solo PvE keeps
+// it, the pet tanks there.
+bool ShouldHunterPetGrowlBeOff(PlayerbotAI* botAI);
 
 class PetsAction : public Action
 {
