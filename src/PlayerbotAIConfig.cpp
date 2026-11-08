@@ -17,6 +17,7 @@
 #include "RandomPlayerbotMgr.h"
 #include "Talentspec.h"
 #include "TravelMgr.h"
+#include "WorldPvpOdds.h"
 #include "DBCStores.h"
 #include "ObjectMgr.h"
 #include "SpellMgr.h"
@@ -838,6 +839,8 @@ bool PlayerbotAIConfig::Initialize()
     return true;
 }
 
+static void LoadWorldPvpOddsConfig();
+
 // Loads Playerbots.LevelBrackets.* and Playerbots.ResetBotLevel.* (see RandomBotLevelMgr). Also
 // re-run on ".reload config" via RandomBotLevelWorldScript::OnAfterConfigLoad. Bracket
 // bounds/percentages are only the as-configured values here; RandomBotLevelMgr::LoadConfig()
@@ -985,6 +988,41 @@ void PlayerbotAIConfig::LoadRandomBotLevelConfig()
 
     ParseLevelMgrExcludeNames(sConfigMgr->GetOption<std::string>("Playerbots.ResetBotLevel.ExcludeNames", ""),
         ResetBotLevelExcludeNames);
+
+    // Riding along: this also runs on ".reload config".
+    LoadWorldPvpOddsConfig();
+}
+
+// Local (owner request 2026-11-09): Playerbots.WorldPvp.* - open-world engage odds and flee for random bots
+// (ai::pvp::worldodds, WorldPvpOdds.h; kept out of PlayerbotAIConfig.h so the change does not rebuild every file).
+static void LoadWorldPvpOddsConfig()
+{
+    ai::pvp::worldodds::Config& c = ai::pvp::worldodds::Cfg();
+    auto const pct = [](uint32 v) { return std::min<uint32>(v, 100); };
+    c.oddsEnable = sConfigMgr->GetOption<bool>("Playerbots.WorldPvp.Odds.Enable", true);
+    c.radius = std::max(5.0f, sConfigMgr->GetOption<float>("Playerbots.WorldPvp.Odds.Radius", 30.0f));
+    c.chanceEven = pct(sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Odds.EngageChanceEven", 100));
+    c.chanceDown1 = pct(sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Odds.EngageChanceDown1", 35));
+    c.chanceDown2 = pct(sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Odds.EngageChanceDown2", 10));
+    c.chanceDown3 = pct(sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Odds.EngageChanceDown3", 2));
+    c.rollCacheMs =
+        1000 * std::max<uint32>(5, sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Odds.RollCacheSec", 60));
+    c.petWeight = std::max(0.0f, sConfigMgr->GetOption<float>("Playerbots.WorldPvp.Odds.PetWeight", 0.5f));
+
+    c.fleeEnable = sConfigMgr->GetOption<bool>("Playerbots.WorldPvp.Flee.Enable", true);
+    c.fleeChance = pct(sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Flee.Chance", 70));
+    c.fleeRadius = std::max(5.0f, sConfigMgr->GetOption<float>("Playerbots.WorldPvp.Flee.Radius", 20.0f));
+    c.fleeCount = sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Flee.Count", 3);
+    c.fleeCountLowHealth = sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Flee.CountLowHealth", 2);
+    c.fleeLowHealthPct = sConfigMgr->GetOption<float>("Playerbots.WorldPvp.Flee.LowHealthPct", 50.0f);
+    c.fleeSafeDistance = std::max(10.0f, sConfigMgr->GetOption<float>("Playerbots.WorldPvp.Flee.SafeDistance", 50.0f));
+    c.fleeMaxMs = 1000 * std::max<uint32>(5, sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Flee.MaxSec", 25));
+    c.fleeRerollMs =
+        1000 * std::max<uint32>(1, sConfigMgr->GetOption<uint32>("Playerbots.WorldPvp.Flee.RerollSec", 15));
+    c.fleeUseEscapes = sConfigMgr->GetOption<bool>("Playerbots.WorldPvp.Flee.UseEscapes", true);
+    c.fleeMount = sConfigMgr->GetOption<bool>("Playerbots.WorldPvp.Flee.Mount", true);
+
+    c.debug = sConfigMgr->GetOption<bool>("Playerbots.WorldPvp.Debug", false);
 }
 
 bool PlayerbotAIConfig::IsInRandomAccountList(uint32 id)

@@ -293,6 +293,11 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
 
     engine->addStrategy("formation", false);
 
+    // Local (owner request 2026-11-09): free random bots run from a badly outnumbered open-world PvP fight (the trigger
+    // re-checks the exclusions at run time: real-player group, war-band, BG / arena; see WorldPvpOdds.h).
+    if (!player->InBattleground() && !player->InArena() && sRandomPlayerbotMgr.IsRandomBot(player))
+        engine->addStrategy("world pvp flee", false);
+
     switch (player->getClass())
     {
         case CLASS_PRIEST:
@@ -588,6 +593,10 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
     if ((sRandomPlayerbotMgr.IsRandomBot(player)) && !player->InBattleground())
     {
         Player* master = facade->GetMaster();
+
+        // Local (owner request 2026-11-09): keep running once out of combat (Vanish / Feign Death), see WorldPvpOdds.h.
+        if (!player->InArena())
+            nonCombatEngine->addStrategy("world pvp flee", false);
 
         // let 25% of free bots start duels.
         if (!urand(0, 3))

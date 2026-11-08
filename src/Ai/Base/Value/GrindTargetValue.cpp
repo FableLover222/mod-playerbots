@@ -10,6 +10,7 @@
 #include "ReputationMgr.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
+#include "WorldPvpOdds.h"
 
 Unit* GrindTargetValue::Calculate()
 {
@@ -104,6 +105,10 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
         {
             continue;
         }
+
+        // Local change (owner request 2026-11-09): an enemy player is only picked when the odds roll says so.
+        if (unit->IsPlayer() && !ai::pvp::worldodds::ShouldEngage(botAI, bot, unit))
+            continue;
 
         bool inactiveGrindStatus = botAI->rpgInfo.GetStatus() != RPG_WANDER_RANDOM && botAI->rpgInfo.GetStatus() != RPG_IDLE;
 

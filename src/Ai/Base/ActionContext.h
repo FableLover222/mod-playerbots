@@ -53,6 +53,7 @@
 #include "PositionAction.h"
 #include "PullActions.h"
 #include "PvpPeel.h"
+#include "WorldPvpFleeStrategy.h"
 #include "RandomBotUpdateAction.h"
 #include "ReachTargetActions.h"
 #include "ReleaseSpiritAction.h"
@@ -156,6 +157,8 @@ public:
         creators["set behind"] = &ActionContext::set_behind;
         creators["pvp rear orbit"] = &ActionContext::pvp_rear_orbit;
         creators["pvp caster kite"] = &ActionContext::pvp_caster_kite;
+        creators["world pvp escape"] = &ActionContext::world_pvp_escape;
+        creators["world pvp flee"] = &ActionContext::world_pvp_flee;
         creators["howl of terror on closing melee"] = &ActionContext::howl_of_terror_on_closing_melee;
         creators["death coil on closing melee"] = &ActionContext::death_coil_on_closing_melee;
         creators["psychic scream on closing melee"] = &ActionContext::psychic_scream_on_closing_melee;
@@ -392,6 +395,8 @@ private:
     static Action* set_behind(PlayerbotAI* botAI) { return new SetBehindTargetAction(botAI); }
     static Action* pvp_rear_orbit(PlayerbotAI* botAI) { return new PvpRearOrbitAction(botAI); }
     static Action* pvp_caster_kite(PlayerbotAI* botAI) { return new PvpCasterKiteAction(botAI); }
+    static Action* world_pvp_escape(PlayerbotAI* botAI) { return new WorldPvpEscapeAction(botAI); }
+    static Action* world_pvp_flee(PlayerbotAI* botAI) { return new WorldPvpFleeAction(botAI); }
     // PvP peels on the enemy melee closing on the bot (PvpPeel.h): spell, radius around the bot (0: on the melee),
     // breakable (fear: not on our burst target), backup for (only while that spell is on cooldown).
     static Action* howl_of_terror_on_closing_melee(PlayerbotAI* botAI)

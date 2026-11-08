@@ -557,6 +557,51 @@ Playerbots.ForceRebuffOnReadyCheck = 0
 # Default: 60
 Playerbots.ForceRebuffMarginSecs = 60
 
+# Open-world PvP odds for random bots (local). Before a random bot starts a fight with an enemy-faction
+# player, it weighs the enemies within Radius yards of the target (each player by level, max health,
+# current health and crowd control; each pet as PetWeight) against its own side within Radius yards
+# of itself (itself included), and rolls once per target per RollCacheSec seconds:
+#   even odds or better -> EngageChanceEven %, outnumbered by 1 -> EngageChanceDown1 %,
+#   by 2 -> EngageChanceDown2 %, by 3 or more -> EngageChanceDown3 %.
+# A bot that does not engage keeps questing / grinding. A player already hitting the bot or its group
+# is always answered (see Flee). Never applies to bots grouped with or led by a real player, war-band
+# members (mod-bot-tactics), duels, battlegrounds, arenas or instances.
+# Defaults: 1, 30, 100, 35, 10, 2, 60, 0.5
+Playerbots.WorldPvp.Odds.Enable = 1
+Playerbots.WorldPvp.Odds.Radius = 30
+Playerbots.WorldPvp.Odds.EngageChanceEven = 100
+Playerbots.WorldPvp.Odds.EngageChanceDown1 = 35
+Playerbots.WorldPvp.Odds.EngageChanceDown2 = 10
+Playerbots.WorldPvp.Odds.EngageChanceDown3 = 2
+Playerbots.WorldPvp.Odds.RollCacheSec = 60
+Playerbots.WorldPvp.Odds.PetWeight = 0.5
+
+# Open-world PvP flee for random bots (local, same exclusions as above). A random bot in PvP combat
+# with Count or more enemy players within Radius yards hitting it or its group (CountLowHealth or
+# more below LowHealthPct % health) rolls Chance % once per RerollSec seconds. On success it drops its
+# target, uses class escapes if UseEscapes (Vanish / Sprint, Ice Block / Frost Nova / Blink, Feign
+# Death / Disengage, Divine Shield / Hand of Freedom, Travel Form, Ghost Wolf, Psychic Scream, Howl of
+# Terror / Death Coil, Intimidating Shout, Escape Artist), mounts once out of combat if Mount, and runs
+# towards a friendly guard or away from the enemies. It stops once out of combat and SafeDistance yards
+# from where it started (or from the nearest enemy); after MaxSec seconds or when cornered it fights.
+# The enemies it got away from are then left alone for Odds.RollCacheSec seconds.
+# Defaults: 1, 70, 20, 3, 2, 50, 50, 25, 15, 1, 1
+Playerbots.WorldPvp.Flee.Enable = 1
+Playerbots.WorldPvp.Flee.Chance = 70
+Playerbots.WorldPvp.Flee.Radius = 20
+Playerbots.WorldPvp.Flee.Count = 3
+Playerbots.WorldPvp.Flee.CountLowHealth = 2
+Playerbots.WorldPvp.Flee.LowHealthPct = 50
+Playerbots.WorldPvp.Flee.SafeDistance = 50
+Playerbots.WorldPvp.Flee.MaxSec = 25
+Playerbots.WorldPvp.Flee.RerollSec = 15
+Playerbots.WorldPvp.Flee.UseEscapes = 1
+Playerbots.WorldPvp.Flee.Mount = 1
+
+# Log every engage roll and flee decision of the above at INFO (category playerbots).
+# Default: 0
+Playerbots.WorldPvp.Debug = 0
+
 #
 #
 ####################################################################################################
@@ -1201,6 +1246,21 @@ Playerbots.RandomGearQualityLimit = 3
 # Max iLVL Phase 1(Naxx) = 224 | Phase 2(Ulduar) = 245 | Phase 3(ToC) = 258 | Phase 4(ICC) = 290
 # Default: 0 (no limit)
 Playerbots.RandomGearScoreLimit = 0
+
+# Per-bot item-level bands for randombot / altbot generated gear: "ilvl:weight,ilvl:weight,..."
+# Every bot gets one band (picked by a hash of its guid, so it keeps it across re-gears); the band is that bot's
+# item-level ceiling (still clamped by RandomGearScoreLimit and GearMaxItemLevel). Weights are relative.
+# Example (Naxx / S5 phase): "187:20,194:25,200:30,207:15,213:10"
+#   -> 20% raid-entry floor (~187 epics / 200 heroic blues), most bots up to Naxx-10 level, fewer at Naxx-25.
+# Read live: ".reload config" applies it to the next gear roll.
+# Default: "" (off - every bot uses RandomGearScoreLimit)
+Playerbots.RandomGearItemLevelBands = ""
+
+# Hard item-level ceiling for EVERY item the bot factory generates, on every path: randombot gear, autogear
+# commands (incl. "autogear bis" rows), maintenance, war-band empowerment, dungeon-fill provisioning,
+# bag BoE gear. Unlike RandomGearScoreLimit it is not a gear score (rare items do not get extra headroom).
+# Read live (".reload config"). Default: 0 (off)
+Playerbots.GearMaxItemLevel = 0
 
 # Prefer armor of the class's ideal type: apply 3x score multiplier to class-appropriate armor.
 # When enabled, Warriors strongly prefer plate, Shamans prefer mail, etc.

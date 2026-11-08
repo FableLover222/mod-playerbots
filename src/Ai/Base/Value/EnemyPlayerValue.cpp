@@ -15,6 +15,7 @@
 #include "SafeHub.h"
 #include "ServerFacade.h"
 #include "Vehicle.h"
+#include "WorldPvpOdds.h"
 
 bool NearestEnemyPlayersValue::AcceptUnit(Unit* unit)
 {
@@ -172,9 +173,11 @@ Unit* EnemyPlayerValue::Calculate()
         if (!bot->IsWithinDist(pTarget, aggroDistance))
             continue;
 
+        // Local change (owner request 2026-11-09): a free random bot weighs the odds before starting a fight (rolled
+        // once per target per minute; see WorldPvpOdds.h). Last, so its grid searches only run for a real candidate.
         if (bot->IsWithinLOSInMap(pTarget) &&
             (controllingCannon || (fabs(bot->GetPositionZ() - pTarget->GetPositionZ()) < 30.0f)) &&
-            !isPoor(pTarget))
+            !isPoor(pTarget) && ai::pvp::worldodds::ShouldEngage(botAI, bot, pTarget))
             return pTarget;
     }
 
