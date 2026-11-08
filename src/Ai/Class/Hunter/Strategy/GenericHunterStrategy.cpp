@@ -105,6 +105,19 @@ void GenericHunterStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp feign death", { NextAction("feign death", 70.0f) }));
     triggers.push_back(new TriggerNode("pvp scare beast", { NextAction("scare beast on feral", 37.8f) }));
     triggers.push_back(new TriggerNode("pvp aimed shot", { NextAction("aimed shot", 17.9f) }));
+
+    // PvP round 4 (never for legacy bots): stand up 300 ms after Feign Death; Deterrence under two melee (<50%) or one
+    // (<30%); Readiness once Deterrence and Disengage are both spent with a melee on the hunter; the pet roots / stuns
+    // the melee on the hunter with its own Pin / Web / Ravage..., Scatter Shot when Disengage is down (the "scatter
+    // freezing arrow" node traps it); Freezing Arrow on the enemy healer while the kill target is under 40%; the pet
+    // is sent to the peel melee / kill target / enemy healer (it never leaves a living victim on its own).
+    triggers.push_back(new TriggerNode("pvp feign death stand up", { NextAction("feign death stand up", 71.0f) }));
+    triggers.push_back(new TriggerNode("pvp deterrence", { NextAction("deterrence", 60.0f) }));
+    triggers.push_back(new TriggerNode("pvp freezing arrow on healer", { NextAction("freezing arrow on healer", 44.0f) }));
+    triggers.push_back(new TriggerNode("pvp readiness", { NextAction("readiness", 39.5f) }));
+    triggers.push_back(new TriggerNode("pvp pet control on melee", { NextAction("pet control on melee", 38.4f) }));
+    triggers.push_back(new TriggerNode("pvp scatter shot on melee", { NextAction("scatter shot on melee", 38.2f) }));
+    triggers.push_back(new TriggerNode("pvp hunter pet target", { NextAction("hunter pet attack pvp", 36.5f) }));
 }
 
 // ===== AoE Strategy, 2/3+ enemies =====

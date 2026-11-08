@@ -104,6 +104,13 @@ public:
         creators["pvp aimed shot"] = &HunterTriggerFactoryInternal::pvp_aimed_shot;
         creators["pvp scare beast"] = &HunterTriggerFactoryInternal::pvp_scare_beast;
         creators["pvp feign death"] = &HunterTriggerFactoryInternal::pvp_feign_death;
+        creators["pvp hunter pet target"] = &HunterTriggerFactoryInternal::pvp_hunter_pet_target;
+        creators["pvp pet control on melee"] = &HunterTriggerFactoryInternal::pvp_pet_control_on_melee;
+        creators["pvp scatter shot on melee"] = &HunterTriggerFactoryInternal::pvp_scatter_shot_on_melee;
+        creators["pvp freezing arrow on healer"] = &HunterTriggerFactoryInternal::pvp_freezing_arrow_on_healer;
+        creators["pvp deterrence"] = &HunterTriggerFactoryInternal::pvp_deterrence;
+        creators["pvp readiness"] = &HunterTriggerFactoryInternal::pvp_readiness;
+        creators["pvp feign death stand up"] = &HunterTriggerFactoryInternal::pvp_feign_death_stand_up;
     }
 
 private:
@@ -153,6 +160,13 @@ private:
     static Trigger* pvp_aimed_shot(PlayerbotAI* botAI) { return new AimedShotPvpTrigger(botAI); }
     static Trigger* pvp_scare_beast(PlayerbotAI* botAI) { return new ScareBeastPvpTrigger(botAI); }
     static Trigger* pvp_feign_death(PlayerbotAI* botAI) { return new FeignDeathPvpTrigger(botAI); }
+    static Trigger* pvp_hunter_pet_target(PlayerbotAI* botAI) { return new HunterPetTargetPvpTrigger(botAI); }
+    static Trigger* pvp_pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleePvpTrigger(botAI); }
+    static Trigger* pvp_scatter_shot_on_melee(PlayerbotAI* botAI) { return new ScatterShotOnMeleePvpTrigger(botAI); }
+    static Trigger* pvp_freezing_arrow_on_healer(PlayerbotAI* botAI) { return new FreezingArrowOnHealerPvpTrigger(botAI); }
+    static Trigger* pvp_deterrence(PlayerbotAI* botAI) { return new DeterrencePvpTrigger(botAI); }
+    static Trigger* pvp_readiness(PlayerbotAI* botAI) { return new ReadinessPvpTrigger(botAI); }
+    static Trigger* pvp_feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpPvpTrigger(botAI); }
 };
 
 class HunterAiObjectContextInternal : public NamedObjectContext<Action>
@@ -220,6 +234,11 @@ public:
         creators["explosive shot rank 1"] = &HunterAiObjectContextInternal::explosive_shot_rank_1;
         creators["intimidation"] = &HunterAiObjectContextInternal::intimidation;
         creators["freezing arrow on scattered"] = &HunterAiObjectContextInternal::freezing_arrow_on_scattered;
+        creators["scatter shot on melee"] = &HunterAiObjectContextInternal::scatter_shot_on_melee;
+        creators["freezing arrow on healer"] = &HunterAiObjectContextInternal::freezing_arrow_on_healer;
+        creators["hunter pet attack pvp"] = &HunterAiObjectContextInternal::hunter_pet_attack_pvp;
+        creators["pet control on melee"] = &HunterAiObjectContextInternal::pet_control_on_melee;
+        creators["feign death stand up"] = &HunterAiObjectContextInternal::feign_death_stand_up;
         creators["viper sting on healer"] = &HunterAiObjectContextInternal::viper_sting_on_healer;
         creators["wing clip on melee"] = &HunterAiObjectContextInternal::wing_clip_on_melee;
         creators["disengage from melee"] = &HunterAiObjectContextInternal::disengage_from_melee;
@@ -289,6 +308,11 @@ private:
     static Action* explosive_shot_rank_1(PlayerbotAI* botAI) { return new CastExplosiveShotRank1Action(botAI); }
     static Action* intimidation(PlayerbotAI* botAI) { return new CastIntimidationAction(botAI); }
     static Action* freezing_arrow_on_scattered(PlayerbotAI* botAI) { return new CastFreezingArrowOnScatteredAction(botAI); }
+    static Action* scatter_shot_on_melee(PlayerbotAI* botAI) { return new CastScatterShotOnMeleeAction(botAI); }
+    static Action* freezing_arrow_on_healer(PlayerbotAI* botAI) { return new CastFreezingArrowOnHealerAction(botAI); }
+    static Action* hunter_pet_attack_pvp(PlayerbotAI* botAI) { return new HunterPetAttackPvpAction(botAI); }
+    static Action* pet_control_on_melee(PlayerbotAI* botAI) { return new PetControlOnMeleeAction(botAI); }
+    static Action* feign_death_stand_up(PlayerbotAI* botAI) { return new FeignDeathStandUpAction(botAI); }
     static Action* viper_sting_on_healer(PlayerbotAI* botAI) { return new CastViperStingOnHealerAction(botAI); }
     static Action* wing_clip_on_melee(PlayerbotAI* botAI) { return new CastWingClipOnMeleeAction(botAI); }
     static Action* disengage_from_melee(PlayerbotAI* botAI) { return new CastDisengageFromMeleeAction(botAI); }

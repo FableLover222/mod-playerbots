@@ -93,10 +93,14 @@ public:
     BestialWrathTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "bestial wrath") {}
 };
 
+// PvE: on cooldown. PvP (not legacy): only when the pet's victim is a player worth the 3 s stun (melee on the hunter,
+// a player mid-cast, or a low kill target) and the pet is in melee range of it.
 class IntimidationTrigger : public BuffTrigger
 {
 public:
     IntimidationTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "intimidation") {}
+
+    bool IsActive() override;
 };
 
 class KillCommandTrigger : public BuffTrigger
@@ -332,11 +336,94 @@ public:
     bool IsActive() override;
 };
 
-// A polymorph / fear / cyclone / hex cast at the hunter about to land: Feign Death drops it.
+// A polymorph / fear / cyclone / hex cast at the hunter about to land, a 2 s+ nuke landing on a hunter under 60%, or
+// two+ enemy players on a hunter under 30%: Feign Death (its apply interrupts every cast aimed at the hunter).
 class FeignDeathPvpTrigger : public Trigger
 {
 public:
     FeignDeathPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp feign death") {}
+
+    bool IsActive() override;
+};
+
+// ---- PvP round 4: pet control, defensives, trap chain, Feign Death stand-up (never for legacy bots) ----------------
+
+// Enemy melee player on the hunter (10 yd, auto-attacking it) the pet should root / stun: not already hard controlled
+// and not held in our side's breakable control.
+Unit* FindHunterPetPeelTarget(PlayerbotAI* botAI);
+// A ready root / stun among the pet's own spells (Pin, Web, Venom Web Spray, Ravage, Sonic Blast...) whose DR still
+// allows it on `target`; 0 when none.
+uint32 FindReadyPetControlSpell(Unit* pet, Unit* target);
+// Where the hunter's pet should be: the melee on the hunter while the pet has a ready root / stun, otherwise the kill
+// target, or the enemy healer when the kill target is in our breakable CC / immune. nullptr = leave the pet be.
+Unit* FindHunterPetPvpTarget(PlayerbotAI* botAI);
+// The bot has carried a Feign Death aura for at least `minMs` (the casts it dropped were interrupted on apply).
+bool FeignDeathOlderThan(Player* bot, int32 minMs);
+
+// The pet's victim differs from FindHunterPetPvpTarget: retarget it (rate-limited in the action).
+class HunterPetTargetPvpTrigger : public Trigger
+{
+public:
+    HunterPetTargetPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hunter pet target") {}
+
+    bool IsActive() override;
+};
+
+// The pet is in range of the melee on the hunter with a ready root / stun.
+class PetControlOnMeleePvpTrigger : public Trigger
+{
+public:
+    PetControlOnMeleePvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp pet control on melee") {}
+
+    bool IsActive() override;
+};
+
+// Melee player on the hunter within Scatter Shot range while Disengage is unavailable: Scatter Shot (the "scatter
+// freezing arrow" follow-up then traps it).
+Unit* FindScatterShotPeelTarget(PlayerbotAI* botAI);
+
+class ScatterShotOnMeleePvpTrigger : public Trigger
+{
+public:
+    ScatterShotOnMeleePvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp scatter shot on melee") {}
+
+    bool IsActive() override;
+};
+
+// Our player kill target is low: Freezing Arrow on the enemy healer (no damage over time on it, DR allows).
+Unit* FindFreezingArrowHealerTarget(PlayerbotAI* botAI);
+
+class FreezingArrowOnHealerPvpTrigger : public Trigger
+{
+public:
+    FreezingArrowOnHealerPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp freezing arrow on healer") {}
+
+    bool IsActive() override;
+};
+
+// Two melee players on the hunter under 50% health, or one under 30%: Deterrence.
+class DeterrencePvpTrigger : public Trigger
+{
+public:
+    DeterrencePvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp deterrence") {}
+
+    bool IsActive() override;
+};
+
+// Melee on the hunter with Deterrence and Disengage both on cooldown: Readiness resets them.
+class ReadinessPvpTrigger : public Trigger
+{
+public:
+    ReadinessPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp readiness") {}
+
+    bool IsActive() override;
+};
+
+// Feigning in a battleground / arena for 300 ms+: stand up and keep fighting.
+class FeignDeathStandUpPvpTrigger : public Trigger
+{
+public:
+    FeignDeathStandUpPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp feign death stand up") {}
 
     bool IsActive() override;
 };

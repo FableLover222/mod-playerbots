@@ -6,10 +6,12 @@
 
 #include "DKActions.h"
 #include "DKTriggers.h"
+#include "CreatureAI.h"
 #include "Duration.h"
 #include "GenericSpellActions.h"
 #include "Pet.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 
@@ -23,7 +25,10 @@ bool CastGnawAction::isUseful() { return FindGnawTarget(botAI) != nullptr; }
 bool CastGnawAction::Execute(Event /*event*/)
 {
     Unit* target = FindGnawTarget(botAI);
-    Pet* pet = bot->GetPet();
+    // PvP round 4: FindGnawTarget may pick the Raise Dead guardian ghoul too (FindPvpGhoul); same unit here.
+    Creature* pet = bot->GetPet();
+    if (Creature* ghoul = FindPvpGhoul(bot); ghoul && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        pet = ghoul;
     if (!target || !pet)
         return false;
 
@@ -134,4 +139,46 @@ Unit* CastHysteriaAction::GetTarget()
 bool CastDeathAndDecayAction::isUseful()
 {
     return CastSpellAction::isUseful() && (botAI->IsLegacyPvp() || DeathAndDecayWorthIt(botAI));
+}
+
+// ---- PvP round 4 -------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr uint32 GHOUL_COMMAND_INTERVAL_MS = 1500;
+}  // namespace
+
+bool GhoulAttackPvpAction::isUseful()
+{
+    if (getMSTime() < nextCommandMs)
+        return false;
+
+    Unit* desired = FindGhoulPvpTarget(botAI);
+    Creature* ghoul = desired ? FindPvpGhoul(bot) : nullptr;
+    return ghoul && ghoul->GetVictim() != desired;
+}
+
+bool GhoulAttackPvpAction::Execute(Event /*event*/)
+{
+    Unit* target = FindGhoulPvpTarget(botAI);
+    Creature* ghoul = target ? FindPvpGhoul(bot) : nullptr;
+    if (!ghoul || !ghoul->AI() || ghoul->GetVictim() == target)
+        return false;
+
+    nextCommandMs = getMSTime() + GHOUL_COMMAND_INTERVAL_MS;
+
+    // Same command as "pet attack" (PetAttackAction): PetAI never leaves a living victim on its own.
+    ghoul->ClearUnitState(UNIT_STATE_FOLLOW);
+    ghoul->AttackStop();
+    ghoul->SetTarget(target->GetGUID());
+    if (CharmInfo* charmInfo = ghoul->GetCharmInfo())
+    {
+        charmInfo->SetIsCommandAttack(true);
+        charmInfo->SetIsAtStay(false);
+        charmInfo->SetIsFollowing(false);
+        charmInfo->SetIsCommandFollow(false);
+        charmInfo->SetIsReturning(false);
+    }
+    ghoul->AI()->AttackStart(target);
+    return true;
 }

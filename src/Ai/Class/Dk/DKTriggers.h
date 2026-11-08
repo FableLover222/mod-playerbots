@@ -205,6 +205,21 @@ public:
     bool IsActive() override;
 };
 
+// ---- PvP round 4 (IsInPvpCombat, never for legacy bots) ----
+// The bot's ghoul (permanent pet or Raise Dead guardian: the minion that knows Gnaw), alive; nullptr otherwise.
+Creature* FindPvpGhoul(Player* bot);
+// Where the ghoul should be: the enemy healer (closest to it, within 40 yd of the DK), else the DK's kill target.
+Unit* FindGhoulPvpTarget(PlayerbotAI* botAI);
+
+// The ghoul's victim differs from FindGhoulPvpTarget: retarget it (rate-limited in the action).
+class GhoulTargetPvpTrigger : public Trigger
+{
+public:
+    GhoulTargetPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp ghoul target") {}
+
+    bool IsActive() override;
+};
+
 // PvP: the player kill target runs or casts out of melee reach.
 class DeathGripKillTargetTrigger : public Trigger
 {

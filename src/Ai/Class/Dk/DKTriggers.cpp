@@ -11,7 +11,10 @@
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "SpellAuraEffects.h"
+#include <algorithm>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 
 namespace
 {
@@ -108,12 +111,178 @@ bool LichborneHealTrigger::IsActive()
            AI_VALUE2(uint8, "health", "self target") < LICHBORNE_HEAL_HEALTH;
 }
 
+// ---- PvP round 4: the ghoul sits on the enemy healer and holds Gnaw for the heal that matters ------------------------
+
+namespace
+{
+constexpr float GNAW_HEAL_LOW_HEALTH = 50.0f;      // heal target / lowest enemy player under this: Gnaw the heal
+constexpr uint32 GNAW_IDLE_FALLBACK_MS = 20000;    // Gnaw ready this long: any cast on the ghoul's victim will do
+constexpr float GHOUL_HEALER_RANGE = 40.0f;        // enemy healer within this of the DK: the ghoul goes there
+
+std::mutex g_gnawLock;
+std::unordered_map<uint64, uint32> g_gnawReadySinceMs;  // raw ghoul guid -> getMSTime() Gnaw was first seen ready
+
+bool Round4Pvp(PlayerbotAI* botAI) { return !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(botAI->GetBot()); }
+
+// How long the ghoul's Gnaw has been ready (0 on the first sighting); `ready` false forgets it.
+uint32 GnawReadyForMs(Creature* ghoul, bool ready)
+{
+    std::lock_guard<std::mutex> lock(g_gnawLock);
+    uint64 const key = ghoul->GetGUID().GetRawValue();
+    if (!ready)
+    {
+        g_gnawReadySinceMs.erase(key);
+        return 0;
+    }
+
+    uint32 const now = getMSTime();
+    auto const [it, inserted] = g_gnawReadySinceMs.emplace(key, now);
+    return inserted ? 0 : getMSTimeDiff(it->second, now);
+}
+
+// `caster` is casting or channelling a heal; `healed` gets its target (the caster for self heals).
+bool IsCastingHeal(Unit* caster, Unit*& healed)
+{
+    if (Spell* spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+    {
+        SpellInfo const* info = spell->m_spellInfo;
+        if (info->IsPositive() && (info->HasEffect(SPELL_EFFECT_HEAL) || info->HasEffect(SPELL_EFFECT_HEAL_PCT) ||
+                                   info->HasAura(SPELL_AURA_PERIODIC_HEAL)))
+        {
+            healed = spell->m_targets.GetUnitTarget() ? spell->m_targets.GetUnitTarget() : caster;
+            return true;
+        }
+    }
+
+    // Channels of a healer (Penance, Tranquility, Divine Hymn): the healing comes from triggered spells.
+    if (Spell* channel = caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+    {
+        Player* player = caster->ToPlayer();
+        if (channel->m_spellInfo->IsPositive() || (player && PlayerbotAI::IsHeal(player)))
+        {
+            healed = channel->m_targets.GetUnitTarget() ? channel->m_targets.GetUnitTarget() : caster;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+float LowestEnemyPlayerHealth(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    float lowest = 100.0f;
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get())
+    {
+        Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsPlayer())
+            lowest = std::min(lowest, enemy->GetHealthPct());
+    }
+
+    return lowest;
+}
+
+// PvP: is Gnaw on `target` (in the ghoul's reach, not stunned) worth its 1 min cooldown now?
+bool GnawWorthItPvp(PlayerbotAI* botAI, Unit* target, uint32 readyFor)
+{
+    Player* bot = botAI->GetBot();
+    if (!target->IsPlayer() || !ai::pvp::DrAllows(target, DIMINISHING_CONTROLLED_STUN) ||
+        ai::pvp::HasTeamBreakableControl(bot, target))
+        return false;
+
+    Unit* healed = nullptr;
+    if (IsCastingHeal(target, healed) &&
+        ((healed && healed->GetHealthPct() < GNAW_HEAL_LOW_HEALTH) ||
+         LowestEnemyPlayerHealth(botAI) < GNAW_HEAL_LOW_HEALTH))
+        return true;
+
+    // Kill window on the DK's own target (the pre-round-4 PvP rule).
+    if (target == botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get() &&
+        target->GetHealthPct() < GNAW_KILL_WINDOW_HEALTH)
+        return true;
+
+    // Fallback: Gnaw idle for 20 s+ -> interrupt whatever the victim casts.
+    return readyFor >= GNAW_IDLE_FALLBACK_MS && target->IsNonMeleeSpellCast(false);
+}
+}  // namespace
+
+Creature* FindPvpGhoul(Player* bot)
+{
+    // Permanent ghoul (Master of Ghouls) or the 1 min Raise Dead ghoul (a guardian): whichever minion knows Gnaw.
+    Guardian* ghoul = bot->GetGuardianPet();
+    if (!ghoul || !ghoul->IsAlive() || !ghoul->IsInWorld() || !ghoul->HasSpell(SPELL_GHOUL_GNAW))
+        return nullptr;
+
+    return ghoul;
+}
+
+Unit* FindGhoulPvpTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI))
+        return nullptr;
+
+    Creature* ghoul = FindPvpGhoul(bot);
+    if (!ghoul || !ghoul->AI() || ghoul->HasUnitState(UNIT_STATE_CONTROLLED) || ghoul->HasReactState(REACT_PASSIVE))
+        return nullptr;
+
+    // The enemy healer closest to the ghoul (within 40 yd of the DK) that it can hurt.
+    Unit* healer = nullptr;
+    float healerDistance = 0.0f;
+    for (ObjectGuid const& guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get())
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsInWorld() || enemy->GetMapId() != bot->GetMapId() ||
+            !PlayerbotAI::IsHeal(enemy) || bot->GetDistance(enemy) > GHOUL_HEALER_RANGE ||
+            !bot->IsValidAttackTarget(enemy) || ai::pvp::IsPoorPvpTarget(bot, enemy, false))
+            continue;
+
+        float const distance = ghoul->GetDistance(enemy);
+        if (!healer || distance < healerDistance)
+        {
+            healer = enemy;
+            healerDistance = distance;
+        }
+    }
+
+    if (healer)
+        return healer;
+
+    // No healer to sit on: the DK's kill target (the ghoul otherwise stays on its first victim until it dies).
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (target && target->IsAlive() && target->IsInWorld() && target->GetMapId() == bot->GetMapId() &&
+        bot->IsValidAttackTarget(target) && !ai::pvp::IsPoorPvpTarget(bot, target, false))
+        return target;
+
+    return nullptr;
+}
+
+bool GhoulTargetPvpTrigger::IsActive()
+{
+    Unit* desired = FindGhoulPvpTarget(botAI);
+    Creature* ghoul = desired ? FindPvpGhoul(bot) : nullptr;
+    return ghoul && ghoul->GetVictim() != desired;
+}
+
 Unit* FindGnawTarget(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
-    Pet* pet = bot->GetPet();
-    if (!pet || !pet->IsAlive() || !pet->HasSpell(SPELL_GHOUL_GNAW) || pet->HasSpellCooldown(SPELL_GHOUL_GNAW) ||
-        pet->HasUnitState(UNIT_STATE_CONTROLLED))
+    bool const round4 = Round4Pvp(botAI);
+    Creature* pet = round4 ? FindPvpGhoul(bot) : bot->GetPet();
+    if (!pet || !pet->IsAlive() || !pet->HasSpell(SPELL_GHOUL_GNAW))
+        return nullptr;
+
+    if (pet->HasSpellCooldown(SPELL_GHOUL_GNAW))
+    {
+        if (round4)
+            GnawReadyForMs(pet, false);
+        return nullptr;
+    }
+
+    // Round 4: how long Gnaw has been ready (for the 20 s idle fallback), tracked wherever the ghoul is.
+    uint32 const readyFor = round4 ? GnawReadyForMs(pet, true) : 0;
+
+    if (pet->HasUnitState(UNIT_STATE_CONTROLLED))
         return nullptr;
 
     Unit* target = pet->GetVictim();
@@ -122,6 +291,10 @@ Unit* FindGnawTarget(PlayerbotAI* botAI)
 
     if (!target || !target->IsAlive() || !pet->IsWithinMeleeRange(target) || target->HasAuraType(SPELL_AURA_MOD_STUN))
         return nullptr;
+
+    // PvP round 4: held for a heal while someone is low, the kill window, or any cast after 20 s idle.
+    if (round4)
+        return GnawWorthItPvp(botAI, target, readyFor) ? target : nullptr;
 
     if (target->IsNonMeleeSpellCast(false))
         return target;

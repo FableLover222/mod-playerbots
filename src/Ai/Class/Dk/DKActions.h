@@ -371,6 +371,19 @@ public:
     bool isUseful() override;
 };
 
+// PvP round 4: sends the ghoul to FindGhoulPvpTarget (the enemy healer, else the kill target), at most every 1.5 s.
+class GhoulAttackPvpAction : public Action
+{
+public:
+    GhoulAttackPvpAction(PlayerbotAI* botAI) : Action(botAI, "ghoul attack pvp") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 nextCommandMs = 0;
+};
+
 class CastMindFreezeOnEnemyHealerAction : public CastSpellOnEnemyHealerAction
 {
 public:

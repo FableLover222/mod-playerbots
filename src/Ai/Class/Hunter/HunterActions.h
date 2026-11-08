@@ -107,6 +107,69 @@ private:
     uint32 nextStepMs = 0;
 };
 
+// ---- PvP round 4 (targets from the finders in HunterTriggers.h; never for legacy bots) ----
+
+// Scatter Shot on the melee player on the hunter while Disengage is unavailable.
+class CastScatterShotOnMeleeAction : public CastSpellAction
+{
+public:
+    CastScatterShotOnMeleeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "scatter shot") {}
+
+    std::string const getName() override { return "scatter shot on melee"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Freezing Arrow on the enemy healer while our kill target is low.
+class CastFreezingArrowOnHealerAction : public CastSpellAction
+{
+public:
+    CastFreezingArrowOnHealerAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "freezing arrow") {}
+
+    std::string const getName() override { return "freezing arrow on healer"; }
+    Unit* GetTarget() override;
+    bool isUseful() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
+// Sends the pet to FindHunterPetPvpTarget (peel melee / kill target / enemy healer), at most every 1.5 s.
+class HunterPetAttackPvpAction : public Action
+{
+public:
+    HunterPetAttackPvpAction(PlayerbotAI* botAI) : Action(botAI, "hunter pet attack pvp") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 nextCommandMs = 0;
+};
+
+// The pet casts its ready root / stun (Pin, Web, Venom Web Spray, Ravage, Sonic Blast...) on the melee on the hunter.
+// A pet spell through PlayerbotAI::CastSpell only toggles its autocast, so the pet casts it directly.
+class PetControlOnMeleeAction : public Action
+{
+public:
+    PetControlOnMeleeAction(PlayerbotAI* botAI) : Action(botAI, "pet control on melee") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    uint32 nextTryMs = 0;
+};
+
+// Stand up right after Feign Death dropped the incoming casts.
+class FeignDeathStandUpAction : public Action
+{
+public:
+    FeignDeathStandUpAction(PlayerbotAI* botAI) : Action(botAI, "feign death stand up") {}
+
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
 // Buff and Out of Combat Spells
 
 class CastTrueshotAuraAction : public CastBuffSpellAction

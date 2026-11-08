@@ -5,6 +5,7 @@
  */
 
 #include "HunterActions.h"
+#include "CreatureAI.h"
 #include "Event.h"
 #include "GenericSpellActions.h"
 #include "HunterTriggers.h"
@@ -214,3 +215,89 @@ std::vector<NextAction> CastWingClipAction::getPrerequisites()
 Unit* CastScareBeastPvpAction::GetTarget() { return FindPvpScareBeastTarget(botAI); }
 
 bool CastScareBeastPvpAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+// ---- PvP round 4 ----------------------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr uint32 HUNTER_PET_COMMAND_INTERVAL_MS = 1500;
+constexpr uint32 PET_CONTROL_RETRY_MS = 1000;
+}  // namespace
+
+Unit* CastScatterShotOnMeleeAction::GetTarget() { return FindScatterShotPeelTarget(botAI); }
+
+bool CastScatterShotOnMeleeAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+Unit* CastFreezingArrowOnHealerAction::GetTarget() { return FindFreezingArrowHealerTarget(botAI); }
+
+bool CastFreezingArrowOnHealerAction::isUseful() { return GetTarget() && CastSpellAction::isUseful(); }
+
+bool HunterPetAttackPvpAction::isUseful()
+{
+    if (getMSTime() < nextCommandMs)
+        return false;
+
+    Unit* desired = FindHunterPetPvpTarget(botAI);
+    Pet* pet = desired ? bot->GetPet() : nullptr;
+    return pet && pet->GetVictim() != desired;
+}
+
+bool HunterPetAttackPvpAction::Execute(Event /*event*/)
+{
+    Unit* target = FindHunterPetPvpTarget(botAI);
+    Pet* pet = target ? bot->GetPet() : nullptr;
+    if (!pet || !pet->AI() || !pet->GetCharmInfo() || pet->GetVictim() == target)
+        return false;
+
+    nextCommandMs = getMSTime() + HUNTER_PET_COMMAND_INTERVAL_MS;
+
+    // Same command as "pet attack" (PetAttackAction): the core PetAI never leaves a living victim on its own.
+    pet->ClearUnitState(UNIT_STATE_FOLLOW);
+    pet->AttackStop();
+    pet->SetTarget(target->GetGUID());
+    pet->GetCharmInfo()->SetIsCommandAttack(true);
+    pet->GetCharmInfo()->SetIsAtStay(false);
+    pet->GetCharmInfo()->SetIsFollowing(false);
+    pet->GetCharmInfo()->SetIsCommandFollow(false);
+    pet->GetCharmInfo()->SetIsReturning(false);
+    pet->AI()->AttackStart(target);
+    return true;
+}
+
+bool PetControlOnMeleeAction::isUseful()
+{
+    if (getMSTime() < nextTryMs)
+        return false;
+
+    Pet* pet = bot->GetPet();
+    Unit* melee = pet ? FindHunterPetPeelTarget(botAI) : nullptr;
+    return melee && FindReadyPetControlSpell(pet, melee) != 0;
+}
+
+bool PetControlOnMeleeAction::Execute(Event /*event*/)
+{
+    Pet* pet = bot->GetPet();
+    Unit* melee = pet ? FindHunterPetPeelTarget(botAI) : nullptr;
+    uint32 const spellId = melee ? FindReadyPetControlSpell(pet, melee) : 0;
+    if (!spellId)
+        return false;
+
+    if (pet->CastSpell(melee, spellId, false) != SPELL_CAST_OK)
+    {
+        nextTryMs = getMSTime() + PET_CONTROL_RETRY_MS;  // a cast the core refuses is not retried every tick
+        return false;
+    }
+
+    // A direct creature cast starts no cooldown (see CastGnawAction): start it like the pet-cast opcode does.
+    pet->AddSpellCooldown(spellId, 0, 0);
+    return true;
+}
+
+bool FeignDeathStandUpAction::isUseful() { return bot->HasAuraType(SPELL_AURA_FEIGN_DEATH); }
+
+bool FeignDeathStandUpAction::Execute(Event /*event*/)
+{
+    bot->RemoveAurasByType(SPELL_AURA_FEIGN_DEATH);
+    bot->SetStandState(UNIT_STAND_STATE_STAND);
+    return true;
+}

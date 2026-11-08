@@ -285,6 +285,8 @@ bool HunterMeleeClosingPvpTrigger::IsActive()
     return player && PlayerbotAI::IsMelee(player, true) && !ai::pvp::IsHardControlled(melee);
 }
 
+static bool MastersCallRound4(PlayerbotAI* botAI, Pet* pet);  // PvP round 4, below
+
 bool MastersCallPvpTrigger::IsActive()
 {
     if (!ai::pvp::IsInPvpCombat(bot) || !KnowsReadySpell(botAI, "master's call"))
@@ -296,6 +298,11 @@ bool MastersCallPvpTrigger::IsActive()
 
     if (!bot->HasRootAura() && !bot->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED))
         return false;
+
+    // PvP round 4: the pet must reach the hunter (40 yd, line of sight) and be able to act; a root is broken as soon as
+    // an enemy player is around, a snare only with a melee on the hunter.
+    if (!botAI->IsLegacyPvp())
+        return MastersCallRound4(botAI, pet);
 
     return ai::pvp::FindEnemyPlayerOnBot(bot, MASTERS_CALL_THREAT_RANGE) != nullptr;
 }
@@ -354,13 +361,330 @@ Unit* FindPvpScareBeastTarget(PlayerbotAI* botAI)
 
 bool ScareBeastPvpTrigger::IsActive() { return FindPvpScareBeastTarget(botAI) != nullptr; }
 
+// FeignDeathPvpTrigger::IsActive: see PvP round 4 below.
+
+// ---- PvP round 4: pet control, defensives, trap chain, Feign Death tricks -------------------------------------------
+
+namespace
+{
+constexpr float PET_PEEL_RANGE = 10.0f;            // melee this close to the hunter: the pet roots / stuns it
+constexpr float PET_HEALER_RANGE = 40.0f;          // enemy healer the pet pressures while the kill target is untouchable
+constexpr float MASTERS_CALL_PET_RANGE = 40.0f;
+constexpr float MASTERS_CALL_ROOT_THREAT_RANGE = 30.0f;
+constexpr float INTIMIDATION_PEEL_RANGE = 10.0f;
+constexpr float KILL_WINDOW_HEALTH = 40.0f;        // kill target this low: trap the healer / stun the target
+constexpr float DETERRENCE_TWO_MELEE_HEALTH = 50.0f;
+constexpr float DETERRENCE_ONE_MELEE_HEALTH = 30.0f;
+constexpr float READINESS_MELEE_RANGE = 8.0f;
+constexpr int32 FEIGN_NUKE_MIN_CAST_MS = 2000;     // Chaos Bolt, Pyroblast, Soul Fire class cast bars
+constexpr float FEIGN_NUKE_HEALTH = 60.0f;
+constexpr float FEIGN_FOCUS_HEALTH = 30.0f;
+constexpr uint8 FEIGN_FOCUS_ENEMIES = 2;
+constexpr int32 FEIGN_STAND_UP_MS = 300;           // one AI tick after the apply interrupted the casts
+
+bool Round4Pvp(PlayerbotAI* botAI) { return !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(botAI->GetBot()); }
+
+uint32 HunterSpellId(PlayerbotAI* botAI, std::string const& name)
+{
+    return botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+}
+
+// The spell is known and on cooldown (an unknown spell is not "on cooldown").
+bool KnownOnCooldown(PlayerbotAI* botAI, std::string const& name)
+{
+    uint32 const spellId = HunterSpellId(botAI, name);
+    return spellId && botAI->GetBot()->HasSpellCooldown(spellId);
+}
+
+// The hunter's own pet, alive, able to act and not set to passive.
+Pet* ActiveHunterPet(Player* bot)
+{
+    Pet* pet = bot->GetPet();
+    if (!pet || !pet->IsAlive() || !pet->IsInWorld() || pet->getPetType() != HUNTER_PET ||
+        pet->HasUnitState(UNIT_STATE_CONTROLLED) || pet->HasReactState(REACT_PASSIVE) || !pet->GetCharmInfo())
+        return nullptr;
+
+    return pet;
+}
+
+// `spellInfo` cast by `caster` reaches `target` now (melee-range spells use the melee reach).
+bool PetSpellReaches(Unit* caster, Unit* target, SpellInfo const* spellInfo)
+{
+    float const maxRange = spellInfo->GetMaxRange(false);
+    float const minRange = spellInfo->GetMinRange(false);
+    bool const inRange = maxRange <= NOMINAL_MELEE_RANGE ? caster->IsWithinMeleeRange(target)
+                                                         : caster->IsWithinDistInMap(target, maxRange);
+    // Charge-type spells (boar Charge, 8 yd minimum) cannot be cast from melee.
+    return inRange && (minRange <= 0.0f || !caster->IsWithinDistInMap(target, minRange)) &&
+           caster->IsWithinLOSInMap(target);
+}
+}  // namespace
+
+bool IntimidationTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return BuffTrigger::IsActive();
+
+    // PvP: the next pet melee hit stuns its victim, so hold it until that victim is worth a 3 s stun.
+    if (!KnowsReadySpell(botAI, "intimidation") || !BuffTrigger::IsActive())
+        return false;
+
+    Pet* pet = ActiveHunterPet(bot);
+    Unit* victim = pet ? pet->GetVictim() : nullptr;
+    if (!victim || !victim->IsAlive() || !victim->IsPlayer() || !pet->IsWithinMeleeRange(victim) ||
+        ai::pvp::IsHardControlled(victim) || !ai::pvp::DrAllows(victim, DIMINISHING_CONTROLLED_STUN) ||
+        ai::pvp::HasTeamBreakableControl(bot, victim))
+        return false;
+
+    bool const peel = victim->GetVictim() == bot && bot->GetDistance(victim) <= INTIMIDATION_PEEL_RANGE;
+    bool const casting = victim->IsNonMeleeSpellCast(false);
+    bool const killWindow =
+        victim == AI_VALUE(Unit*, "current target") && victim->GetHealthPct() < KILL_WINDOW_HEALTH;
+    return peel || casting || killWindow;
+}
+
+Unit* FindHunterPetPeelTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI))
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, PET_PEEL_RANGE);
+    Player* player = melee ? melee->ToPlayer() : nullptr;
+    if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsHardControlled(melee) ||
+        ai::pvp::HasTeamBreakableControl(bot, melee) || !bot->IsValidAttackTarget(melee))
+        return nullptr;
+
+    return melee;
+}
+
+uint32 FindReadyPetControlSpell(Unit* unit, Unit* target)
+{
+    Pet* pet = unit ? unit->ToPet() : nullptr;
+    if (!pet || !target || !pet->GetCharmInfo())
+        return 0;
+
+    for (auto const& [spellId, petSpell] : pet->m_spells)
+    {
+        if (petSpell.state == PETSPELL_REMOVED)
+            continue;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info || info->IsPassive() || info->IsPositive() ||
+            !(info->HasAura(SPELL_AURA_MOD_ROOT) || info->HasAura(SPELL_AURA_MOD_STUN)))
+            continue;
+
+        // Only the highest rank the pet knows (a lower rank keeps its own cooldown entry).
+        uint32 const nextRank = sSpellMgr->GetNextSpellInChain(spellId);
+        if (nextRank && pet->HasSpell(nextRank))
+            continue;
+
+        if (pet->HasSpellCooldown(spellId) || pet->GetCharmInfo()->GetGlobalCooldownMgr().HasGlobalCooldown(info) ||
+            !ai::pvp::DrAllowsSpell(target, info))
+            continue;
+
+        int32 const cost = info->CalcPowerCost(pet, info->GetSchoolMask());
+        if (cost > 0 && int32(pet->GetPower(Powers(info->PowerType))) < cost)
+            continue;
+
+        return spellId;
+    }
+
+    return 0;
+}
+
+Unit* FindHunterPetPvpTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI))
+        return nullptr;
+
+    Pet* pet = ActiveHunterPet(bot);
+    if (!pet)
+        return nullptr;
+
+    // Peel: the melee on the hunter while the pet holds a root / stun for it.
+    Unit* melee = FindHunterPetPeelTarget(botAI);
+    if (melee && FindReadyPetControlSpell(pet, melee))
+        return melee;
+
+    // Pressure the kill target (without this the pet stays on its first victim until that one dies).
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (target && target->IsAlive() && target->IsInWorld() && target->GetMapId() == bot->GetMapId() &&
+        bot->IsValidAttackTarget(target) && !ai::pvp::IsPoorPvpTarget(bot, target, false))
+        return target;
+
+    // Kill target held in our breakable CC or immune: the enemy healer.
+    return FindEnemyPlayer(botAI, PET_HEALER_RANGE, [bot, target](Unit* unit)
+                           {
+                               Player* enemy = unit->ToPlayer();
+                               return enemy && unit != target && PlayerbotAI::IsHeal(enemy) &&
+                                      bot->IsValidAttackTarget(unit) &&
+                                      !ai::pvp::IsPoorPvpTarget(bot, unit, false);
+                           });
+}
+
+bool FeignDeathOlderThan(Player* bot, int32 minMs)
+{
+    for (AuraEffect const* effect : bot->GetAuraEffectsByType(SPELL_AURA_FEIGN_DEATH))
+    {
+        Aura const* aura = effect->GetBase();
+        if (aura && !aura->IsPermanent() && aura->GetMaxDuration() - aura->GetDuration() >= minMs)
+            return true;
+    }
+
+    return false;
+}
+
+bool HunterPetTargetPvpTrigger::IsActive()
+{
+    Unit* desired = FindHunterPetPvpTarget(botAI);
+    Pet* pet = desired ? bot->GetPet() : nullptr;
+    return pet && pet->GetVictim() != desired;
+}
+
+bool PetControlOnMeleePvpTrigger::IsActive()
+{
+    Pet* pet = ActiveHunterPet(bot);
+    Unit* melee = pet ? FindHunterPetPeelTarget(botAI) : nullptr;
+    if (!melee || pet->HasUnitState(UNIT_STATE_CASTING))
+        return false;
+
+    uint32 const spellId = FindReadyPetControlSpell(pet, melee);
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    return info && PetSpellReaches(pet, melee, info);
+}
+
+Unit* FindScatterShotPeelTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI) || !KnowsReadySpell(botAI, "scatter shot"))
+        return nullptr;
+
+    // Disengage first; Scatter Shot when that is on cooldown / unknown or the hunter is rooted.
+    if (KnowsReadySpell(botAI, "disengage") && !bot->HasRootAura())
+        return nullptr;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(HunterSpellId(botAI, "scatter shot"));
+    if (!info)
+        return nullptr;
+
+    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, info->GetMaxRange(false));
+    Player* player = melee ? melee->ToPlayer() : nullptr;
+    if (!player || !PlayerbotAI::IsMelee(player, true) || ai::pvp::IsHardControlled(melee) ||
+        ai::pvp::HasTeamBreakableControl(bot, melee) || !ai::pvp::DrAllowsSpell(melee, info) ||
+        !bot->IsWithinLOSInMap(melee))
+        return nullptr;
+
+    return melee;
+}
+
+bool ScatterShotOnMeleePvpTrigger::IsActive() { return FindScatterShotPeelTarget(botAI) != nullptr; }
+
+Unit* FindFreezingArrowHealerTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!Round4Pvp(botAI) || !KnowsReadySpell(botAI, "freezing arrow"))
+        return nullptr;
+
+    Unit* kill = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!kill || !kill->IsPlayer() || !kill->IsAlive() || kill->GetHealthPct() >= KILL_WINDOW_HEALTH)
+        return nullptr;
+
+    // Any damage breaks the trap: no damage over time on the healer, nobody of ours already controlling it.
+    return FindEnemyPlayer(botAI, FREEZING_ARROW_RANGE, [bot, kill](Unit* unit)
+                           {
+                               Player* enemy = unit->ToPlayer();
+                               return enemy && unit != kill && PlayerbotAI::IsHeal(enemy) &&
+                                      !ai::pvp::IsHardControlled(unit) &&
+                                      !ai::pvp::HasTeamBreakableControl(bot, unit) &&
+                                      ai::pvp::DrAllows(unit, DIMINISHING_DISORIENT) &&
+                                      !unit->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE) &&
+                                      !unit->HasAuraType(SPELL_AURA_PERIODIC_LEECH) &&
+                                      !unit->HasAuraType(SPELL_AURA_PERIODIC_DAMAGE_PERCENT);
+                           });
+}
+
+bool FreezingArrowOnHealerPvpTrigger::IsActive() { return FindFreezingArrowHealerTarget(botAI) != nullptr; }
+
+bool DeterrencePvpTrigger::IsActive()
+{
+    if (!Round4Pvp(botAI) || bot->HasAura(ai::pvp::SPELL_DETERRENCE) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !KnowsReadySpell(botAI, "deterrence"))
+        return false;
+
+    uint8 const melee = ai::pvp::CountPlayerMeleeOn(bot);
+    float const health = bot->GetHealthPct();
+    return (melee >= 2 && health < DETERRENCE_TWO_MELEE_HEALTH) ||
+           (melee >= 1 && health < DETERRENCE_ONE_MELEE_HEALTH);
+}
+
+bool ReadinessPvpTrigger::IsActive()
+{
+    if (!Round4Pvp(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !KnowsReadySpell(botAI, "readiness"))
+        return false;
+
+    if (!KnownOnCooldown(botAI, "deterrence") || !KnownOnCooldown(botAI, "disengage"))
+        return false;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, READINESS_MELEE_RANGE) != nullptr;
+}
+
+bool FeignDeathStandUpPvpTrigger::IsActive()
+{
+    // Feign Death drops the bot out of combat, so this cannot rely on IsInPvpCombat.
+    return !botAI->IsLegacyPvp() && (bot->InBattleground() || bot->InArena()) &&
+           FeignDeathOlderThan(bot, FEIGN_STAND_UP_MS);
+}
+
+static bool MastersCallRound4(PlayerbotAI* botAI, Pet* pet)
+{
+    Player* bot = botAI->GetBot();
+    if (pet->HasUnitState(UNIT_STATE_CONTROLLED) || !pet->IsWithinDistInMap(bot, MASTERS_CALL_PET_RANGE) ||
+        !pet->IsWithinLOSInMap(bot))
+        return false;
+
+    if (bot->HasRootAura() &&
+        FindEnemyPlayer(botAI, MASTERS_CALL_ROOT_THREAT_RANGE, [](Unit*) { return true; }) != nullptr)
+        return true;
+
+    return ai::pvp::FindEnemyPlayerOnBot(bot, MASTERS_CALL_THREAT_RANGE) != nullptr;
+}
+
 bool FeignDeathPvpTrigger::IsActive()
 {
-    // Feign Death makes every cast aimed at the hunter fail: drop a polymorph / fear / cyclone / hex as it lands.
+    // Feign Death makes every cast aimed at the hunter fail (the apply interrupts them): drop a polymorph / fear /
+    // cyclone / hex as it lands.
     if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
-        !KnowsReadySpell(botAI, "feign death"))
+        bot->HasAuraType(SPELL_AURA_FEIGN_DEATH) || !KnowsReadySpell(botAI, "feign death"))
         return false;
 
     GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
-    return ai::pvp::IsControlCastLanding(bot, bot, enemies, FEIGN_DEATH_LANDING_MS);
+    if (ai::pvp::IsControlCastLanding(bot, bot, enemies, FEIGN_DEATH_LANDING_MS))
+        return true;
+
+    if (botAI->IsLegacyPvp())
+        return false;
+
+    float const health = bot->GetHealthPct();
+
+    // Round 4: a long nuke (Chaos Bolt, Pyroblast...) about to land on a hunter under 60%.
+    if (health < FEIGN_NUKE_HEALTH)
+    {
+        for (ObjectGuid const& guid : enemies)
+        {
+            Unit* enemy = ObjectAccessor::GetUnit(*bot, guid);
+            if (!enemy || !enemy->IsAlive())
+                continue;
+
+            Spell* spell = enemy->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+            if (spell && spell->getState() == SPELL_STATE_PREPARING && !spell->m_spellInfo->IsPositive() &&
+                spell->m_targets.GetUnitTarget() == bot && spell->GetCastTime() >= FEIGN_NUKE_MIN_CAST_MS &&
+                spell->GetCastTimeRemaining() <= FEIGN_DEATH_LANDING_MS && !bot->IsImmunedToSpell(spell->m_spellInfo))
+                return true;
+        }
+    }
+
+    // Round 4: focused by two or more enemy players at low health: drop their targeting / casts.
+    return health < FEIGN_FOCUS_HEALTH && ai::pvp::CountEnemiesTargeting(bot, bot, enemies) >= FEIGN_FOCUS_ENEMIES;
 }
