@@ -205,7 +205,8 @@ bool MaintenanceAction::Execute(Event /*event*/)
         factory.InitReagents();
         factory.InitConsumables();
         factory.InitPotions();
-        factory.InitTalentsTree(true);
+        if (!PlayerbotFactory::RefillPvpSpecTalents(bot))  // PvP talent group keeps its PvP premade
+            factory.InitTalentsTree(true);
         factory.InitPet();
         factory.InitPetTalents();
         factory.InitSkills();
@@ -242,7 +243,7 @@ bool MaintenanceAction::Execute(Event /*event*/)
         if (sPlayerbotAIConfig.AltMaintenancePotions)
             factory.InitPotions();
 
-        if (sPlayerbotAIConfig.AltMaintenanceTalentTree)
+        if (sPlayerbotAIConfig.AltMaintenanceTalentTree && !PlayerbotFactory::RefillPvpSpecTalents(bot))
             factory.InitTalentsTree(true);
 
         if (sPlayerbotAIConfig.AltMaintenancePet)
@@ -334,7 +335,7 @@ bool BisGearAction::Execute(Event event)
         return false;
     }
 
-    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
+    if (sRandomPlayerbotMgr.IsSpecPvp(bot))
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "bis_pvp_refused_error", "bis is PvE only, bot is configured as PvP.", {}));

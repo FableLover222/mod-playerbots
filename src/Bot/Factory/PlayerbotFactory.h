@@ -70,7 +70,32 @@ public:
     static uint32 tradeSkills[];
     static float CalculateEnchantScore(uint32 enchant_id, Player* bot);
     uint32 InitTalentsTree(bool incremental = false, bool use_template = true, bool reset = false);
-    static void InitTalentsBySpecNo(Player* bot, int specNo, bool reset);
+    // storeSpecNo: write the premade to the RandomPlayerbotMgr "specNo" value (the bot's PvE premade). False for
+    // the dual-spec PvP talent group, which keeps its premade in the PVP_SPEC_SETTING player setting instead.
+    static void InitTalentsBySpecNo(Player* bot, int specNo, bool reset, bool storeSpecNo = true);
+
+    // ---- Dual-spec PvP loadout (driven by mod-bot-tactics PvpLoadout) ----
+    // Talent group 0 holds the bot's PvE premade, talent group PVP_TALENT_GROUP the PvP premade of the same tree.
+    // The player setting PVP_SPEC_SETTING (character_settings, saved with the character) describes group 1:
+    //   [PVP_SET_PREMADE] premade index + 1 (0 = no PvP loadout), [PVP_SET_LEVEL] level it was built for,
+    //   [PVP_SET_HASH] hash of the premade's config lines, [PVP_SET_TREE] PvE talent tree it was resolved for + 1.
+    static constexpr uint8 PVP_TALENT_GROUP = 1;
+    static constexpr char const* PVP_SPEC_SETTING = "playerbots:pvpspec";
+    enum PvpSpecSetting : uint8
+    {
+        PVP_SET_PREMADE = 0,
+        PVP_SET_LEVEL = 1,
+        PVP_SET_HASH = 2,
+        PVP_SET_TREE = 3
+    };
+    // Premade index of the PvP talent group when it is the active one, else -1.
+    static int ActivePvpSpecPremade(Player* bot);
+    // Level-up / maintenance while the PvP talent group is active: refills it with its PvP premade (and re-applies
+    // its glyphs when the level changed) instead of the PvE template. False (nothing done) otherwise.
+    static bool RefillPvpSpecTalents(Player* bot);
+    // Set by a module: puts a bot with an active PvP talent group back on its PvE group before Randomize re-rolls
+    // talents. Randomize activates group 0 itself if the hook is unset or did not.
+    static void (*beforeRespecHook)(Player* bot, char const* why);
     static void InitTalentsByParsedSpecLink(Player* bot, std::vector<std::vector<uint32>> parsedSpecLink, bool reset);
     void InitAvailableSpells();
     static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
@@ -89,7 +114,9 @@ public:
     void InitReagents();
     void InitConsumables();
     void InitPotions();
-    void InitGlyphs(bool increment = false);
+    // specNo >= 0: the glyphs of that premade (no signature-talent guess); -1: the PvP premade of an active PvP talent
+    // group (see ActivePvpSpecPremade), else the premade guessed from the talents.
+    void InitGlyphs(bool increment = false, int specNo = -1);
     void InitFood();
     void InitMounts();
     void InitBags(bool destroyOld = true);

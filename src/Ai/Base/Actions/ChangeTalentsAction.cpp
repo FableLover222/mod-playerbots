@@ -56,7 +56,8 @@ bool ChangeTalentsAction::Execute(Event event)
         else if (param.find("autopick") != std::string::npos)
         {
             PlayerbotFactory factory(bot, bot->GetLevel());
-            factory.InitTalentsTree(true);
+            if (!PlayerbotFactory::RefillPvpSpecTalents(bot))  // PvP talent group keeps its PvP premade
+                factory.InitTalentsTree(true);
             out << "Auto pick talents";
             botAI->ResetStrategies();
         }
@@ -146,7 +147,7 @@ std::string ChangeTalentsAction::SpecPick(std::string param)
             PlayerbotFactory::InitTalentsBySpecNo(bot, specNo, true);
 
             PlayerbotFactory factory(bot, bot->GetLevel());
-            factory.InitGlyphs(false);
+            factory.InitGlyphs(false, specNo);
 
             std::ostringstream out;
             out << "Picking " << sPlayerbotAIConfig.PremadeSpecName[cls][specNo];
@@ -379,7 +380,8 @@ bool AutoSetTalentsAction::Execute(Event /*event*/)
         return false;
 
     PlayerbotFactory factory(bot, bot->GetLevel());
-    factory.InitTalentsTree(true, true, true);
+    if (!PlayerbotFactory::RefillPvpSpecTalents(bot))  // PvP talent group keeps its PvP premade
+        factory.InitTalentsTree(true, true, true);
     factory.InitPetTalents();
     botAI->TellMaster(out);
 

@@ -832,6 +832,18 @@ void PlayerbotFactory::Randomize(bool incremental)
              bot->GetName().c_str(), level, bot->getClass());
     // LOG_DEBUG("playerbots", "Preparing to {} randomize...", (incremental ? "incremental" : "full"));
     uint32 oldLevel = bot->GetLevel();
+    // Dual-spec PvP loadout: talents are re-rolled on the PvE talent group, never on the PvP one (same conditions
+    // as the resetTalents / InitTalentsTree calls below).
+    if ((!incremental || !sPlayerbotAIConfig.EquipAndSpecPersistence ||
+         level < uint32(sPlayerbotAIConfig.EquipAndSpecPersistenceLevel) ||
+         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel) &&
+        ActivePvpSpecPremade(bot) >= 0)
+    {
+        if (beforeRespecHook)
+            beforeRespecHook(bot, "randomize");
+        if (bot->GetActiveSpec() != 0)
+            bot->ActivateSpec(0);
+    }
     Prepare();
     LOG_DEBUG("playerbots", "Resetting player...");
     PerfMonitorOperation* pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Reset");
@@ -1114,7 +1126,8 @@ void PlayerbotFactory::Refresh()
     if (!sPlayerbotAIConfig.EquipAndSpecPersistence ||
         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
     {
-        InitTalentsTree(true, true, true);
+        if (!RefillPvpSpecTalents(bot))  // PvP talent group active: keep its PvP premade
+            InitTalentsTree(true, true, true);
     }
     if (bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
         ApplyEnchantAndGemsNew();
@@ -1799,7 +1812,7 @@ static bool IsAboveTalentExpansionLimit(Player* bot, uint32 row, uint32 col)
     return false;
 }
 
-void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset)
+void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset, bool storeSpecNo)
 {
     if (reset)
     {
@@ -1885,7 +1898,38 @@ void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset)
     }
 
     bot->SendTalentsInfoData(false);
-    sRandomPlayerbotMgr.SetValue(bot->GetGUID().GetCounter(), "specNo", (uint32)specNo + 1);
+    if (storeSpecNo)
+        sRandomPlayerbotMgr.SetValue(bot->GetGUID().GetCounter(), "specNo", (uint32)specNo + 1);
+}
+
+void (*PlayerbotFactory::beforeRespecHook)(Player* bot, char const* why) = nullptr;
+
+int PlayerbotFactory::ActivePvpSpecPremade(Player* bot)
+{
+    if (!bot || bot->GetSpecsCount() <= PVP_TALENT_GROUP || bot->GetActiveSpec() != PVP_TALENT_GROUP)
+        return -1;
+    uint32 const stored = bot->GetPlayerSetting(PVP_SPEC_SETTING, PVP_SET_PREMADE).value;
+    if (!stored || stored > uint32(MAX_SPECNO))
+        return -1;
+    return int(stored) - 1;
+}
+
+bool PlayerbotFactory::RefillPvpSpecTalents(Player* bot)
+{
+    int const premade = ActivePvpSpecPremade(bot);
+    if (premade < 0)
+        return false;
+    uint32 const level = bot->GetLevel();
+    bool const levelChanged = bot->GetPlayerSetting(PVP_SPEC_SETTING, PVP_SET_LEVEL).value != level;
+    if (levelChanged || bot->GetFreeTalentPoints() > 0)
+        InitTalentsBySpecNo(bot, premade, true, false);  // reset: the premade's lower-level link may differ
+    if (levelChanged)
+    {
+        PlayerbotFactory factory(bot, level);
+        factory.InitGlyphs(false, premade);  // new glyph slots
+        bot->UpdatePlayerSetting(PVP_SPEC_SETTING, PVP_SET_LEVEL, level);
+    }
+    return true;
 }
 
 void PlayerbotFactory::InitTalentsByParsedSpecLink(Player* bot, std::vector<std::vector<uint32>> parsedSpecLink,
@@ -2388,7 +2432,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     uint32 blevel = bot->GetLevel();
     int32 delta = std::min(blevel, 10u);
 
-    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot);
 
     StatsWeightCalculator calculator(bot);
     if (isPvp)
@@ -4568,7 +4612,7 @@ void PlayerbotFactory::CleanupConsumables() // remove old consumables as part of
         bot->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
 }
 
-void PlayerbotFactory::InitGlyphs(bool increment)
+void PlayerbotFactory::InitGlyphs(bool increment, int specNo)
 {
     bot->InitGlyphsForLevel();
     if (!increment && botAI &&
@@ -4630,11 +4674,17 @@ void PlayerbotFactory::InitGlyphs(bool increment)
         return;
 
     uint8 cls = bot->getClass();
-    uint8 tab = AiFactory::GetPlayerSpecTab(bot);
+    // Explicit premade (bench, ladder, PvP talent group): its glyph list as is. The signature-talent guess below
+    // only knows the max ranks of the stock premades, so it misreads other builds of the same tree.
+    if (specNo < 0)
+        specNo = ActivePvpSpecPremade(bot);
+    bool const explicitPremade =
+        specNo >= 0 && specNo < MAX_SPECNO && !sPlayerbotAIConfig.ParsedSpecGlyph[cls][specNo].empty();
+    uint8 tab = explicitPremade ? uint8(specNo) : AiFactory::GetPlayerSpecTab(bot);
     /// @todo: fix cat druid hardcode
 
     // Warrior PVP exceptions
-    if (bot->getClass() == CLASS_WARRIOR)
+    if (!explicitPremade && bot->getClass() == CLASS_WARRIOR)
     {
         // Arms PvP (spec index 3): If the bot has the Second Wind talent
         if (bot->HasAura(SPELL_SECOND_WIND))
@@ -4648,7 +4698,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Paladin PvP exceptions
-    if (bot->getClass() == CLASS_PALADIN)
+    if (!explicitPremade && bot->getClass() == CLASS_PALADIN)
     {
         // Holy PvP (spec index 3): If the bot has the Sacred Cleansing talent
         if (bot->HasAura(SPELL_SACRED_CLEANSING))
@@ -4662,7 +4712,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Hunter PvP exceptions
-    if (bot->getClass() == CLASS_HUNTER)
+    if (!explicitPremade && bot->getClass() == CLASS_HUNTER)
     {
         // Beast Mastery PvP (spec index 3): If the bot has the Thick Hide talent
         if (bot->HasAura(SPELL_HUNTER_THICK_HIDE))
@@ -4676,7 +4726,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Rogue PvP exceptions
-    if (bot->getClass() == CLASS_ROGUE)
+    if (!explicitPremade && bot->getClass() == CLASS_ROGUE)
     {
         // Assassination PvP (spec index 3): If the bot has the Deadly Brew talent
         if (bot->HasAura(SPELL_DEADLY_BREW))
@@ -4690,7 +4740,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Priest PvP exceptions
-    if (bot->getClass() == CLASS_PRIEST)
+    if (!explicitPremade && bot->getClass() == CLASS_PRIEST)
     {
         // Discipline PvP (spec index 3): If the bot has the Improved Mana Burn talent
         if (bot->HasAura(SPELL_IMPROVED_MANA_BURN))
@@ -4704,7 +4754,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Death Knight PvE/PvP exceptions
-    if (bot->getClass() == CLASS_DEATH_KNIGHT)
+    if (!explicitPremade && bot->getClass() == CLASS_DEATH_KNIGHT)
     {
         // Double Aura Blood PvE (spec index 3): If the bot has both the Abomination's Might and Improved Icy Talons
         // talents
@@ -4722,7 +4772,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Shaman PvP exceptions
-    if (bot->getClass() == CLASS_SHAMAN)
+    if (!explicitPremade && bot->getClass() == CLASS_SHAMAN)
     {
         // Elemental PvP (spec index 3): If the bot has the Astral Shift talent
         if (bot->HasAura(SPELL_ASTRAL_SHIFT))
@@ -4736,7 +4786,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Mage PvE/PvP exceptions
-    if (bot->getClass() == CLASS_MAGE)
+    if (!explicitPremade && bot->getClass() == CLASS_MAGE)
     {
         // Frostfire PvE (spec index 3): If the bot has both the Burnout talent and the Ice Shards talent
         if (bot->HasAura(SPELL_BURNOUT) && bot->HasAura(SPELL_ICE_SHARDS))
@@ -4753,7 +4803,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Warlock PvP exceptions
-    if (bot->getClass() == CLASS_WARLOCK)
+    if (!explicitPremade && bot->getClass() == CLASS_WARLOCK)
     {
         // Affliction PvP (spec index 3): If the bot has the Improved Howl of Terror talent
         if (bot->HasAura(SPELL_IMPROVED_HOWL_OF_TERROR))
@@ -4767,7 +4817,7 @@ void PlayerbotFactory::InitGlyphs(bool increment)
     }
 
     // Druid PvE/PvP exceptions
-    if (bot->getClass() == CLASS_DRUID)
+    if (!explicitPremade && bot->getClass() == CLASS_DRUID)
     {
         // Cat PvE (spec index 3): If the bot is Feral spec, level 20 or higher, and does NOT have the Thick Hide talent
         if (tab == DRUID_TAB_FERAL && bot->GetLevel() >= 20 && !bot->HasAura(SPELL_DRUID_THICK_HIDE))
@@ -4783,40 +4833,69 @@ void PlayerbotFactory::InitGlyphs(bool increment)
             tab = 6;
     }
 
-    std::list<uint32> glyphs;
-    ItemTemplateContainer const* itemTemplates = sObjectMgr->GetItemTemplateStore();
-    for (ItemTemplateContainer::const_iterator i = itemTemplates->begin(); i != itemTemplates->end(); ++i)
+    // Glyph property id an item teaches (0 = none).
+    auto glyphOfItem = [](ItemTemplate const* proto) -> uint32
     {
-        //uint32 itemId = i->first; //not used, line marked for removal.
-        ItemTemplate const* proto = &i->second;
-        if (!proto)
-            continue;
-
-        if (proto->Class != ITEM_CLASS_GLYPH)
-            continue;
-
-        if ((proto->AllowableClass & bot->getClassMask()) == 0 || (proto->AllowableRace & bot->getRaceMask()) == 0)
-            continue;
-
+        uint32 glyph = 0;
         for (uint32 spell = 0; spell < MAX_ITEM_PROTO_SPELLS; spell++)
         {
-            uint32 spellId = proto->Spells[spell].SpellId;
-            SpellInfo const* entry = sSpellMgr->GetSpellInfo(spellId);
+            SpellInfo const* entry = sSpellMgr->GetSpellInfo(proto->Spells[spell].SpellId);
             if (!entry)
                 continue;
 
             for (uint32 effect = 0; effect <= EFFECT_2; ++effect)
+                if (entry->Effects[effect].Effect == SPELL_EFFECT_APPLY_GLYPH)
+                    glyph = entry->Effects[effect].MiscValue;
+        }
+        return glyph;
+    };
+
+    // Random-pick pool (all glyphs of the class/race), built only when a slot needs it.
+    std::list<uint32> glyphs;
+    bool glyphsLoaded = false;
+    auto loadGlyphs = [&]()
+    {
+        if (glyphsLoaded)
+            return;
+        glyphsLoaded = true;
+        ItemTemplateContainer const* itemTemplates = sObjectMgr->GetItemTemplateStore();
+        for (ItemTemplateContainer::const_iterator i = itemTemplates->begin(); i != itemTemplates->end(); ++i)
+        {
+            ItemTemplate const* proto = &i->second;
+            if (proto->Class != ITEM_CLASS_GLYPH)
+                continue;
+
+            if ((proto->AllowableClass & bot->getClassMask()) == 0 || (proto->AllowableRace & bot->getRaceMask()) == 0)
+                continue;
+
+            for (uint32 spell = 0; spell < MAX_ITEM_PROTO_SPELLS; spell++)
             {
-                if (entry->Effects[effect].Effect != SPELL_EFFECT_APPLY_GLYPH)
+                SpellInfo const* entry = sSpellMgr->GetSpellInfo(proto->Spells[spell].SpellId);
+                if (!entry)
                     continue;
 
-                uint32 glyph = entry->Effects[effect].MiscValue;
-                glyphs.push_back(glyph);
+                for (uint32 effect = 0; effect <= EFFECT_2; ++effect)
+                    if (entry->Effects[effect].Effect == SPELL_EFFECT_APPLY_GLYPH)
+                        glyphs.push_back(entry->Effects[effect].MiscValue);
             }
         }
-    }
+    };
 
+    auto applyGlyph = [&](uint8 realSlot, uint32 id)
+    {
+        GlyphPropertiesEntry const* glyphEntry = sGlyphPropertiesStore.LookupEntry(id);
+        bot->CastSpell(bot, glyphEntry->SpellId,
+                       TriggerCastFlags(TRIGGERED_FULL_MASK &
+                                        ~(TRIGGERED_IGNORE_SHAPESHIFT | TRIGGERED_IGNORE_CASTER_AURASTATE)));
+        bot->SetGlyph(realSlot, id, true);
+    };
+
+    // Glyphs already in place (increment) count as chosen: no glyph twice.
     std::unordered_set<uint32> chosen;
+    for (uint8 slot = 0; slot < MAX_GLYPH_SLOT_INDEX; ++slot)
+        if (uint32 g = bot->GetGlyph(slot))
+            chosen.insert(g);
+
     for (uint32 slotIndex = 0; slotIndex < maxSlot; ++slotIndex)
     {
         uint8 realSlot = glyphOrder[slotIndex];
@@ -4824,16 +4903,13 @@ void PlayerbotFactory::InitGlyphs(bool increment)
         {
             continue;
         }
-        // uint32 slot = bot->GetGlyphSlot(slotIndex);
-        // GlyphSlotEntry const *gs = sGlyphSlotStore.LookupEntry(slot);
-        // if (!gs)
-        //     continue;
+        GlyphSlotEntry const* gs = sGlyphSlotStore.LookupEntry(bot->GetGlyphSlot(realSlot));
         if (sPlayerbotAIConfig.ParsedSpecGlyph[cls][tab].size() > slotIndex &&
             sPlayerbotAIConfig.ParsedSpecGlyph[cls][tab][slotIndex] != 0)
         {
             uint32 itemId = sPlayerbotAIConfig.ParsedSpecGlyph[cls][tab][slotIndex];
             ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
-            if (proto->Class != ITEM_CLASS_GLYPH)
+            if (!proto || proto->Class != ITEM_CLASS_GLYPH)
                 continue;
 
             if ((proto->AllowableClass & bot->getClassMask()) == 0 || (proto->AllowableRace & bot->getRaceMask()) == 0)
@@ -4842,74 +4918,50 @@ void PlayerbotFactory::InitGlyphs(bool increment)
             if (proto->RequiredLevel > bot->GetLevel())
                 continue;
 
-            uint32 glyph = 0;
-            for (uint32 spell = 0; spell < MAX_ITEM_PROTO_SPELLS; spell++)
-            {
-                uint32 spellId = proto->Spells[spell].SpellId;
-                SpellInfo const* entry = sSpellMgr->GetSpellInfo(spellId);
-                if (!entry)
-                    continue;
-
-                for (uint32 effect = 0; effect <= EFFECT_2; ++effect)
-                {
-                    if (entry->Effects[effect].Effect != SPELL_EFFECT_APPLY_GLYPH)
-                        continue;
-
-                    glyph = entry->Effects[effect].MiscValue;
-                }
-            }
-            if (!glyph)
+            uint32 glyph = glyphOfItem(proto);
+            GlyphPropertiesEntry const* gp = sGlyphPropertiesStore.LookupEntry(glyph);
+            if (!gp)
             {
                 continue;
             }
-            GlyphPropertiesEntry const* glyphEntry = sGlyphPropertiesStore.LookupEntry(glyph);
-            bot->CastSpell(bot, glyphEntry->SpellId,
-                           TriggerCastFlags(TRIGGERED_FULL_MASK &
-                                            ~(TRIGGERED_IGNORE_SHAPESHIFT | TRIGGERED_IGNORE_CASTER_AURASTATE)));
-            bot->SetGlyph(realSlot, glyph, true);
-            chosen.insert(glyph);
+            // A major glyph in a minor slot (or the other way round) or a glyph listed twice is a config error (the
+            // startup check logs it): the slot gets a random glyph of its type instead.
+            if ((!gs || gp->TypeFlags == gs->TypeFlags) && !chosen.count(glyph))
+            {
+                applyGlyph(realSlot, glyph);
+                chosen.insert(glyph);
+                continue;
+            }
         }
-        else
+        // Random glyph of the slot's type.
+        if (!gs)
+            continue;
+
+        loadGlyphs();
+        std::vector<uint32> ids;
+        for (std::list<uint32>::iterator i = glyphs.begin(); i != glyphs.end(); ++i)
         {
-            uint32 slot = bot->GetGlyphSlot(realSlot);
-            GlyphSlotEntry const* gs = sGlyphSlotStore.LookupEntry(slot);
-            if (!gs)
+            uint32 id = *i;
+            GlyphPropertiesEntry const* gp = sGlyphPropertiesStore.LookupEntry(id);
+            if (!gp || gp->TypeFlags != gs->TypeFlags)
                 continue;
 
-            std::vector<uint32> ids;
-            for (std::list<uint32>::iterator i = glyphs.begin(); i != glyphs.end(); ++i)
-            {
-                uint32 id = *i;
-                GlyphPropertiesEntry const* gp = sGlyphPropertiesStore.LookupEntry(id);
-                if (!gp || gp->TypeFlags != gs->TypeFlags)
-                    continue;
+            ids.push_back(id);
+        }
 
-                ids.push_back(id);
-            }
+        for (int attempts = 0; attempts < 15 && !ids.empty(); ++attempts)
+        {
+            uint32 index = urand(0, ids.size() - 1);
+            if (index >= ids.size())
+                continue;
 
-            //int maxCount = urand(0, 3); //not used, line marked for removal.
-            //int count = 0; //not used, line marked for removal.
-            //bool found = false; //not used, line marked for removal.
-            for (int attempts = 0; attempts < 15; ++attempts)
-            {
-                uint32 index = urand(0, ids.size() - 1);
-                if (index >= ids.size())
-                    continue;
+            uint32 id = ids[index];
+            if (chosen.find(id) != chosen.end())
+                continue;
 
-                uint32 id = ids[index];
-                if (chosen.find(id) != chosen.end())
-                    continue;
-
-                chosen.insert(id);
-                GlyphPropertiesEntry const* glyphEntry = sGlyphPropertiesStore.LookupEntry(id);
-                bot->CastSpell(bot, glyphEntry->SpellId,
-                               TriggerCastFlags(TRIGGERED_FULL_MASK &
-                                                ~(TRIGGERED_IGNORE_SHAPESHIFT | TRIGGERED_IGNORE_CASTER_AURASTATE)));
-
-                bot->SetGlyph(realSlot, id, true);
-                //found = true; //not used, line marked for removal.
-                break;
-            }
+            chosen.insert(id);
+            applyGlyph(realSlot, id);
+            break;
         }
     }
     bot->SendTalentsInfoData(false);

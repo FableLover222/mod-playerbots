@@ -298,7 +298,7 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
     calculator.SetOverflowPenalty(false);
 
     // Apply PvP weights if the bot is specced for PvP
-    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot);
     if (isPvp)
         calculator.SetPvpSpec(true);
 

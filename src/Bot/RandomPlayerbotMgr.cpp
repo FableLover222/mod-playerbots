@@ -2651,6 +2651,15 @@ bool RandomPlayerbotMgr::IsSpecPvp(uint32 bot, uint8 cls)
     return !name.empty() && name.find("pvp") != std::string::npos;
 }
 
+bool RandomPlayerbotMgr::IsSpecPvp(Player* bot)
+{
+    if (!bot)
+        return false;
+    if (PlayerbotFactory::ActivePvpSpecPremade(bot) >= 0)
+        return true;
+    return IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+}
+
 uint32 RandomPlayerbotMgr::GetEventValue(uint32 bot, std::string const& event)
 {
     if (CachedEvent* e = FindEvent(bot, event))

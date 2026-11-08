@@ -45,7 +45,9 @@ void AutoMaintenanceOnLevelupAction::AutoPickTalents()
         return;
 
     PlayerbotFactory factory(bot, bot->GetLevel());
-    factory.InitTalentsTree(true, true, isRandomBot);
+    // PvP talent group active (dual-spec PvP loadout): level it with its PvP premade, not the PvE template.
+    if (!PlayerbotFactory::RefillPvpSpecTalents(bot))
+        factory.InitTalentsTree(true, true, isRandomBot);
     factory.InitPetTalents();
 }
 
