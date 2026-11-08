@@ -142,6 +142,17 @@ std::unordered_set<std::string> const& PostV22Triggers()
         "warlock fear melee",
         "warlock kite melee",
         "warlock melee pressure",
+        // caster comp fixes (5v5 telemetry)
+        "pvp cure poison",
+        "pvp cyclone",
+        "pvp healer enemy too close",
+        "pvp healer purge",
+        "pvp mana tide",
+        "pvp melee closing",
+        "pvp party member cure poison",
+        "pvp shaman focused",
+        "pvp shaman focused swiftness",
+        "pvp shaman self earth shield",
     };
     return names;
 }
@@ -217,6 +228,18 @@ std::unordered_set<std::string> const& PostV22Actions()
         "viper sting on healer",
         "warlock kite",
         "wing clip on melee",
+        // caster comp fixes (5v5 telemetry)
+        "cyclone on pvp target",
+        "death coil on closing melee",
+        "earthbind totem on closing melee",
+        "entangling roots on closing melee",
+        "frost nova on closing melee",
+        "frost shock on closing melee",
+        "hammer of justice on closing melee",
+        "howl of terror on closing melee",
+        "psychic horror on closing melee",
+        "psychic scream on closing melee",
+        "typhoon on closing melee",
     };
     return names;
 }

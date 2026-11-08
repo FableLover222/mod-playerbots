@@ -9,6 +9,7 @@
 
 #include "GenericSpellActions.h"
 #include "Playerbots.h"
+#include "PvpPeel.h"
 #include "SharedDefines.h"
 #include "TotemsShamanStrategy.h"
 
@@ -757,6 +758,24 @@ public:
     std::string const getName() override { return "frost shock on pvp melee"; }
     Unit* GetTarget() override;
     bool isUseful() override;
+};
+
+// PvP: Earthbind Totem under the enemy melee running at the shaman (PvpPeel.h, 15 yd, not slowed yet), so it is
+// slowed before it connects. Keeps an Earthbind already out and a Tremor Totem (same earth slot).
+class CastEarthbindTotemOnClosingMeleeAction : public CastPeelOnClosingMeleeAction
+{
+public:
+    CastEarthbindTotemOnClosingMeleeAction(PlayerbotAI* botAI)
+        : CastPeelOnClosingMeleeAction(botAI, "earthbind totem on closing melee", "earthbind totem",
+                                       ai::pvp::PEEL_CLOSING_RANGE, false)
+    {
+    }
+
+    bool isUseful() override
+    {
+        return !AI_VALUE2(bool, "has totem", "earthbind totem") && !AI_VALUE2(bool, "has totem", "tremor totem") &&
+               CastPeelOnClosingMeleeAction::isUseful();
+    }
 };
 
 #endif

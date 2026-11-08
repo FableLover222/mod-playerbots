@@ -94,6 +94,12 @@ void DruidCureStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("party member cure poison",
                         { NextAction("abolish poison on party", 51.0f) }));
 
+    // PvP (not legacy): the node above only cleanses a poison that takes control; every other poison waits here,
+    // below the Balance nukes (5.3 / 5.4) for Balance and below the medium-health heals (20.x) for Restoration.
+    float const pvpCurePriority = AiFactory::GetPlayerSpecTab(botAI->GetBot()) == DRUID_TAB_BALANCE ? 5.0f : 12.0f;
+    triggers.push_back(new TriggerNode("pvp party member cure poison",
+                                       { NextAction("abolish poison on party", pvpCurePriority) }));
+
     triggers.push_back(
         new TriggerNode("party member remove curse",
                         { NextAction("remove curse on party", 57.0f) }));

@@ -24,6 +24,7 @@
 #include "Position.h"
 #include "PositionValue.h"
 #include "PvpMovement.h"
+#include "PvpPeel.h"
 #include "Random.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
@@ -2967,12 +2968,12 @@ bool PvpCasterKiteAction::isUseful()
     if (bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || bot->IsNonMeleeSpellCast(false))
         return false;
 
-    return ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true) != nullptr;
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
 }
 
 bool PvpCasterKiteAction::Execute(Event /*event*/)
 {
-    Unit* melee = ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true);
+    Unit* melee = ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE);
     if (!melee)
         return false;
 

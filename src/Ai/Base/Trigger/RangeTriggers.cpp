@@ -7,11 +7,28 @@
 #include "RangeTriggers.h"
 #include "MoveSplineInit.h"
 #include "PlayerbotAIConfig.h"
+#include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
 
 bool EnemyTooCloseForSpellTrigger::IsActive()
+{
+    if (!botAI->IsLegacyPvp() && PlayerbotAI::IsHeal(bot) && ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    return TooClose();
+}
+
+bool PvpHealerEnemyTooCloseTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !PlayerbotAI::IsHeal(bot) || !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    return TooClose();
+}
+
+bool EnemyTooCloseForSpellTrigger::TooClose()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
     return target && (target->GetVictim() != bot || target->isFrozen() || target->HasRootAura()) &&

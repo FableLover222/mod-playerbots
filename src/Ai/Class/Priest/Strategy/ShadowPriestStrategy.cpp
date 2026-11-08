@@ -70,6 +70,8 @@ void ShadowPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // PvP only: Psychic Horror the melee beating on the priest; Dispersion when stunned/feared and hurt.
     triggers.push_back(new TriggerNode("pvp psychic horror", { NextAction("psychic horror on melee", ACTION_HIGH + 6) }));
+    // Caster comp fixes: Psychic Horror on the melee running at the priest (Scream first once it is inside 7 yd).
+    triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("psychic horror on closing melee", 40.5f) }));
     triggers.push_back(new TriggerNode("pvp dispersion controlled", { NextAction("dispersion", ACTION_EMERGENCY - 5) }));
 }
 

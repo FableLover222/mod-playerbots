@@ -172,6 +172,9 @@ class PurgeTrigger : public TargetAuraDispelTrigger
 {
 public:
     PurgeTrigger(PlayerbotAI* botAI) : TargetAuraDispelTrigger(botAI, "purge", DISPEL_MAGIC) {}
+
+    // PvP (not legacy): healers leave purging to "pvp healer purge"; others purge only a PVP_PURGE_BUFFS buff.
+    bool IsActive() override;
 };
 
 class CleanseSpiritPoisonTrigger : public NeedCureTrigger
@@ -508,7 +511,8 @@ class PvpPurgeTrigger : public Trigger
 public:
     PvpPurgeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp purge") {}
 
-    bool IsActive() override { return FindPvpPurgeTarget(botAI) != nullptr; }
+    // Not for healers (not legacy): "pvp healer purge" purges below the heals instead.
+    bool IsActive() override;
 };
 
 class PvpFrostShockTrigger : public Trigger
@@ -570,5 +574,60 @@ public:
 
     bool IsActive() override;
 };
+
+// ---- Caster comp fixes (5v5 telemetry: Resto 2.5 heals vs 6.7 Purges per match, Mana Tide 0.08 per match) ------
+// Every trigger below is PvP only and stands down for legacy bots.
+
+// A PVP_PURGE_BUFFS buff on `unit` (Magic).
+bool HasPvpPurgeBuff(PlayerbotAI* botAI, Unit* unit);
+
+// Healer shaman focused by the enemy (an enemy player aims at it) and below 60%: heal / shield itself first.
+bool IsPvpShamanSelfPreservation(PlayerbotAI* botAI);
+
+// Healer: "pvp purge" below the medium-health heals, held while a group member in range is below 60%.
+class PvpHealerPurgeTrigger : public Trigger
+{
+public:
+    PvpHealerPurgeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp healer purge") {}
+
+    bool IsActive() override;
+};
+
+// Healer focused and below 60% (IsPvpShamanSelfPreservation) -> Nature's Swiftness.
+class PvpShamanFocusedTrigger : public Trigger
+{
+public:
+    PvpShamanFocusedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shaman focused") {}
+
+    bool IsActive() override { return IsPvpShamanSelfPreservation(botAI); }
+};
+
+// ... and Nature's Swiftness up -> the instant Healing Wave on the shaman itself.
+class PvpShamanFocusedSwiftnessTrigger : public Trigger
+{
+public:
+    PvpShamanFocusedSwiftnessTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shaman focused swiftness") {}
+
+    bool IsActive() override;
+};
+
+// ... and no own Earth Shield on the shaman -> Earth Shield on itself (Water Shield and "pvp earth shield" wait).
+class PvpShamanSelfEarthShieldTrigger : public Trigger
+{
+public:
+    PvpShamanSelfEarthShieldTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp shaman self earth shield") {}
+
+    bool IsActive() override;
+};
+
+// Healer below 50% mana in a fight, Mana Tide ready and not out ("medium mana" waits for 40%).
+class PvpManaTideTrigger : public Trigger
+{
+public:
+    PvpManaTideTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp mana tide") {}
+
+    bool IsActive() override;
+};
+// ---- end caster comp fixes ------------------------------------------------------------------------------------------
 
 #endif

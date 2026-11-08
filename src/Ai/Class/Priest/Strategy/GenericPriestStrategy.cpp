@@ -35,6 +35,9 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("low mana", { NextAction("hymn of hope", ACTION_HIGH) }));
     triggers.push_back(new TriggerNode("enemy too close for spell",
                                        { NextAction("flee", ACTION_MOVE + 9) }));
+    // PvP healer (not legacy): the node above stands down; flee below the critical / low heals.
+    triggers.push_back(
+        new TriggerNode("pvp healer enemy too close", { NextAction("flee", ACTION_MEDIUM_HEAL + 0.5f) }));
     triggers.push_back(new TriggerNode("often", { NextAction("apply oil", 1.0f) }));
     triggers.push_back(new TriggerNode("being attacked",
         { NextAction("power word: shield", ACTION_HIGH + 1) }));
@@ -44,6 +47,8 @@ void GenericPriestStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Fear Ward against fear classes, Mass Dispel on Divine Shield / Ice Block, Dispel Magic on high-value enemy
     // buffs (shields, HoTs, Power Infusion, Hand of Freedom/Protection, ...).
     triggers.push_back(new TriggerNode("pvp psychic scream", { NextAction("psychic scream peel", ACTION_CRITICAL_HEAL + 8) }));
+    // Caster comp fixes: Psychic Scream on the melee running at the priest once it is inside 7 yd, before it connects.
+    triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("psychic scream on closing melee", 41.0f) }));
     // Round 3: 42, above the friendly dispels (40 / 41) and every heal: at ACTION_MEDIUM_HEAL + 5 it lost each Divine
     // Shield of the v24 bench to Abolish Disease / Dispel Magic / shields and was never cast. The finder already
     // yields to a teammate below 40%.

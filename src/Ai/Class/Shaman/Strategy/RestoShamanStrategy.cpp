@@ -53,6 +53,8 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     // Range/Mana Triggers
     triggers.push_back(new TriggerNode("enemy too close for spell", { NextAction("flee", ACTION_MOVE + 9) }));
+    // PvP healer (not legacy): the node above stands down; flee below the critical / low heals, above the medium ones.
+    triggers.push_back(new TriggerNode("pvp healer enemy too close", { NextAction("flee", 16.5f) }));
     triggers.push_back(new TriggerNode("party member to heal out of spell range", { NextAction("reach party member to heal", ACTION_CRITICAL_HEAL + 1) }));
     triggers.push_back(new TriggerNode("water shield", { NextAction("water shield", 19.5f) }));
 
@@ -63,6 +65,19 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 17.5f) }));
     // PvP round 2: Earthbind Totem under a melee on the shaman (Frost Shock stays for the next one).
     triggers.push_back(new TriggerNode("pvp earthbind totem", { NextAction("earthbind totem", 18.0f) }));
+
+    // Caster comp fixes (5v5 telemetry: 2.5 heals vs 6.7 Purges per match, first bot dead at a median 17 s).
+    // Purge below the medium-health heals (the generic "purge" / "pvp purge" at 50 / 51 stand down for healers).
+    triggers.push_back(new TriggerNode("pvp healer purge", { NextAction("purge on pvp target", 13.5f) }));
+    // Peel the melee running at the shaman before it connects: Earthbind under it, else Frost Shock.
+    triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("earthbind totem on closing melee", 41.0f),
+                                                              NextAction("frost shock on closing melee", 40.5f) }));
+    // Focused and below 60%: Nature's Swiftness + Healing Wave on itself, then its own Earth Shield.
+    triggers.push_back(new TriggerNode("pvp shaman focused swiftness", { NextAction("healing wave", 34.5f) }));
+    triggers.push_back(new TriggerNode("pvp shaman focused", { NextAction("nature's swiftness", 34.0f) }));
+    triggers.push_back(new TriggerNode("pvp shaman self earth shield", { NextAction("earth shield", 33.0f) }));
+    // Mana Tide from 50% mana ("medium mana" waits for 40%), above the low-health heals.
+    triggers.push_back(new TriggerNode("pvp mana tide", { NextAction("mana tide totem", 22.0f) }));
 }
 
 void ShamanHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)

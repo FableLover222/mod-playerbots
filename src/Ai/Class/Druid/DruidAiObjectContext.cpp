@@ -99,6 +99,8 @@ public:
         creators["mark of the wild on party"] = &DruidTriggerFactoryInternal::mark_of_the_wild_on_party;
         creators["cure poison"] = &DruidTriggerFactoryInternal::cure_poison;
         creators["party member cure poison"] = &DruidTriggerFactoryInternal::party_member_cure_poison;
+        creators["pvp cure poison"] = &DruidTriggerFactoryInternal::pvp_cure_poison;
+        creators["pvp party member cure poison"] = &DruidTriggerFactoryInternal::pvp_party_member_cure_poison;
         creators["entangling roots"] = &DruidTriggerFactoryInternal::entangling_roots;
         creators["entangling roots kite"] = &DruidTriggerFactoryInternal::entangling_roots_kite;
         creators["hibernate"] = &DruidTriggerFactoryInternal::hibernate;
@@ -138,6 +140,7 @@ public:
         creators["pvp lifebloom"] = &DruidTriggerFactoryInternal::pvp_lifebloom;
         creators["pvp barkskin"] = &DruidTriggerFactoryInternal::pvp_barkskin;
         creators["pvp roots melee"] = &DruidTriggerFactoryInternal::pvp_roots_melee;
+        creators["pvp cyclone"] = &DruidTriggerFactoryInternal::pvp_cyclone;
 
         // ---- Feral PvP round 2 ----
         creators["pvp pounce"] = &DruidTriggerFactoryInternal::pvp_pounce;
@@ -168,8 +171,22 @@ private:
     static Trigger* rake(PlayerbotAI* botAI) { return new RakeTrigger(botAI); }
     static Trigger* mark_of_the_wild(PlayerbotAI* botAI) { return new MarkOfTheWildTrigger(botAI); }
     static Trigger* mark_of_the_wild_on_party(PlayerbotAI* botAI) { return new MarkOfTheWildOnPartyTrigger(botAI); }
-    static Trigger* cure_poison(PlayerbotAI* botAI) { return new CurePoisonTrigger(botAI); }
-    static Trigger* party_member_cure_poison(PlayerbotAI* botAI) { return new PartyMemberCurePoisonTrigger(botAI); }
+    static Trigger* cure_poison(PlayerbotAI* botAI)
+    {
+        return new AbolishPoisonAwareTrigger<CurePoisonTrigger, false>(botAI);
+    }
+    static Trigger* pvp_cure_poison(PlayerbotAI* botAI)
+    {
+        return new AbolishPoisonAwareTrigger<CurePoisonTrigger, true>(botAI);
+    }
+    static Trigger* party_member_cure_poison(PlayerbotAI* botAI)
+    {
+        return new AbolishPoisonAwareTrigger<PartyMemberCurePoisonTrigger, false>(botAI);
+    }
+    static Trigger* pvp_party_member_cure_poison(PlayerbotAI* botAI)
+    {
+        return new AbolishPoisonAwareTrigger<PartyMemberCurePoisonTrigger, true>(botAI);
+    }
     static Trigger* entangling_roots(PlayerbotAI* botAI) { return new EntanglingRootsTrigger(botAI); }
     static Trigger* entangling_roots_kite(PlayerbotAI* botAI) { return new EntanglingRootsKiteTrigger(botAI); }
     static Trigger* hibernate(PlayerbotAI* botAI) { return new HibernateTrigger(botAI); }
@@ -200,6 +217,7 @@ private:
     static Trigger* pvp_lifebloom(PlayerbotAI* botAI) { return new PvpLifebloomTrigger(botAI); }
     static Trigger* pvp_barkskin(PlayerbotAI* botAI) { return new PvpBarkskinTrigger(botAI); }
     static Trigger* pvp_roots_melee(PlayerbotAI* botAI) { return new PvpRootMeleeTrigger(botAI); }
+    static Trigger* pvp_cyclone(PlayerbotAI* botAI) { return new PvpCycloneTrigger(botAI); }
     static Trigger* rejuvenation_blanket(PlayerbotAI* botAI)
     {
         return new BlanketHotTrigger(botAI, "rejuvenation blanket", "rejuvenation");
@@ -278,6 +296,7 @@ public:
         creators["lifebloom on main tank"] = &DruidAiObjectContextInternal::lifebloom_on_main_tank;
         creators["lifebloom on pvp focus"] = &DruidAiObjectContextInternal::lifebloom_on_pvp_focus;
         creators["entangling roots on pvp melee"] = &DruidAiObjectContextInternal::entangling_roots_on_pvp_melee;
+        creators["cyclone on pvp target"] = &DruidAiObjectContextInternal::cyclone_on_pvp_target;
         creators["powershift cat"] = &DruidAiObjectContextInternal::powershift_cat;
         creators["cure poison"] = &DruidAiObjectContextInternal::cure_poison;
         creators["cure poison on party"] = &DruidAiObjectContextInternal::cure_poison_on_party;
@@ -381,6 +400,7 @@ private:
     static Action* thorns_on_main_tank(PlayerbotAI* botAI) { return new CastThornsOnMainTankAction(botAI); }
     static Action* lifebloom_on_main_tank(PlayerbotAI* botAI) { return new CastLifebloomOnMainTankAction(botAI); }
     static Action* lifebloom_on_pvp_focus(PlayerbotAI* botAI) { return new CastLifebloomOnPvpFocusAction(botAI); }
+    static Action* cyclone_on_pvp_target(PlayerbotAI* botAI) { return new CastCycloneOnPvpTargetAction(botAI); }
     static Action* entangling_roots_on_pvp_melee(PlayerbotAI* botAI)
     {
         return new CastEntanglingRootsOnPvpMeleeAction(botAI);

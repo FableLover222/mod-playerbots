@@ -643,6 +643,10 @@ Unit* FindPvpEarthShieldTarget(PlayerbotAI* botAI)
         return nullptr;
 
     Unit* holder = FindEarthShieldHolder(botAI, EARTH_SHIELD_RANGE);
+    // Focused and low: the shaman keeps its own Earth Shield until it is out of danger.
+    if (holder == bot && IsPvpShamanSelfPreservation(botAI))
+        return nullptr;
+
     if (!holder || holder == bot)
         return desired;
 
@@ -726,6 +730,10 @@ bool PvpGroundingTotemTrigger::IsActive()
 
             if (!IsGroupMemberNear(bot, spell->m_targets.GetUnitTarget(), GROUNDING_PROTECT_RANGE))
                 continue;
+
+            // Focused and low: any magic cast at the shaman itself (an instant cast cannot be seen coming).
+            if (spell->m_targets.GetUnitTarget() == bot && IsPvpShamanSelfPreservation(botAI))
+                return true;
 
             if (ai::pvp::IsLossOfControlSpell(spell->m_spellInfo) || spell->GetCastTime() >= GROUNDING_NUKE_CAST_MS)
                 return true;
@@ -829,6 +837,10 @@ bool WaterShieldTrigger::IsActive()
     if (!BuffTrigger::IsActive())
         return false;
 
+    // Focused and low the shaman shields itself with Earth Shield (one elemental shield per target): no loop back.
+    if (ai::pvp::IsInPvpCombat(bot) && botAI->GetAura("earth shield", bot, true))
+        return false;
+
     if (!ai::pvp::IsInPvpCombat(bot) || AI_VALUE2(uint8, "mana", "self target") < sPlayerbotAIConfig.LowMana)
         return true;
 
@@ -838,3 +850,92 @@ bool WaterShieldTrigger::IsActive()
 
     return true;
 }
+
+// ---- Caster comp fixes (5v5 telemetry: Resto 2.5 heals vs 6.7 Purges per match, Mana Tide 0.08 per match) ------
+
+namespace
+{
+constexpr float SELF_PRESERVATION_HEALTH = 60.0f;
+constexpr uint8 PVP_MANA_TIDE_MANA = 50;
+}  // namespace
+
+bool HasPvpPurgeBuff(PlayerbotAI* botAI, Unit* unit)
+{
+    if (!unit)
+        return false;
+
+    for (char const* buff : PVP_PURGE_BUFFS)
+    {
+        Aura* aura = botAI->GetAura(buff, unit);
+        if (aura && aura->GetSpellInfo()->Dispel == DISPEL_MAGIC)
+            return true;
+    }
+
+    return false;
+}
+
+bool IsPvpShamanSelfPreservation(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !PlayerbotAI::IsHeal(bot) || bot->GetHealthPct() >= SELF_PRESERVATION_HEALTH ||
+        !ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    return ai::pvp::CountPlayerMeleeOn(bot) > 0 || ai::pvp::CountEnemiesTargeting(bot, bot, enemies) > 0;
+}
+
+bool PurgeTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return TargetAuraDispelTrigger::IsActive();
+
+    // Healers: ACTION_DISPEL (50) sat above every heal; "pvp healer purge" purges below the medium heals instead.
+    if (PlayerbotAI::IsHeal(bot))
+        return false;
+
+    return TargetAuraDispelTrigger::IsActive() && HasPvpPurgeBuff(botAI, GetTarget());
+}
+
+bool PvpPurgeTrigger::IsActive()
+{
+    if (!botAI->IsLegacyPvp() && PlayerbotAI::IsHeal(bot))
+        return false;
+
+    return FindPvpPurgeTarget(botAI) != nullptr;
+}
+
+bool PvpHealerPurgeTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !PlayerbotAI::IsHeal(bot) || !ai::pvp::IsInPvpCombat(bot))
+        return false;
+
+    // The cure hold: a group member in range below 60% gets the global cooldown (the bot cannot be in a magic
+    // control and cast anyway, so passing itself only leaves the health check).
+    if (ai::pvp::ShouldHoldCure(bot, bot, DISPEL_MAGIC))
+        return false;
+
+    return FindPvpPurgeTarget(botAI) != nullptr;
+}
+
+bool PvpShamanFocusedSwiftnessTrigger::IsActive()
+{
+    return IsPvpShamanSelfPreservation(botAI) && botAI->HasAura("nature's swiftness", bot);
+}
+
+bool PvpShamanSelfEarthShieldTrigger::IsActive()
+{
+    return IsPvpShamanSelfPreservation(botAI) && IsSpellReady(botAI, "earth shield") &&
+           !botAI->GetAura("earth shield", bot, true);
+}
+
+bool PvpManaTideTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !PlayerbotAI::IsHeal(bot) || !ai::pvp::IsInPvpCombat(bot) || !bot->IsInCombat() ||
+        bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    return AI_VALUE2(uint8, "mana", "self target") < PVP_MANA_TIDE_MANA && IsSpellReady(botAI, "mana tide totem") &&
+           !AI_VALUE2(bool, "has totem", "mana tide totem");
+}
+// ---- end caster comp fixes ------------------------------------------------------------------------------------------

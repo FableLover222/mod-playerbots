@@ -52,6 +52,7 @@
 #include "PetsAction.h"
 #include "PositionAction.h"
 #include "PullActions.h"
+#include "PvpPeel.h"
 #include "RandomBotUpdateAction.h"
 #include "ReachTargetActions.h"
 #include "ReleaseSpiritAction.h"
@@ -155,6 +156,15 @@ public:
         creators["set behind"] = &ActionContext::set_behind;
         creators["pvp rear orbit"] = &ActionContext::pvp_rear_orbit;
         creators["pvp caster kite"] = &ActionContext::pvp_caster_kite;
+        creators["howl of terror on closing melee"] = &ActionContext::howl_of_terror_on_closing_melee;
+        creators["death coil on closing melee"] = &ActionContext::death_coil_on_closing_melee;
+        creators["psychic scream on closing melee"] = &ActionContext::psychic_scream_on_closing_melee;
+        creators["psychic horror on closing melee"] = &ActionContext::psychic_horror_on_closing_melee;
+        creators["typhoon on closing melee"] = &ActionContext::typhoon_on_closing_melee;
+        creators["entangling roots on closing melee"] = &ActionContext::entangling_roots_on_closing_melee;
+        creators["frost shock on closing melee"] = &ActionContext::frost_shock_on_closing_melee;
+        creators["frost nova on closing melee"] = &ActionContext::frost_nova_on_closing_melee;
+        creators["hammer of justice on closing melee"] = &ActionContext::hammer_of_justice_on_closing_melee;
         creators["attack duel opponent"] = &ActionContext::attack_duel_opponent;
         creators["drop target"] = &ActionContext::drop_target;
         creators["attack enemy totem"] = &ActionContext::attack_enemy_totem;
@@ -382,6 +392,49 @@ private:
     static Action* set_behind(PlayerbotAI* botAI) { return new SetBehindTargetAction(botAI); }
     static Action* pvp_rear_orbit(PlayerbotAI* botAI) { return new PvpRearOrbitAction(botAI); }
     static Action* pvp_caster_kite(PlayerbotAI* botAI) { return new PvpCasterKiteAction(botAI); }
+    // PvP peels on the enemy melee closing on the bot (PvpPeel.h): spell, radius around the bot (0: on the melee),
+    // breakable (fear: not on our burst target), backup for (only while that spell is on cooldown).
+    static Action* howl_of_terror_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "howl of terror on closing melee", "howl of terror", 9.0f, true);
+    }
+    static Action* death_coil_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "death coil on closing melee", "death coil", 0.0f, false,
+                                                "howl of terror");
+    }
+    static Action* psychic_scream_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "psychic scream on closing melee", "psychic scream", 7.0f,
+                                                true);
+    }
+    static Action* psychic_horror_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "psychic horror on closing melee", "psychic horror", 0.0f,
+                                                false);
+    }
+    static Action* typhoon_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "typhoon on closing melee", "typhoon", 12.0f, false, "", true);
+    }
+    static Action* entangling_roots_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "entangling roots on closing melee", "entangling roots", 0.0f,
+                                                false);
+    }
+    static Action* frost_shock_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "frost shock on closing melee", "frost shock", 0.0f, false);
+    }
+    static Action* frost_nova_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "frost nova on closing melee", "frost nova", 9.0f, false);
+    }
+    static Action* hammer_of_justice_on_closing_melee(PlayerbotAI* botAI)
+    {
+        return new CastPeelOnClosingMeleeAction(botAI, "hammer of justice on closing melee", "hammer of justice", 0.0f,
+                                                false);
+    }
     static Action* say(PlayerbotAI* botAI) { return new SayAction(botAI); }
     static Action* reveal_gathering_item(PlayerbotAI* botAI) { return new RevealGatheringItemAction(botAI); }
     static Action* outfit(PlayerbotAI* botAI) { return new OutfitAction(botAI); }

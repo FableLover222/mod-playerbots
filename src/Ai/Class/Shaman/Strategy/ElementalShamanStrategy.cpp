@@ -104,4 +104,7 @@ void ElementalShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("pvp frost shock", { NextAction("frost shock on pvp melee", 20.0f) }));
     // PvP round 2: Earthbind Totem under a melee on the shaman (Frost Shock stays for the next one).
     triggers.push_back(new TriggerNode("pvp earthbind totem", { NextAction("earthbind totem", 20.5f) }));
+    // Caster comp fixes: peel the melee running at the shaman before it connects (Earthbind under it, or Frost Shock).
+    triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("earthbind totem on closing melee", 41.0f),
+                                                              NextAction("frost shock on closing melee", 40.5f) }));
 }

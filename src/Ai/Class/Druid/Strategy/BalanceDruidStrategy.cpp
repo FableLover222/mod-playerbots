@@ -200,4 +200,13 @@ void BalanceDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Utility/Defensive
     triggers.push_back(new TriggerNode("medium mana", { NextAction("innervate", 29.0f) }));
     triggers.push_back(new TriggerNode("enemy too close for spell", { NextAction("flee", 39.0f) }));
+
+    // Caster comp fixes: peel the melee running at the druid before it connects. Typhoon never fired: its only node
+    // ("enemy within melee", aoe strategy) needs the kill target in melee and faced. Typhoon once the melee is inside
+    // 12 yd (the bot turns to it), Entangling Roots on it from 15 yd.
+    triggers.push_back(new TriggerNode("pvp melee closing", { NextAction("typhoon on closing melee", 41.0f),
+                                                              NextAction("entangling roots on closing melee",
+                                                                         40.5f) }));
+    // Cyclone the off-target melee on a teammate, else the unfocused enemy healer: above the eclipse nukes (20).
+    triggers.push_back(new TriggerNode("pvp cyclone", { NextAction("cyclone on pvp target", 22.0f) }));
 }

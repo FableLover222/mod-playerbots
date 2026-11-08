@@ -330,3 +330,5 @@ bool CastBarkskinAction::isUseful()
 }
 
 Unit* CastEntanglingRootsOnPvpMeleeAction::GetTarget() { return FindDruidPvpRootTarget(botAI); }
+
+Unit* CastCycloneOnPvpTargetAction::GetTarget() { return FindPvpCycloneTarget(botAI); }

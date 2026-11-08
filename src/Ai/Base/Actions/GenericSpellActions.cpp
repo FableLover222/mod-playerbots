@@ -734,6 +734,10 @@ bool CastDebuffSpellAction::isUseful()
     if (!target || !target->IsAlive() || !target->IsInWorld())
         return false;
 
+    // PvP: no lifetime gate on players (see DebuffTrigger::IsActive).
+    if (target->IsPlayer() && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        return CastAuraSpellAction::isUseful();
+
     return CastAuraSpellAction::isUseful() &&
            (target->GetHealth() / AI_VALUE(float, "estimated group dps")) >= needLifeTime;
 }

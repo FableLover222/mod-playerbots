@@ -19,6 +19,7 @@
 #include "NewRpgStrategy.h"
 #include "NewRpgTriggers.h"
 #include "PullTriggers.h"
+#include "PvpPeel.h"
 #include "PvpTriggers.h"
 #include "RangeTriggers.h"
 #include "RpgTriggers.h"
@@ -152,6 +153,8 @@ public:
         creators["not behind target"] = &TriggerContext::not_behind_target;
         creators["pvp rear orbit"] = &TriggerContext::pvp_rear_orbit;
         creators["pvp caster kite"] = &TriggerContext::pvp_caster_kite;
+        creators["pvp melee closing"] = &TriggerContext::pvp_melee_closing;
+        creators["pvp healer enemy too close"] = &TriggerContext::pvp_healer_enemy_too_close;
         creators["not facing target"] = &TriggerContext::not_facing_target;
         creators["far from master"] = &TriggerContext::far_from_master;
         creators["far from loot target"] = &TriggerContext::far_from_loot_target;
@@ -312,6 +315,8 @@ private:
     static Trigger* not_behind_target(PlayerbotAI* botAI) { return new IsNotBehindTargetTrigger(botAI); }
     static Trigger* pvp_rear_orbit(PlayerbotAI* botAI) { return new PvpRearOrbitTrigger(botAI); }
     static Trigger* pvp_caster_kite(PlayerbotAI* botAI) { return new PvpCasterKiteTrigger(botAI); }
+    static Trigger* pvp_melee_closing(PlayerbotAI* botAI) { return new PvpMeleeClosingTrigger(botAI); }
+    static Trigger* pvp_healer_enemy_too_close(PlayerbotAI* botAI) { return new PvpHealerEnemyTooCloseTrigger(botAI); }
     static Trigger* not_facing_target(PlayerbotAI* botAI) { return new IsNotFacingTargetTrigger(botAI); }
     static Trigger* no_drink(PlayerbotAI* botAI) { return new NoDrinkTrigger(botAI); }
     static Trigger* no_food(PlayerbotAI* botAI) { return new NoFoodTrigger(botAI); }

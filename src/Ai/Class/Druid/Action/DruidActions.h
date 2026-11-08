@@ -293,6 +293,17 @@ public:
     Unit* GetTarget() override;
 };
 
+// PvP: Cyclone on FindPvpCycloneTarget (the stock "cyclone on cc" only takes the RTI cc mark).
+class CastCycloneOnPvpTargetAction : public CastSpellAction
+{
+public:
+    CastCycloneOnPvpTargetAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "cyclone") {}
+
+    std::string const getName() override { return "cyclone on pvp target"; }
+    Unit* GetTarget() override;
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+};
+
 class CastInnervateAction : public CastSpellAction
 {
 public:

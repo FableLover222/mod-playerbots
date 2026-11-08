@@ -6,6 +6,7 @@
 
 #include "GenericTriggers.h"
 #include "PvpMovement.h"
+#include "PvpPeel.h"
 #include "PvpUtils.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
@@ -233,6 +234,11 @@ bool DebuffTrigger::IsActive()
     Unit* target = GetTarget();
     if (!target || !target->IsAlive() || !target->IsInWorld())
         return false;
+
+    // PvP: "estimated group dps" puts a player at 1-2 s of life, so the 8 s gate kept every DoT (SW:P, VT, DP,
+    // Moonfire, Insect Swarm) off players. Players are not burst down like trash: no lifetime gate on them.
+    if (target->IsPlayer() && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        return BuffTrigger::IsActive();
 
     return BuffTrigger::IsActive() &&
            (target->GetHealth() / AI_VALUE(float, "estimated group dps")) >= needLifeTime;
@@ -536,7 +542,8 @@ bool PvpCasterKiteTrigger::IsActive()
         bot->HasRootAura() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return false;
 
-    return ai::pvp::FindEnemyPlayerOnBot(bot, ai::pvp::CASTER_KITE_RANGE, true) != nullptr;
+    // A rooted / snared / controlled melee, or a full-speed one right after our own slow / root (PvpPeel.h).
+    return ai::pvp::FindCasterKiteMelee(botAI, ai::pvp::CASTER_KITE_RANGE) != nullptr;
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

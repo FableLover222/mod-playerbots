@@ -126,6 +126,9 @@ void HealPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // PvP round 2: Hammer of Justice on the melee beating a hurt member in range (critical heals at 30+ go first).
     triggers.push_back(new TriggerNode("pvp hammer of justice peel",
                                        { NextAction("hammer of justice on pvp peel", ACTION_MEDIUM_HEAL + 9) }));
+    // Caster comp fixes: Hammer of Justice on the melee running at the paladin, before it connects.
+    triggers.push_back(
+        new TriggerNode("pvp melee closing", { NextAction("hammer of justice on closing melee", 41.0f) }));
     triggers.push_back(new TriggerNode("beacon of light on pvp partner",
                                        { NextAction("beacon of light on pvp partner", ACTION_MEDIUM_HEAL + 8) }));
     triggers.push_back(new TriggerNode("sacred shield on pvp target",

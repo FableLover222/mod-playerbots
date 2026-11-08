@@ -27,6 +27,7 @@ constexpr float PSYCHIC_SCREAM_SINGLE_HEALTH = 80.0f;
 constexpr float PSYCHIC_HORROR_RANGE = 8.0f;
 constexpr float PSYCHIC_HORROR_HEALTH = 70.0f;
 constexpr float DISPERSION_CONTROLLED_HEALTH = 60.0f;
+constexpr uint8 OFFENSIVE_DISPEL_MIN_MANA = 20;          // a damage priest keeps the mana for its DoTs / Mind Blast
 
 // Alive enemy players auto-attacking `unit`.
 uint8 CountPlayerAttackers(Unit* unit)
@@ -174,7 +175,17 @@ bool PvpFearWardTrigger::IsActive()
                            }) != nullptr;
 }
 
-bool PvpOffensiveDispelTrigger::IsActive() { return FindPvpOffensiveDispelTarget(botAI) != nullptr; }
+bool PvpOffensiveDispelTrigger::IsActive()
+{
+    // Caster comp fixes: Dispel Magic on enemies was the shadow priest's most cast spell. Gated like the shaman's Purge
+    // for a damage priest: held while a group member in range is below 60% and below 20% mana.
+    if (!botAI->IsLegacyPvp() && !PlayerbotAI::IsHeal(bot) &&
+        (ai::pvp::ShouldHoldCure(bot, bot, DISPEL_MAGIC) ||
+         AI_VALUE2(uint8, "mana", "self target") < OFFENSIVE_DISPEL_MIN_MANA))
+        return false;
+
+    return FindPvpOffensiveDispelTarget(botAI) != nullptr;
+}
 
 bool PvpMassDispelImmunityTrigger::IsActive() { return FindPvpMassDispelTarget(botAI) != nullptr; }
 

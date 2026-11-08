@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 #include "RtiTriggers.h"
 #include "SharedDefines.h"
 #include "Trigger.h"
@@ -557,5 +558,52 @@ public:
     bool IsActive() override;
 };
 // ---- end Feral PvP round 2 ------------------------------------------------------------------------------------------
+
+// Balance in PvP (not legacy): Cyclone on the enemy melee beating one of our members while we burst someone else,
+// else on the enemy healer nobody on our side aims at (DR / immunity aware, never our burst target).
+Unit* FindPvpCycloneTarget(PlayerbotAI* botAI);
+
+class PvpCycloneTrigger : public Trigger
+{
+public:
+    PvpCycloneTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp cyclone") {}
+
+    bool IsActive() override { return FindPvpCycloneTarget(botAI) != nullptr; }
+};
+
+// ---- Caster comp fixes (5v5 telemetry: Balance cast 3.25 Abolish Poison vs ~1.1 Wrath + Starfire per match) ------
+// "cure poison" / "party member cure poison" (Abolish Poison), split by priority in PvP:
+//  - `PvpLowPriority` false (the registered "cure poison" / "party member cure poison", ACTION_DISPEL-level nodes):
+//    outside PvP the plain cure; in PvP only a poison that takes control (Wyvern Sting, ...) - instant cleanse.
+//  - `PvpLowPriority` true ("pvp cure poison" / "pvp party member cure poison", below the Balance nukes / the heals):
+//    every other poison, held per ai::pvp::ShouldHoldCure (member below 60%, or a melee reapplying it).
+// Both stand down while Abolish Poison already ticks on the target (it removes a poison every 2 s for 8 s).
+template <class CureTrigger, bool PvpLowPriority>
+class AbolishPoisonAwareTrigger : public ai::pvp::PvpHeldCure<CureTrigger>
+{
+public:
+    explicit AbolishPoisonAwareTrigger(PlayerbotAI* botAI) : ai::pvp::PvpHeldCure<CureTrigger>(botAI) {}
+
+    bool IsActive() override
+    {
+        if (this->botAI->IsLegacyPvp())  // A/B bench: v22 had the plain cure only
+            return !PvpLowPriority && CureTrigger::IsActive();
+
+        Unit* target = this->GetTarget();
+        if (!target || this->botAI->HasAura("abolish poison", target))
+            return false;
+
+        if (!ai::pvp::IsInPvpCombat(this->bot))
+            return !PvpLowPriority && CureTrigger::IsActive();
+
+        bool const control =
+            ai::pvp::HasDispellableControl(target, SpellInfo::GetDispelMask(DispelType(this->dispelType)));
+        if (control == PvpLowPriority)
+            return false;
+
+        return ai::pvp::PvpHeldCure<CureTrigger>::IsActive();
+    }
+};
+// ---- end caster comp fixes ------------------------------------------------------------------------------------------
 
 #endif

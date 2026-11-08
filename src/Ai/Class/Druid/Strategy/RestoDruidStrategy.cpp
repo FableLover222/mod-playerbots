@@ -83,6 +83,8 @@ void RestoDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("enemy too close for spell",
                                        { NextAction("flee", 39.0f) }));
+    // PvP healer (not legacy): the node above stands down; flee below the critical / low heals (21.x).
+    triggers.push_back(new TriggerNode("pvp healer enemy too close", { NextAction("flee", 20.7f) }));
 
     // PvP only (FindPvpLifebloomTarget checks ai::pvp::IsInPvpCombat): rolling Lifebloom on whoever the enemy
     // focuses, below the medium-health heals (20.x) and above the almost-full top-ups (10.x).

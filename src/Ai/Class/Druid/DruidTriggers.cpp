@@ -9,9 +9,11 @@
 #include "DynamicObject.h"
 #include "Player.h"
 #include "Playerbots.h"
+#include "PvpPeel.h"
 #include "PvpUtils.h"
 #include "ServerFacade.h"
 #include "TargetValue.h"
+#include <algorithm>
 
 bool MarkOfTheWildTrigger::IsActive()
 {
@@ -319,3 +321,63 @@ bool PvpFaerieFireStealtherTrigger::IsActive()
     return IsFeralSpellReady(botAI, "faerie fire (feral)");
 }
 // ---- end Feral PvP round 2 ------------------------------------------------------------------------------------------
+
+// ---- Caster comp fixes (5v5 telemetry: Cyclone never cast; its only node is the RTI-mark "cyclone" trigger) ------
+
+namespace
+{
+constexpr float PVP_CYCLONE_RANGE = 20.0f;
+}  // namespace
+
+Unit* FindPvpCycloneTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || AiFactory::GetPlayerSpecTab(bot) != DRUID_TAB_BALANCE ||
+        !botAI->HasSpell("cyclone") || ai::pvp::CountPlayerMeleeOn(bot) > 0)
+        return nullptr;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "cyclone")->Get();
+    if (!spellId || bot->HasSpellCooldown(spellId))
+        return nullptr;
+
+    Unit* killTarget = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    std::vector<Player*> const members = ai::pvp::GroupMembersInRange(bot, ai::pvp::CURE_HOLD_RANGE, true);
+
+    auto cycloneable = [botAI, bot, killTarget](Player* enemy)
+    {
+        return enemy != killTarget && !ai::pvp::IsHardControlled(enemy) && !ai::pvp::IsStealthed(enemy) &&
+               !ai::pvp::HasTeamBreakableControl(bot, enemy) && !ai::pvp::IsTeamBurstTarget(bot, enemy) &&
+               ai::pvp::CanPeelWith(botAI, enemy, "cyclone");
+    };
+
+    // First the off-target melee: an enemy melee player beating on one of our members while we burst someone else.
+    Player* target = ai::pvp::FindEnemyPlayerInRange(
+        bot, enemies, PVP_CYCLONE_RANGE,
+        [&](Player* enemy)
+        {
+            Unit* victim = enemy->GetVictim();
+            if (!victim || !PlayerbotAI::IsMelee(enemy, true) ||
+                std::find(members.begin(), members.end(), victim) == members.end())
+                return false;
+
+            return cycloneable(enemy);
+        });
+    if (target)
+        return target;
+
+    // Then the enemy healer nobody on our side is aiming at (a 6 s heal break).
+    return ai::pvp::FindEnemyPlayerInRange(bot, enemies, PVP_CYCLONE_RANGE,
+                                           [&](Player* enemy)
+                                           {
+                                               if (!PlayerbotAI::IsHeal(enemy, true))
+                                                   return false;
+
+                                               for (Player* member : members)
+                                                   if (ai::pvp::IsTargeting(member, enemy))
+                                                       return false;
+
+                                               return cycloneable(enemy);
+                                           });
+}
+// ---- end caster comp fixes ------------------------------------------------------------------------------------------

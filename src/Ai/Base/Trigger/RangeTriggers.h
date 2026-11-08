@@ -15,7 +15,27 @@ class PlayerbotAI;
 class EnemyTooCloseForSpellTrigger : public Trigger
 {
 public:
-    EnemyTooCloseForSpellTrigger(PlayerbotAI* botAI) : Trigger(botAI, "enemy too close for spell") {}
+    EnemyTooCloseForSpellTrigger(PlayerbotAI* botAI, std::string const name = "enemy too close for spell")
+        : Trigger(botAI, name)
+    {
+    }
+
+    // PvP (not legacy): stands down for healers, "pvp healer enemy too close" takes over below the heals.
+    bool IsActive() override;
+
+protected:
+    bool TooClose();
+};
+
+// PvP healers: "enemy too close for spell" -> flee sat at 39, above every heal (resto shaman: 2.5 heals, 6.7 purges,
+// a flee per melee swing in the 5v5 telemetry). Same check, PvP healers only, hung below the critical / low heals.
+class PvpHealerEnemyTooCloseTrigger : public EnemyTooCloseForSpellTrigger
+{
+public:
+    PvpHealerEnemyTooCloseTrigger(PlayerbotAI* botAI)
+        : EnemyTooCloseForSpellTrigger(botAI, "pvp healer enemy too close")
+    {
+    }
 
     bool IsActive() override;
 };
