@@ -109,6 +109,10 @@ public:
         creators["pvp intimidating shout peel"] = &WarriorTriggerFactoryInternal::pvp_intimidating_shout_peel;
         creators["pvp piercing howl"] = &WarriorTriggerFactoryInternal::pvp_piercing_howl;
         creators["pvp spell reflection"] = &WarriorTriggerFactoryInternal::pvp_spell_reflection;
+        creators["pvp rend"] = &WarriorTriggerFactoryInternal::pvp_rend;
+        creators["pvp overpower"] = &WarriorTriggerFactoryInternal::pvp_overpower;
+        creators["pvp retaliation"] = &WarriorTriggerFactoryInternal::pvp_retaliation;
+        creators["pvp berserker rage"] = &WarriorTriggerFactoryInternal::pvp_berserker_rage;
     }
 
 private:
@@ -189,6 +193,10 @@ private:
     }
     static Trigger* pvp_piercing_howl(PlayerbotAI* botAI) { return new PvpPiercingHowlTrigger(botAI); }
     static Trigger* pvp_spell_reflection(PlayerbotAI* botAI) { return new PvpSpellReflectionTrigger(botAI); }
+    static Trigger* pvp_rend(PlayerbotAI* botAI) { return new PvpRendTrigger(botAI); }
+    static Trigger* pvp_overpower(PlayerbotAI* botAI) { return new PvpOverpowerTrigger(botAI); }
+    static Trigger* pvp_retaliation(PlayerbotAI* botAI) { return new PvpRetaliationTrigger(botAI); }
+    static Trigger* pvp_berserker_rage(PlayerbotAI* botAI) { return new PvpBerserkerRageTrigger(botAI); }
 };
 
 class WarriorAiObjectContextInternal : public NamedObjectContext<Action>
@@ -267,6 +275,7 @@ public:
         creators["pvp disarm"] = &WarriorAiObjectContextInternal::pvp_disarm;
         creators["intimidating shout on peel"] = &WarriorAiObjectContextInternal::intimidating_shout_on_peel;
         creators["pvp piercing howl"] = &WarriorAiObjectContextInternal::pvp_piercing_howl;
+        creators["pvp rend"] = &WarriorAiObjectContextInternal::pvp_rend;
     }
 
 private:
@@ -348,6 +357,7 @@ private:
     static Action* pvp_disarm(PlayerbotAI* botAI) { return new CastPvpDisarmAction(botAI); }
     static Action* intimidating_shout_on_peel(PlayerbotAI* botAI) { return new CastIntimidatingShoutPeelAction(botAI); }
     static Action* pvp_piercing_howl(PlayerbotAI* botAI) { return new CastPvpPiercingHowlAction(botAI); }
+    static Action* pvp_rend(PlayerbotAI* botAI) { return new CastPvpRendAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> WarriorAiObjectContext::sharedStrategyContexts;

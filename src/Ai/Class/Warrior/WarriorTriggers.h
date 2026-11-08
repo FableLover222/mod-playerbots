@@ -169,6 +169,57 @@ public:
     bool IsActive() override;
 };
 
+// ---- Arms PvP round 4 (Warcraft Tavern guide + bench telemetry). Every trigger below is false outside PvP combat
+// and for a legacy-PvP bench bot (PlayerbotAI::IsLegacyPvp), and false whenever its action cannot succeed (spell
+// unknown, cooldown, rage, stance, range), so a failing action never holds a high-relevance slot. ----
+
+// Battle Stance and an enemy player target in melee reach without the bot's Rend: keep the bleed up (Taste for Blood
+// turns a Rend tick into an Overpower window). Skipped in the execute range, where Execute is the better GCD.
+class PvpRendTrigger : public Trigger
+{
+public:
+    PvpRendTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp rend") {}
+
+    bool IsActive() override;
+};
+
+// Overpower castable on the current target right now (dodge or Taste for Blood window, Battle Stance, rage).
+class PvpOverpowerTrigger : public Trigger
+{
+public:
+    PvpOverpowerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp overpower") {}
+
+    bool IsActive() override;
+};
+
+// Retaliation (Battle Stance, ready): two or more enemy melee players hitting the bot, or one while it is under 60%.
+bool PvpRetaliationWanted(PlayerbotAI* botAI);
+
+class PvpRetaliationTrigger : public Trigger
+{
+public:
+    PvpRetaliationTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp retaliation") {}
+
+    bool IsActive() override { return PvpRetaliationWanted(botAI); }
+};
+
+// The bot is under fear, sap or incapacitate (Gouge, Repentance...) and every control on it is one Berserker Rage
+// breaks (mechanics read from its immunity effects, as the core's cast check does), so the cast goes through.
+bool PvpBerserkerRageBreaksControl(PlayerbotAI* botAI);
+
+// The above, and Berserker Rage is known and ready: break it.
+class PvpBerserkerRageTrigger : public Trigger
+{
+public:
+    PvpBerserkerRageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp berserker rage") {}
+
+    bool IsActive() override;
+};
+
+// PvP: an enemy player within 30 yd (line of sight) under Divine Shield or Ice Block (or Hand of Protection), when
+// Shattering Throw is ready and affordable and the bot is in Battle Stance; nullptr otherwise.
+Unit* FindPvpShatteringThrowTarget(PlayerbotAI* botAI);
+
 // class SlamTrigger : public HasAuraTrigger
 // {
 // public:

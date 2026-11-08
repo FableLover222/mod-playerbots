@@ -8,6 +8,10 @@
 #include "Playerbots.h"
 #include "PvpUtils.h"
 #include "WarriorPvpHelper.h"
+#include "GenericBuffUtils.h"
+
+#include <algorithm>
+#include <cstdint>
 
 namespace
 {
@@ -64,6 +68,10 @@ bool VigilanceTrigger::IsActive()
 
 bool ShatteringThrowTrigger::IsActive()
 {
+    // PvP: also stance, rage, 30 yd range and line of sight, so a cast that cannot start never holds the slot.
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
+        return FindPvpShatteringThrowTarget(botAI) != nullptr;
+
     if (!bot->HasSpell(SPELL_SHATTERING_THROW) || bot->HasSpellCooldown(SPELL_SHATTERING_THROW))
         return false;
 
@@ -240,23 +248,55 @@ bool PvpInterceptTrigger::IsActive()
     return true;
 }
 
+namespace
+{
+// Hamstring is renewed when the target's longest snare or root ends within this window.
+constexpr int32 HAMSTRING_REFRESH_MS = 2000;
+
+// Milliseconds left on the longest movement slow or root on `unit`: 0 when none, INT32_MAX for one without a timer.
+int32 LongestSnareRemainingMs(Unit* unit)
+{
+    int32 longest = 0;
+    for (AuraType type : { SPELL_AURA_MOD_DECREASE_SPEED, SPELL_AURA_MOD_ROOT })
+    {
+        for (AuraEffect const* effect : unit->GetAuraEffectsByType(type))
+        {
+            if (type == SPELL_AURA_MOD_DECREASE_SPEED && effect->GetAmount() >= 0)
+                continue;
+
+            Aura const* aura = effect->GetBase();
+            int32 const remaining = aura->GetDuration() < 0 ? INT32_MAX : aura->GetDuration();
+            longest = std::max(longest, remaining);
+        }
+    }
+
+    return longest;
+}
+}  // namespace
+
 bool PvpHamstringTrigger::IsActive()
 {
-    if (!ai::pvp::IsInPvpCombat(bot))
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->IsLegacyPvp() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target || !target->IsPlayer() || !target->IsAlive() || !bot->IsWithinMeleeRange(target))
         return false;
 
-    if (target->HasAuraType(SPELL_AURA_MOD_DECREASE_SPEED) || target->HasAuraType(SPELL_AURA_MOD_ROOT) ||
-        target->HasAuraType(SPELL_AURA_MOD_STUN))
+    // Only when the target has no snare (any source) or the longest one is about to run out: telemetry showed ~23
+    // Hamstrings per match. A stunned target is fine (the snare is in place when the stun breaks).
+    if (LongestSnareRemainingMs(target) >= HAMSTRING_REFRESH_MS)
         return false;
 
-    // CanCastSpell skips the power check; Hamstring costs 10 rage.
+    // Battle or Berserker Stance, known, rage (CanCastSpell skips power), and the target not immune to it (Hand of
+    // Freedom, Divine Shield, Bladestorm...): a refused Hamstring is a wasted GCD and keeps the trigger firing.
+    if (!botAI->HasAura("battle stance", bot) && !botAI->HasAura("berserker stance", bot))
+        return false;
+
     uint32 hamstringId = AI_VALUE2(uint32, "spell id", "hamstring");
     SpellInfo const* info = hamstringId ? sSpellMgr->GetSpellInfo(hamstringId) : nullptr;
-    return info && int32(bot->GetPower(POWER_RAGE)) >= info->CalcPowerCost(bot, info->GetSchoolMask());
+    return info && bot->HasSpell(hamstringId) && ai::pvp::HasPowerForSpell(bot, info) &&
+           !target->IsImmunedToSpell(info);
 }
 
 bool PvpDisarmTrigger::IsActive()
@@ -337,7 +377,7 @@ Unit* FindIntimidatingShoutPeelTarget(PlayerbotAI* botAI)
 
 bool PvpPiercingHowlTrigger::IsActive()
 {
-    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->IsLegacyPvp() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
         !ReadyWarriorSpell(botAI, "piercing howl"))
         return false;
 
@@ -347,7 +387,7 @@ bool PvpPiercingHowlTrigger::IsActive()
 
 bool PvpSpellReflectionTrigger::IsActive()
 {
-    if (!ai::pvp::IsInPvpCombat(bot) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->IsLegacyPvp() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
         botAI->HasAura("spell reflection", bot))
         return false;
 
@@ -366,14 +406,189 @@ bool PvpSpellReflectionTrigger::IsActive()
     for (ObjectGuid const& guid : enemies)
     {
         Unit* enemy = botAI->GetUnit(guid);
-        if (!enemy || !enemy->IsAlive())
+        if (!enemy || !enemy->IsAlive() || !enemy->IsHostileTo(bot) || !bot->IsWithinDistInMap(enemy, 30.0f))
             continue;
 
-        Spell* spell = ai::pvp::GetHarmfulCastAt(enemy, bot);
-        if (spell && (spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) &&
-            spell->GetCastTimeRemaining() <= SPELL_REFLECTION_LANDING_MS)
+        // A cast (not a channel, which cannot be reflected once running) aimed at the bot itself (Chaos Bolt,
+        // Polymorph, Fear, Frostbolt, Hex...), that the core would reflect (Spell::m_canReflect), about to land.
+        Spell* spell = enemy->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (!spell || spell->m_targets.GetUnitTarget() != bot || spell->GetCastTimeRemaining() <= 0 ||
+            spell->GetCastTimeRemaining() > SPELL_REFLECTION_LANDING_MS)
+            continue;
+
+        SpellInfo const* info = spell->m_spellInfo;
+        if (info->DmgClass == SPELL_DAMAGE_CLASS_MAGIC && !info->IsPositive() &&
+            !info->HasAttribute(SPELL_ATTR0_IS_ABILITY) && !info->HasAttribute(SPELL_ATTR1_NO_REFLECTION) &&
+            !info->HasAttribute(SPELL_ATTR0_NO_IMMUNITIES) && !info->IsPassive())
             return true;
     }
 
     return false;
+}
+
+// ---- Arms PvP round 4 (Warcraft Tavern guide + bench telemetry) -----------------------------------------------------
+
+namespace
+{
+constexpr float EXECUTE_RANGE_PCT = 20.0f;
+constexpr float RETALIATION_SOLO_HEALTH = 60.0f;
+constexpr float SHATTERING_THROW_RANGE = 30.0f;
+
+// Known, off spell and category cooldown, affordable; nullptr otherwise. Stance is not checked.
+SpellInfo const* ReadyPvpSpell(PlayerbotAI* botAI, std::string const& name)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", name)->Get();
+    if (!spellId || !bot->HasSpell(spellId) || ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+        return nullptr;
+
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    return ai::pvp::HasPowerForSpell(bot, info) ? info : nullptr;
+}
+
+bool ArmsPvpActive(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    return ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp();
+}
+
+// Current target: a living player in melee reach.
+Unit* MeleePlayerTarget(PlayerbotAI* botAI)
+{
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsPlayer() || !target->IsAlive() || !target->IsInWorld() ||
+        !botAI->GetBot()->IsWithinMeleeRange(target))
+        return nullptr;
+
+    return target;
+}
+}  // namespace
+
+bool PvpRendTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    // Rend: Battle or Defensive Stance (Arms lives in Battle Stance in PvP).
+    if (!botAI->HasAura("battle stance", bot) && !botAI->HasAura("defensive stance", bot))
+        return false;
+
+    Unit* target = MeleePlayerTarget(botAI);
+    if (!target || target->GetHealthPct() < EXECUTE_RANGE_PCT || botAI->GetAura("rend", target, true))
+        return false;
+
+    SpellInfo const* info = ReadyPvpSpell(botAI, "rend");
+    return info && !target->IsImmunedToSpell(info);
+}
+
+bool PvpOverpowerTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !botAI->HasAura("battle stance", bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || !bot->IsWithinMeleeRange(target) || !ReadyPvpSpell(botAI, "overpower"))
+        return false;
+
+    // The core cast check: the dodge / Taste for Blood window (aura state), immunity, line of sight.
+    return botAI->CanCastSpell("overpower", target);
+}
+
+bool PvpRetaliationWanted(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return false;
+
+    // Retaliation: Battle Stance only; not while one is already up.
+    if (!botAI->HasAura("battle stance", bot) || botAI->HasAura("retaliation", bot) ||
+        !ReadyPvpSpell(botAI, "retaliation"))
+        return false;
+
+    uint8 meleePlayers = 0;
+    for (Unit* attacker : bot->getAttackers())
+    {
+        Player* player = attacker ? attacker->ToPlayer() : nullptr;
+        if (!player || !player->IsAlive() || player->GetVictim() != bot || !player->IsHostileTo(bot) ||
+            ai::pvp::IsHardControlled(player) || !PlayerbotAI::IsMelee(player, true) ||
+            !player->IsWithinMeleeRange(bot))
+            continue;
+
+        ++meleePlayers;
+    }
+
+    return meleePlayers >= 2 || (meleePlayers == 1 && bot->GetHealthPct() < RETALIATION_SOLO_HEALTH);
+}
+
+bool PvpBerserkerRageBreaksControl(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", "berserker rage")->Get();
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!info)
+        return false;
+
+    // Spell::CheckCasterAuras: a stunned / confused / feared caster may cast a spell whose immunity covers every
+    // control on it (SPELL_ATTR1_IMMUNITY_PURGES_EFFECT); a fear alone is also fine with ALLOW_WHILE_FLEEING.
+    uint64 mask = 0;
+    if (info->HasAttribute(SPELL_ATTR1_IMMUNITY_PURGES_EFFECT))
+    {
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        {
+            if (info->Effects[i].ApplyAuraName == SPELL_AURA_MECHANIC_IMMUNITY)
+                mask |= 1ULL << uint32(info->Effects[i].MiscValue);
+            else if (info->Effects[i].ApplyAuraName == SPELL_AURA_MECHANIC_IMMUNITY_MASK)
+                mask |= uint64(uint32(info->Effects[i].MiscValue));
+        }
+    }
+
+    bool const fleeingOk = info->HasAttribute(SPELL_ATTR5_ALLOW_WHILE_FLEEING);
+    bool controlled = false;
+    for (AuraType type : { SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_FEAR })
+    {
+        for (AuraEffect const* effect : bot->GetAuraEffectsByType(type))
+        {
+            controlled = true;
+            if (effect->GetSpellInfo()->GetAllEffectsMechanicMask() & mask)
+                continue;
+
+            if (type == SPELL_AURA_MOD_FEAR && fleeingOk)
+                continue;
+
+            return false;  // a control Berserker Rage does not break: the cast would fail
+        }
+    }
+
+    return controlled;
+}
+
+bool PvpBerserkerRageTrigger::IsActive()
+{
+    if (!ArmsPvpActive(botAI) || botAI->HasAura("berserker rage", bot))
+        return false;
+
+    // No rage cost; known and off cooldown. ReadyPvpSpell checks no control state.
+    return ReadyPvpSpell(botAI, "berserker rage") && PvpBerserkerRageBreaksControl(botAI);
+}
+
+Unit* FindPvpShatteringThrowTarget(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ArmsPvpActive(botAI) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !botAI->HasAura("battle stance", bot) || !ReadyPvpSpell(botAI, "shattering throw"))
+        return nullptr;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Unit* enemy = botAI->GetUnit(guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsHostileTo(bot) ||
+            !bot->IsWithinDistInMap(enemy, SHATTERING_THROW_RANGE) || !HasShatterableImmunity(enemy) ||
+            !bot->IsWithinLOSInMap(enemy))
+            continue;
+
+        return enemy;
+    }
+
+    return nullptr;
 }

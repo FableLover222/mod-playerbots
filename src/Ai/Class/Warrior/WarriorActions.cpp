@@ -54,6 +54,12 @@ bool CastBerserkerRageAction::isPossible()
 
 bool CastBerserkerRageAction::isUseful()
 {
+    // PvP: exactly the controls Berserker Rage breaks (fear, sap, incapacitate such as Gouge or Repentance); a sleep
+    // (Wyvern Sting) is not one of them, so the cast would fail every tick.
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
+        return PvpBerserkerRageBreaksControl(botAI) && !botAI->HasAura("berserker rage", bot) &&
+               CastSpellAction::isUseful();
+
     return (bot->HasAuraType(SPELL_AURA_MOD_FEAR) ||
            bot->HasAuraWithMechanic(1 << MECHANIC_SLEEP) ||
            bot->HasAuraWithMechanic(1 << MECHANIC_SAPPED))
@@ -134,8 +140,20 @@ Unit* CastVigilanceAction::GetTarget()
     return vigilanceTarget;
 }
 
+bool CastSlamAction::isUseful()
+{
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp() && !botAI->HasAura("slam!", bot))
+        return false;
+
+    return CastMeleeSpellAction::isUseful();
+}
+
 bool CastRetaliationAction::isUseful()
 {
+    // PvP: enemy melee players on the bot (PvpRetaliationWanted), not the creature-oriented "attackers" count.
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
+        return PvpRetaliationWanted(botAI);
+
     if (!bot->HasSpell(SPELL_RETALIATION) || bot->HasSpellCooldown(SPELL_RETALIATION) ||
         bot->HasAura(SPELL_RETALIATION))
     {
@@ -182,6 +200,9 @@ bool CastRetaliationAction::isUseful()
 
 Unit* CastShatteringThrowAction::GetTarget()
 {
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
+        return FindPvpShatteringThrowTarget(botAI);
+
     GuidVector enemies = AI_VALUE(GuidVector, "possible targets");
 
     for (ObjectGuid const& guid : enemies)
@@ -211,6 +232,9 @@ bool CastShatteringThrowAction::Execute(Event /*event*/)
 
 bool CastShatteringThrowAction::isUseful()
 {
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
+        return FindPvpShatteringThrowTarget(botAI) != nullptr;
+
     if (!bot->HasSpell(SPELL_SHATTERING_THROW) || bot->HasSpellCooldown(SPELL_SHATTERING_THROW))
         return false;
 

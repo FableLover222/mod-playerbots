@@ -78,7 +78,14 @@ MELEE_ACTION(CastExecuteAction, "execute");
 REACH_ACTION(CastInterceptAction, "intercept", 8.0f);
 ENEMY_HEALER_ACTION(CastInterceptOnEnemyHealerAction, "intercept");
 SNARE_ACTION(CastInterceptOnSnareTargetAction, "intercept");
-MELEE_ACTION(CastSlamAction, "slam");
+// PvP: never hard-cast Slam (1.5 s cast, Warcraft Tavern Arms guide); an instant Bloodsurge Slam ("slam!") is fine.
+class CastSlamAction : public CastMeleeSpellAction
+{
+public:
+    CastSlamAction(PlayerbotAI* botAI) : CastMeleeSpellAction(botAI, "slam") {}
+
+    bool isUseful() override;
+};
 class CastBerserkerRageAction : public CastSpellAction
 {
 public:
@@ -259,6 +266,17 @@ public:
     std::string const getName() override { return "pvp piercing howl"; }
     std::string const GetTargetName() override { return "self target"; }
     ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
+};
+
+// ---- Arms PvP round 4 ----
+
+// Rend on the current target without the group-DPS life-time estimate (meaningless on a player being healed).
+class CastPvpRendAction : public CastDebuffSpellAction
+{
+public:
+    CastPvpRendAction(PlayerbotAI* botAI) : CastDebuffSpellAction(botAI, "rend", true, 0.0f) { range = ATTACK_DISTANCE; }
+
+    std::string const getName() override { return "pvp rend"; }
 };
 
 #endif

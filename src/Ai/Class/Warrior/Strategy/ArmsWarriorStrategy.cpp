@@ -275,7 +275,18 @@ void ArmsWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // of players around us, reflect a spell about to land when a shield is equipped.
     triggers.push_back(new TriggerNode("pvp intimidating shout peel",
                                        { NextAction("intimidating shout on peel", ACTION_INTERRUPT + 3) }));
-    triggers.push_back(new TriggerNode("pvp piercing howl", { NextAction("pvp piercing howl", ACTION_HIGH + 8.6f) }));
+    // Low priority (round 4): a pack slow after the kill-target GCDs (Mortal Strike is ACTION_HIGH + 3).
+    triggers.push_back(new TriggerNode("pvp piercing howl", { NextAction("pvp piercing howl", ACTION_HIGH + 1) }));
     triggers.push_back(
         new TriggerNode("pvp spell reflection", { NextAction("spell reflection", ACTION_EMERGENCY + 2) }));
+
+    // PvP round 4 (Warcraft Tavern Arms guide + bench telemetry; triggers are false for legacy-PvP bench bots and
+    // whenever the action cannot go through). Slam is never hard-cast in PvP (CastSlamAction). Opener / upkeep:
+    // Hamstring (ACTION_HIGH + 8.5, only without a snare or with one about to end) > Rend > Overpower > Execute >
+    // Mortal Strike. Rend's own stock trigger needs an 8 s life-time estimate, which a healed player rarely meets.
+    triggers.push_back(new TriggerNode("pvp rend", { NextAction("pvp rend", ACTION_HIGH + 7.5f) }));
+    triggers.push_back(new TriggerNode("pvp overpower", { NextAction("overpower", ACTION_HIGH + 7) }));
+    triggers.push_back(new TriggerNode("pvp retaliation", { NextAction("retaliation", ACTION_EMERGENCY + 1) }));
+    // Fear, sap or incapacitate: Berserker Rage breaks it (the generic "fear sleep sap" node misses incapacitates).
+    triggers.push_back(new TriggerNode("pvp berserker rage", { NextAction("berserker rage", ACTION_EMERGENCY + 3) }));
 }
