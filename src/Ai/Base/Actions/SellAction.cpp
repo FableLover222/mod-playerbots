@@ -91,9 +91,64 @@ public:
     }
 };
 
+// "s vendor" typed/clicked by a real player: deep clean (owner 2026-11-09) - sell nearly everything in the bags
+// (gear that is not an upgrade, food, drinks, cloth, ore, herbs, recipes...), keeping only what the bot really
+// uses: upgrades, ammo, keys, profession tools, quest items, class reagents (2 stacks via Sell), unsellables.
+class SellDeepCleanVisitor : public SellItemsVisitor
+{
+public:
+    SellDeepCleanVisitor(SellAction* action, AiObjectContext* con) : SellItemsVisitor(action), context(con) {}
+
+    bool Visit(Item* item) override
+    {
+        ItemTemplate const* proto = item->GetTemplate();
+        if (!proto || proto->SellPrice == 0)
+            return true;  // vendor would refuse it anyway (hearthstone, tokens, most quest items)
+        switch (proto->Class)
+        {
+            case ITEM_CLASS_QUEST:
+            case ITEM_CLASS_KEY:
+            case ITEM_CLASS_PROJECTILE:
+            case ITEM_CLASS_QUIVER:
+            case ITEM_CLASS_CONTAINER:
+                return true;
+            default:
+                break;
+        }
+        if (proto->Class == ITEM_CLASS_WEAPON &&
+            (proto->SubClass == ITEM_SUBCLASS_WEAPON_MISC || proto->SubClass == ITEM_SUBCLASS_WEAPON_FISHING_POLE ||
+             proto->TotemCategory != 0))
+            return true;  // profession tools
+        if (proto->Class == ITEM_CLASS_MISC && proto->TotemCategory != 0)
+            return true;  // shaman totems, mining pick etc.
+
+        ItemUsage usage = context->GetValue<ItemUsage>("item usage", item->GetEntry())->Get();
+        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_QUEST ||
+            usage == ITEM_USAGE_AMMO)
+            return true;
+
+        return SellItemsVisitor::Visit(item);
+    }
+
+private:
+    AiObjectContext* context;
+};
+
 bool SellAction::Execute(Event event)
 {
     std::string const text = event.getParam();
+
+    if (text == "vendor" && sPlayerbotAIConfig.SellDeepCleanOnCommand)
+    {
+        Player* owner = event.getOwner();
+        if (owner && !GET_PLAYERBOT_AI(owner))  // a real player asked, not the bot's own rpg routine
+        {
+            SellDeepCleanVisitor visitor(this, context);
+            IterateItems(&visitor);
+            botAI->ConsolidateItems();
+            return true;
+        }
+    }
     if (text == "gray" || text == "*")
     {
         SellQualityItemsVisitor visitor(this, ITEM_QUALITY_POOR, false);

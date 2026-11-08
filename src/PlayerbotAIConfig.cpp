@@ -753,6 +753,7 @@ bool PlayerbotAIConfig::Initialize()
     TwoRoundsGearInit = sConfigMgr->GetOption<bool>("Playerbots.TwoRoundsGearInit", false);
     SyncQuestWithPlayer = sConfigMgr->GetOption<bool>("Playerbots.SyncQuestWithPlayer", true);
     TellQuestProgress = sConfigMgr->GetOption<bool>("Playerbots.TellQuestProgress", true);
+    SellDeepCleanOnCommand = sConfigMgr->GetOption<bool>("Playerbots.SellDeepCleanOnCommand", true);
     SyncQuestForPlayer = sConfigMgr->GetOption<bool>("Playerbots.SyncQuestForPlayer", false);
     DropObsoleteQuests = sConfigMgr->GetOption<bool>("Playerbots.DropObsoleteQuests", true);
     AllowLearnTrainerSpells = sConfigMgr->GetOption<bool>("Playerbots.AllowLearnTrainerSpells", true);

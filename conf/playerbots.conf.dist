@@ -470,6 +470,11 @@ Playerbots.SyncQuestWithPlayer = 1
 # "Quest completed" messages are always sent.
 Playerbots.TellQuestProgress = 1
 
+# "s vendor" sent by a real player (e.g. the MultiBot sell button) sells nearly everything in the bot's bags,
+# keeping only upgrades, ammo, keys, profession tools, quest items and 2 stacks of class reagents (1 = on).
+# The bots' own automatic vendor visits are unchanged.
+Playerbots.SellDeepCleanOnCommand = 1
+
 # Bots will auto-complete quests for the player when handing in bots' quests
 # Default: 0 (disabled)
 Playerbots.SyncQuestForPlayer = 0

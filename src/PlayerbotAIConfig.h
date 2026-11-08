@@ -385,6 +385,7 @@ public:
     bool TwoRoundsGearInit;
     bool SyncQuestWithPlayer;
     bool TellQuestProgress;  // whisper "mob 3/10 [quest]" progress to the master
+    bool SellDeepCleanOnCommand;  // "s vendor" from a real player sells nearly everything in the bags
     bool SyncQuestForPlayer;
     bool DropObsoleteQuests;
     bool AllowLearnTrainerSpells;
