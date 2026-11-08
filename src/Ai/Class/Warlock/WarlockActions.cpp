@@ -102,7 +102,7 @@ bool WarlockKiteAction::Execute(Event /*event*/)
     // Angled, validated step preferring a line-of-sight break; the old straight step only outside arenas (it knows
     // nothing about the healer's range).
     nextStepMs = getMSTime() + ai::pvp::KITE_STEP_INTERVAL_MS;
-    if (PvpRetreatStep(melee, WARLOCK_KITE_STEP, true, nullptr))
+    if (PvpRetreatStep(melee, WARLOCK_KITE_STEP, true, AI_VALUE(Unit*, "current target")))  // keeps LoS to our target
         return true;
 
     return !bot->InArena() && MoveAway(melee, WARLOCK_KITE_STEP);

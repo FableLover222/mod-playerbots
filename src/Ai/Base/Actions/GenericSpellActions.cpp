@@ -50,6 +50,24 @@ namespace
                                                   context->GetValue<GuidVector>("nearest enemy players")->Get());
     }
 
+    // PvP (live 2026-11-08: Chain Lightning broke the party mage's Polymorph): no chain / area damage that can reach
+    // an enemy held in our side's breakable control or fear. Fails isPossible only, so the engine takes the next
+    // (single-target) action in the same tick; see PvpCastGate.h.
+    bool BreaksPvpTeamControl(PlayerbotAI* botAI, std::string const& spell, Unit* spellTarget)
+    {
+        Player* bot = botAI->GetBot();
+        if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+            return false;
+
+        AiObjectContext* context = botAI->GetAiObjectContext();
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(context->GetValue<uint32>("spell id", spell)->Get());
+        if (!info)
+            return false;
+
+        return ai::pvp::castgate::BreaksTeamControl(bot, spellTarget, info,
+                                                    context->GetValue<GuidVector>("possible targets")->Get());
+    }
+
     std::unordered_set<uint32> const& GetMixedTriggerTrinketSpellIds()
     {
         static std::unordered_set<uint32> const mixedTriggerSpellIds = []()
@@ -255,6 +273,9 @@ bool CastSpellAction::isPossible()
     // Spell* currentSpell = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL); //not used, line marked for removal.
     Unit* spellTarget = GetTarget();
     if (!botAI->CanCastSpell(spell, spellTarget))
+        return false;
+
+    if (BreaksPvpTeamControl(botAI, spell, spellTarget))
         return false;
 
     return !IsLostPvpCastBar(botAI, spell, spellTarget);

@@ -2979,7 +2979,8 @@ bool PvpCasterKiteAction::Execute(Event /*event*/)
     // Healers: longer gaps, so heals still finish between steps.
     nextStepMs = getMSTime() +
                  (PlayerbotAI::IsHeal(bot) ? ai::pvp::HEALER_KITE_INTERVAL_MS : ai::pvp::CASTER_KITE_INTERVAL_MS);
-    return PvpRetreatStep(melee, ai::pvp::CASTER_KITE_STEP, true, nullptr);
+    // Keep line of sight to our own kill target (a LoS-breaking step must not lose it).
+    return PvpRetreatStep(melee, ai::pvp::CASTER_KITE_STEP, true, AI_VALUE(Unit*, "current target"));
 }
 
 bool MoveOutOfCollisionAction::Execute(Event /*event*/)

@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_PVPCASTGATE_H
 #define PLAYERBOTS_PVPCASTGATE_H
 
+#include "ObjectGuid.h"
+
 class Player;
 class SpellInfo;
 class Unit;
@@ -28,6 +30,21 @@ bool BlockedByReflectOrGrounding(Player* bot, Unit* target, SpellInfo const* inf
 bool TakeControlAbandon(Player* bot);
 // The drop budget of the current 10 s window is spent (cast bars are then no longer held back for incoming CC).
 bool ControlAbandonExhausted(Player* bot);
+
+// Local fix (2026-11-08, live: a shaman's Chain Lightning broke the party mage's Polymorph on another enemy).
+// The harmful `info` cast at `target` can hit an enemy (from `enemies`, the bot's visible-target list) that our side
+// holds in a damage-breakable control or a fear (HasTeamBreakableControl; under 1 s left is ignored):
+//  - chain / bounce effects (Chain Lightning, Multi-Shot, Cleave...): a CC'd enemy within the jump radius of the chain
+//    source, followed through up to (jump targets - 1) hops over the visible enemies for far-bouncing spells;
+//  - area / cone / persistent-area effects, including the spells they trigger (Blizzard, Hellfire, Mind Sear...):
+//    a CC'd enemy inside the effect radius around the caster or the target (cones: in front of the caster);
+//  - a small explicit list for scripted or self-aura AoE (Seed of Corruption, Explosive Trap, Starfall, Fan of Knives,
+//    Whirlwind, Bladestorm, Sweeping Strikes, Blade Flurry, Volley, Cleave);
+//  - with Sweeping Strikes / Blade Flurry up, any multi-target melee attack while a CC'd enemy is within 8 yd.
+// Exception: the bot is being killed (under 35% health, attacked) and every visible enemy is CC'd or immune.
+// A refusal only fails isPossible, so the engine falls through to the next (single-target) action in the same tick;
+// it lasts no longer than the control itself (no streak state needed).
+bool BreaksTeamControl(Player* bot, Unit* target, SpellInfo const* info, GuidVector const& enemies);
 }  // namespace ai::pvp::castgate
 
 #endif

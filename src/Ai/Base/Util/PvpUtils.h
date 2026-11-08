@@ -248,7 +248,9 @@ inline Unit* FindEnemyPlayerOnBot(Player* bot, float range, bool impairedOnly = 
         if (distance > closestDistance)
             continue;
 
-        if (impairedOnly && !IsMovementImpaired(attacker))
+        // Kiting only gains on a melee: an enemy caster that is merely slowed and auto-attacks without meleeing
+        // (bots call Attack(target, false)) is not a reason to step away and stop casting.
+        if (impairedOnly && (!IsMovementImpaired(attacker) || !attacker->HasUnitState(UNIT_STATE_MELEE_ATTACKING)))
             continue;
 
         closest = attacker;
