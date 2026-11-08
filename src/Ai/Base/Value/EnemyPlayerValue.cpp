@@ -9,6 +9,7 @@
 #include "Playerbots.h"
 #include "PvpUtils.h"
 #include "PvpValues.h"
+#include "SafeHub.h"
 #include "ServerFacade.h"
 #include "Vehicle.h"
 
@@ -71,6 +72,20 @@ Unit* EnemyPlayerValue::Calculate()
         return true;
     };
 
+    // Local change (owner request 2026-11-08): open-world PvP never picks a player standing in a safe hub (resting,
+    // sanctuary, or a guard / flight master / innkeeper / spirit healer nearby; see SafeHub.h) unless he is attacking
+    // the bot or its group. Battlegrounds, arenas and duels keep the stock behaviour.
+    // Also vetoed (hook, mod-bot-tactics): the player a war-band this bot belonged to has just finished hunting.
+    bool const worldPvp = !bot->InBattleground() && !bot->InArena();
+    auto const sheltered = [&](Unit* unit)
+    {
+        Player* player = worldPvp ? unit->ToPlayer() : nullptr;
+        if (!player || (bot->duel && bot->duel->Opponent == player))
+            return false;
+        return (ai::pvp::safehub::IsInSafeHub(player, bot) || ai::pvp::safehub::TargetVetoed(bot, player)) &&
+               !ai::pvp::safehub::IsAttackingBotOrGroup(player, bot);
+    };
+
     // 1. Check units we are currently in PvP combat with.
     std::vector<Unit*> targets;
     Unit* pVictim = bot->GetVictim();
@@ -81,7 +96,7 @@ Unit* EnemyPlayerValue::Calculate()
             continue;
         if (pTarget == pVictim || !pTarget->IsPlayer() ||
             !(bot->InBattleground() ? bot->CanSeeOrDetect(pTarget) : pTarget->CanSeeOrDetect(bot)) ||
-            !bot->IsWithinDist(pTarget, VISIBILITY_DISTANCE_NORMAL))
+            !bot->IsWithinDist(pTarget, VISIBILITY_DISTANCE_NORMAL) || sheltered(pTarget))
             continue;
 
         if ((bot->GetTeamId() == TEAM_HORDE && pTarget->HasAura(23333)) ||
@@ -117,7 +132,7 @@ Unit* EnemyPlayerValue::Calculate()
         if (!pTarget)
             continue;
 
-        if (pTarget == pVictim)
+        if (pTarget == pVictim || sheltered(pTarget))
             continue;
 
         if (bot->GetTeamId() == TEAM_HORDE)

@@ -41,6 +41,7 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
+#include "PvpCastGate.h"
 #include "PvpUtils.h"
 #include "RBAC.h"
 #include "RaceMgr.h"
@@ -96,7 +97,7 @@ bool ShouldAbandonPvpCast(PlayerbotAI* botAI, Spell* spell)
     if (!info || spell->GetCastTimeRemaining() <= 0)
         return false;
 
-    if (ai::pvp::IsWastedIntoReflect(bot, spell->m_targets.GetUnitTarget(), info))
+    if (ai::pvp::castgate::BlockedByReflectOrGrounding(bot, spell->m_targets.GetUnitTarget(), info))
         return true;
 
     // Only in the last half second before the control lands (a partner may still interrupt it) and with the global
@@ -104,9 +105,10 @@ bool ShouldAbandonPvpCast(PlayerbotAI* botAI, Spell* spell)
     constexpr int32 ABANDON_BEFORE_CONTROL_MS = 500;
     GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
     int32 const landing = ai::pvp::ControlCastLandingMs(bot, enemies);
+    // At most 3 drops per 10 s (a chain-casting enemy cannot keep the bot from ever finishing a cast).
     return landing <= ABANDON_BEFORE_CONTROL_MS &&
            spell->GetCastTimeRemaining() + ai::pvp::CONTROL_LANDING_MARGIN_MS > landing &&
-           !bot->GetGlobalCooldownMgr().HasGlobalCooldown(info);
+           !bot->GetGlobalCooldownMgr().HasGlobalCooldown(info) && ai::pvp::castgate::TakeControlAbandon(bot);
 }
 }
 

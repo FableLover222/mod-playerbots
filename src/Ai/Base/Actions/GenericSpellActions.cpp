@@ -14,6 +14,7 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PvpCastGate.h"
 #include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -40,10 +41,12 @@ namespace
         if (!ai::pvp::HasCastBar(bot, info))
             return false;
 
-        if (ai::pvp::IsWastedIntoReflect(bot, spellTarget, info))
+        // Deadlock breakers (live 2026-11-08: a warlock idled ~15 s under Grounding): see PvpCastGate.h.
+        if (ai::pvp::castgate::BlockedByReflectOrGrounding(bot, spellTarget, info))
             return true;
 
-        return ai::pvp::CastLostToIncomingControl(bot, info,
+        return !ai::pvp::castgate::ControlAbandonExhausted(bot) &&
+               ai::pvp::CastLostToIncomingControl(bot, info,
                                                   context->GetValue<GuidVector>("nearest enemy players")->Get());
     }
 
