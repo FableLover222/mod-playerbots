@@ -65,7 +65,7 @@ bool CastSunderArmorAction::isUseful()
 {
     // PvP: 15 rage for an armor debuff on a target that is swapped or healed through; the rage belongs to
     // Mortal Strike / Overpower (an arena group has no warrior tank, so the stack used to be built every fight).
-    if (ai::pvp::IsInPvpCombat(bot))
+    if (ai::pvp::IsInPvpCombat(bot) && !botAI->IsLegacyPvp())
         return false;
 
     Group* group = bot->GetGroup();

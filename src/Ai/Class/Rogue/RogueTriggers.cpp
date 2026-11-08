@@ -429,6 +429,9 @@ constexpr float STEALTH_KEEP_ENEMY_RANGE = 40.0f;
 
 bool RogueKeepsStealthForPvp(PlayerbotAI* botAI)
 {
+    if (botAI->IsLegacyPvp())
+        return false;
+
     Player* bot = botAI->GetBot();
     if (bot->InArena())
         return true;

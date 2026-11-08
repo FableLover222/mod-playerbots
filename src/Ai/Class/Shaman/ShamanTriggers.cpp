@@ -792,6 +792,9 @@ bool PvpShamanisticRageTrigger::IsActive()
 
 bool WaterShieldTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+        return BuffTrigger::IsActive();
+
     if (!BuffTrigger::IsActive())
         return false;
 

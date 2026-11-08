@@ -13,6 +13,175 @@
 #include "Strategy.h"
 #include "Timer.h"
 
+#include <unordered_set>
+
+namespace
+{
+// Local A/B bench (PlayerbotAI::IsLegacyPvp): trigger and action registry names added after build v22 (playerbots
+// 329c5db7, PvP class rounds 06d204b4 / d799c21a / 73189614 / 58d8ebb2 and later). A legacy bot treats these triggers
+// as never firing and these actions as useless, i.e. the trigger nodes the v22 strategies did not have do nothing.
+// Changes inside pre-v22 triggers/actions are gated in place (grep IsLegacyPvp). "ret avenging wrath" is not listed:
+// it replaced the v22 "avenging wrath" node and falls back to it for legacy bots.
+std::unordered_set<std::string> const& PostV22Triggers()
+{
+    static std::unordered_set<std::string> const names = {
+        "anti magic zone on party",
+        "art of war heal",
+        "chains of ice kill target",
+        "cleanse cc on party",
+        "curse of exhaustion on melee",
+        "deathchill kill window",
+        "divine favor emergency",
+        "holy shock pvp",
+        "hungering cold pvp",
+        "hunter kite melee",
+        "hunter pvp melee",
+        "killing machine proc",
+        "mage kite melee",
+        "pvp aimed shot",
+        "pvp ambush",
+        "pvp arcane presence of mind",
+        "pvp art of war exorcism",
+        "pvp barkskin",
+        "pvp berserk fear",
+        "pvp cloak of shadows",
+        "pvp curse of tongues",
+        "pvp death coil kited",
+        "pvp death grip interrupt",
+        "pvp desperate prayer",
+        "pvp destro corruption",
+        "pvp disarm",
+        "pvp dismantle",
+        "pvp dispersion controlled",
+        "pvp drain life",
+        "pvp drain life filler",
+        "pvp earth shield",
+        "pvp earthbind totem",
+        "pvp evasion",
+        "pvp faerie fire stealther",
+        "pvp fear ward",
+        "pvp feign death",
+        "pvp frost shock",
+        "pvp grounding totem",
+        "pvp hammer of justice peel",
+        "pvp hammer of wrath",
+        "pvp hamstring",
+        "pvp hemorrhage",
+        "pvp ice barrier",
+        "pvp ice lance frozen",
+        "pvp inner focus emergency",
+        "pvp intercept",
+        "pvp intimidating shout peel",
+        "pvp lay on hands",
+        "pvp lifebloom",
+        "pvp maelstrom heal",
+        "pvp mass dispel immunity",
+        "pvp master's call",
+        "pvp melee on mage",
+        "pvp mind freeze",
+        "pvp offensive dispel",
+        "pvp opener",
+        "pvp piercing howl",
+        "pvp pounce",
+        "pvp power infusion",
+        "pvp powershift",
+        "pvp premeditation",
+        "pvp preparation",
+        "pvp psychic horror",
+        "pvp psychic scream",
+        "pvp pummel",
+        "pvp pummel on enemy healer",
+        "pvp purge",
+        "pvp roots melee",
+        "pvp rupture",
+        "pvp scare beast",
+        "pvp scourge strike",
+        "pvp shadow dance",
+        "pvp shadowstep",
+        "pvp shamanistic rage",
+        "pvp shield pressured member",
+        "pvp slow chaser",
+        "pvp soul link",
+        "pvp spell reflection",
+        "pvp tremor totem",
+        "pvp vanish",
+        "pvp viper sting",
+        "pvp warlock armor",
+        "pvp warlock pet dead",
+        "repentance on enemy healer pvp",
+        "sacred shield on self",
+        "scatter freezing arrow",
+        "seal of righteousness pvp",
+        "warlock fear melee",
+        "warlock kite melee",
+        "warlock melee pressure",
+    };
+    return names;
+}
+
+std::unordered_set<std::string> const& PostV22Actions()
+{
+    static std::unordered_set<std::string> const names = {
+        "anti magic zone on party",
+        "berserk break fear",
+        "cleanse cc on party",
+        "curse of exhaustion on melee",
+        "curse of tongues on pvp caster",
+        "death coil on melee",
+        "death grip interrupt",
+        "deathchill burst",
+        "disengage from melee",
+        "dismantle",
+        "dispel magic on enemy",
+        "earth shield on pvp target",
+        "entangling roots on pvp melee",
+        "fear on melee",
+        "fear ward",
+        "freezing arrow on scattered",
+        "frost nova peel",
+        "frost shock on pvp melee",
+        "hammer of justice on pvp peel",
+        "hemorrhage",
+        "hunter kite",
+        "intimidating shout on peel",
+        "lay on hands on pvp target",
+        "lifebloom on pvp focus",
+        "mage kite",
+        "mass dispel on immune",
+        "master's call",
+        "power infusion on pvp partner",
+        "power word: shield on pressured",
+        "powershift cat",
+        "premeditation",
+        "preparation",
+        "psychic horror on melee",
+        "psychic scream peel",
+        "purge on pvp target",
+        "pvp disarm",
+        "pvp hamstring",
+        "pvp intercept",
+        "pvp piercing howl",
+        "pvp pummel",
+        "pvp pummel on enemy healer",
+        "pvp summon pet",
+        "sacred shield on self",
+        "scare beast on feral",
+        "shadow dance",
+        "shadowstep",
+        "slow on pvp chaser",
+        "viper sting on healer",
+        "warlock kite",
+        "wing clip on melee",
+    };
+    return names;
+}
+
+bool LegacyBlocksAction(PlayerbotAI* botAI, std::string const& name)
+{
+    return botAI && botAI->IsLegacyPvp() && PostV22Actions().count(name);
+}
+}  // namespace
+
 Engine::Engine(PlayerbotAI* botAI, AiObjectContext* factory) : PlayerbotAIAware(botAI), aiObjectContext(factory)
 {
     lastRelevance = 0.0f;
@@ -158,6 +327,7 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
     ProcessTriggers(minimal);
     PushDefaultActions();
 
+    bool const legacyPvp = botAI->IsLegacyPvp();
     uint32 iterations = 0;
     uint32 iterationsPerTick = queue.Size() * (minimal ? 2 : sPlayerbotAIConfig.IterationsPerTick);
 
@@ -180,6 +350,10 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
         if (!action)
         {
             LogAction("A:%s - UNKNOWN", actionNode->getName().c_str());
+        }
+        else if (legacyPvp && PostV22Actions().count(actionNode->getName()))
+        {
+            LogAction("A:%s - LEGACY", actionNode->getName().c_str());
         }
         else if (action->isUseful())
         {
@@ -337,7 +511,7 @@ ActionResult Engine::ExecuteAction(std::string const name, Event event, std::str
             q->Qualify(qualifier);
     }
 
-    if (!action->isUseful())
+    if (LegacyBlocksAction(botAI, actionNode->getName()) || !action->isUseful())
     {
         delete actionNode;
         return ACTION_RESULT_USELESS;
@@ -452,10 +626,14 @@ void Engine::ProcessTriggers(bool minimal)
 {
     std::unordered_map<Trigger*, Event> fires;
     uint32 now = getMSTime();
+    bool const legacyPvp = botAI->IsLegacyPvp();
     for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
     {
         TriggerNode* node = *i;
         if (!node)
+            continue;
+
+        if (legacyPvp && PostV22Triggers().count(node->getName()))
             continue;
 
         Trigger* trigger = node->getTrigger();

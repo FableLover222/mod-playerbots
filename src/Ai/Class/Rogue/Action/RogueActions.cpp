@@ -50,7 +50,13 @@ bool UnstealthAction::Execute(Event /*event*/)
     return true;
 }
 
-bool UnstealthAction::isUseful() { return botAI->HasAura("stealth", bot) && !RogueKeepsStealthForPvp(botAI); }
+bool UnstealthAction::isUseful()
+{
+    if (botAI->IsLegacyPvp())
+        return true;  // v22: no isUseful override
+
+    return botAI->HasAura("stealth", bot) && !RogueKeepsStealthForPvp(botAI);
+}
 
 bool CheckStealthAction::Execute(Event /*event*/)
 {

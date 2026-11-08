@@ -556,7 +556,7 @@ bool UseTrinketAction::UseTrinket(Item* item)
             // Every Man for Himself / Will of the Forsaken) was burned as a "boost" trinket at the arena gates
             // (476 of 513 uses in the first 15 s, none while CC'd). It is a CC breaker: only the dedicated
             // PvP-trinket / cc-break actions may use it.
-            if (spellId == 42292)
+            if (spellId == 42292 && !botAI->IsLegacyPvp())
                 return false;
             itemSpellCooldown = item->GetTemplate()->Spells[i].SpellCooldown;
             itemSpellCategory = item->GetTemplate()->Spells[i].SpellCategory;

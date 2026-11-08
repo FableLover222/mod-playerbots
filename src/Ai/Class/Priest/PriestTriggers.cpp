@@ -271,6 +271,9 @@ constexpr float DESPERATE_PRAYER_PVP_HEALTH = 45.0f;
 
 bool PowerInfusionTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+        return BoostTrigger::IsActive();
+
     if (!BoostTrigger::IsActive())
         return false;
 

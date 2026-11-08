@@ -260,6 +260,17 @@ bool RainOfFireChannelCheckTrigger::IsActive()
 
 bool HowlOfTerrorTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+    {
+        // v22: any living attacker within Howl range.
+        if (!ai::pvp::IsInPvpCombat(bot))
+            return false;
+        for (Unit* attacker : bot->getAttackers())
+            if (attacker && attacker->IsAlive() && bot->GetExactDist2d(attacker) <= HOWL_OF_TERROR_RADIUS)
+                return true;
+        return false;
+    }
+
     if (!ai::pvp::IsInPvpCombat(bot))
         return false;
 
@@ -294,6 +305,9 @@ Unit* FindWarlockMeleeThreat(Player* bot)
 
 bool WarlockPvpKillTargetNeedsDots(PlayerbotAI* botAI)
 {
+    if (botAI->IsLegacyPvp())
+        return false;
+
     Player* bot = botAI->GetBot();
     if (!ai::pvp::IsInPvpCombat(bot))
         return false;
@@ -312,6 +326,9 @@ bool WarlockPvpKillTargetNeedsDots(PlayerbotAI* botAI)
 
 bool WarlockPvpKeepsExhaustion(PlayerbotAI* botAI, Unit* target)
 {
+    if (botAI->IsLegacyPvp())
+        return false;
+
     return target && ai::pvp::IsInPvpCombat(botAI->GetBot()) &&
            botAI->HasAura("curse of exhaustion", target, false, true);
 }

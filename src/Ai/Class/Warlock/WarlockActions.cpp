@@ -31,6 +31,9 @@ bool CastDrainSoulAction::isUseful() { return AI_VALUE2(uint32, "item count", "s
 // PvP: health is the resource the enemy is attacking, so only above medium health and never with a melee on the bot.
 bool CastLifeTapAction::isUseful()
 {
+    if (botAI->IsLegacyPvp())
+        return AI_VALUE2(uint8, "health", "self target") > sPlayerbotAIConfig.LowHealth;
+
     uint8 const health = AI_VALUE2(uint8, "health", "self target");
     if (ai::pvp::IsInPvpCombat(bot))
         return health > sPlayerbotAIConfig.MediumHealth && !ai::pvp::FindEnemyPlayerOnBot(bot, 8.0f);
@@ -40,6 +43,9 @@ bool CastLifeTapAction::isUseful()
 
 bool WarlockPetSpellReady(PlayerbotAI* botAI, std::string const& spell)
 {
+    if (botAI->IsLegacyPvp())
+        return true;
+
     uint32 spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
     if (!spellId)
         return false;

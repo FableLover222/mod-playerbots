@@ -58,6 +58,7 @@
 #include "Vehicle.h"
 #include "WsgRouteState.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -4758,6 +4759,42 @@ bool PlayerbotAI::HasPlayerNearby(float range)
 };
 
 bool (*PlayerbotAI::forceActiveHook)(Player* bot) = nullptr;
+
+namespace
+{
+std::mutex g_legacyPvpLock;
+std::unordered_set<uint64> g_legacyPvpBots;
+std::atomic<uint32> g_legacyPvpGen{1};
+}  // namespace
+
+void PlayerbotAI::SetLegacyPvp(ObjectGuid guid, bool on)
+{
+    std::lock_guard<std::mutex> lock(g_legacyPvpLock);
+    if (on)
+        g_legacyPvpBots.insert(guid.GetRawValue());
+    else
+        g_legacyPvpBots.erase(guid.GetRawValue());
+    g_legacyPvpGen.fetch_add(1, std::memory_order_release);
+}
+
+void PlayerbotAI::ClearAllLegacyPvp()
+{
+    std::lock_guard<std::mutex> lock(g_legacyPvpLock);
+    g_legacyPvpBots.clear();
+    g_legacyPvpGen.fetch_add(1, std::memory_order_release);
+}
+
+bool PlayerbotAI::IsLegacyPvp() const
+{
+    uint32 const gen = g_legacyPvpGen.load(std::memory_order_acquire);
+    if (gen != legacyPvpGen)
+    {
+        std::lock_guard<std::mutex> lock(g_legacyPvpLock);
+        legacyPvp = bot && g_legacyPvpBots.count(bot->GetGUID().GetRawValue()) != 0;
+        legacyPvpGen = gen;
+    }
+    return legacyPvp;
+}
 
 bool PlayerbotAI::AllowActive(ActivityType activityType)
 {

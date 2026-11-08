@@ -84,7 +84,7 @@ bool DivineShieldStunnedTrigger::IsActive()
 {
     return bot->IsInCombat() && bot->HasAuraType(SPELL_AURA_MOD_STUN) &&
            AI_VALUE2(uint8, "health", "self target") < DIVINE_SHIELD_STUNNED_HEALTH &&
-           !ai::paladin::HasImmunityLockout(bot);
+           !(botAI->IsLegacyPvp() ? botAI->HasAura("forbearance", bot) : ai::paladin::HasImmunityLockout(bot));
 }
 
 bool DivineProtectionPressureTrigger::IsActive()
@@ -95,7 +95,7 @@ bool DivineProtectionPressureTrigger::IsActive()
     if (!ai::pvp::IsInPvpCombat(bot) && bot->getAttackers().empty())
         return false;
 
-    if (ai::paladin::HasImmunityLockout(bot) || botAI->HasAura("divine shield", bot) ||
+    if ((botAI->IsLegacyPvp() ? botAI->HasAura("forbearance", bot) : ai::paladin::HasImmunityLockout(bot)) || botAI->HasAura("divine shield", bot) ||
         botAI->HasAura("divine protection", bot))
         return false;
 
@@ -182,6 +182,9 @@ constexpr float DIVINE_FAVOR_EMERGENCY_HEALTH = 35.0f;
 
 bool AvengingWrathTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+        return BoostTrigger::IsActive();
+
     if (!BoostTrigger::IsActive())
         return false;
 
@@ -372,6 +375,10 @@ bool IsPaladinSpellReady(PlayerbotAI* botAI, std::string const& name)
 
 bool RetAvengingWrathTrigger::IsActive()
 {
+    // Legacy: the v22 "avenging wrath" node (plain boost trigger, no melee-reach wait).
+    if (botAI->IsLegacyPvp())
+        return AvengingWrathTrigger::IsActive();
+
     if (!AvengingWrathTrigger::IsActive())
         return false;
 

@@ -538,6 +538,9 @@ public:
 
     bool IsActive() override
     {
+        if (this->botAI->IsLegacyPvp())  // A/B bench: v22 had no cure hold
+            return CureTrigger::IsActive();
+
         return CureTrigger::IsActive() && !ShouldHoldCure(this->bot, this->GetTarget(), this->dispelType);
     }
 };

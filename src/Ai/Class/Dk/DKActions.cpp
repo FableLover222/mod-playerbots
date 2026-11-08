@@ -34,7 +34,8 @@ bool CastGnawAction::Execute(Event /*event*/)
     // to PetAI / the pet-cast opcode handler), so FindGnawTarget's HasSpellCooldown never saw one and the ghoul
     // stunned every few seconds (8.25 Gnaws per 2v2 match on the v24 bench, 1 min cooldown). Start it like
     // WorldSession::HandlePetCastSpellOpcode does.
-    pet->AddSpellCooldown(SPELL_GHOUL_GNAW, 0, 0);
+    if (!botAI->IsLegacyPvp())
+        pet->AddSpellCooldown(SPELL_GHOUL_GNAW, 0, 0);
     return true;
 }
 
@@ -130,4 +131,7 @@ Unit* CastHysteriaAction::GetTarget()
 
 // ---- PvP round 3 -------------------------------------------------------------------------------------------------
 
-bool CastDeathAndDecayAction::isUseful() { return CastSpellAction::isUseful() && DeathAndDecayWorthIt(botAI); }
+bool CastDeathAndDecayAction::isUseful()
+{
+    return CastSpellAction::isUseful() && (botAI->IsLegacyPvp() || DeathAndDecayWorthIt(botAI));
+}

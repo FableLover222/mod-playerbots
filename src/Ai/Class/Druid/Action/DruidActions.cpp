@@ -319,6 +319,9 @@ bool CastLifebloomOnPvpFocusAction::isUseful() { return GetTarget() && CastSpell
 
 bool CastBarkskinAction::isUseful()
 {
+    if (botAI->IsLegacyPvp())
+        return CastBuffUsableWhileControlledAction::isUseful();
+
     if (ai::pvp::IsInPvpCombat(bot) && AiFactory::GetPlayerSpecTab(bot) != DRUID_TAB_FERAL &&
         !DruidPvpBarkskinNeeded(botAI))
         return false;

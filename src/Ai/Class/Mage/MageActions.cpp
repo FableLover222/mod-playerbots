@@ -227,6 +227,9 @@ constexpr float EVOCATION_SAFE_RANGE = 15.0f;  // no enemy player this close whi
 
 bool CastEvocationAction::isUseful()
 {
+    if (botAI->IsLegacyPvp())
+        return CastSpellAction::isUseful();
+
     if (!ai::pvp::IsInPvpCombat(bot))
         return CastSpellAction::isUseful();
 

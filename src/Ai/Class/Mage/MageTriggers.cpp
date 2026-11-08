@@ -186,6 +186,9 @@ constexpr uint8 SPELLSTEAL_PVP_MIN_MANA = 25;  // Spellsteal costs 20% base mana
 
 bool SpellstealTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+        return TargetAuraDispelTrigger::IsActive();
+
     if (!ai::pvp::IsInPvpCombat(bot))
         return TargetAuraDispelTrigger::IsActive();
 

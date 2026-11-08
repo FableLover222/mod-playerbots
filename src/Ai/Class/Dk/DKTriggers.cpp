@@ -223,7 +223,7 @@ bool DeathAndDecayCooldownTrigger::IsActive()
 
     // PvP round 3: a Death and Decay held back (DeathAndDecayWorthIt) counts as on cooldown, or the Unholy rotation
     // gated on "death and decay cooldown" (Scourge Strike, disease refresh) would never run.
-    return !DeathAndDecayWorthIt(botAI);
+    return !botAI->IsLegacyPvp() && !DeathAndDecayWorthIt(botAI);
 }
 
 namespace

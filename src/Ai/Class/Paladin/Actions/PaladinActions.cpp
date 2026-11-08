@@ -67,7 +67,7 @@ bool CastHandOfFreedomOnPartyAction::isUseful()
 bool CastHandOfProtectionOnPartyAction::isUseful()
 {
     Unit* target = GetTarget();
-    if (!target || !CastProtectSpellAction::isUseful() || ai::paladin::HasImmunityLockout(target))
+    if (!target || !CastProtectSpellAction::isUseful() || (botAI->IsLegacyPvp() ? botAI->HasAura("forbearance", target) : ai::paladin::HasImmunityLockout(target)))
         return false;
 
     if (!ai::pvp::IsInPvpCombat(bot))
@@ -126,7 +126,10 @@ bool CastCleanseControlOnPartyAction::isUseful() { return GetTarget() && CastSpe
 
 // ---- PvP round 2 (Holy) --------------------------------------------------------------------------------------------
 
-bool CastDivinePleaAction::isUseful() { return HolyPvpDivinePleaSafe(botAI) && CastBuffSpellAction::isUseful(); }
+bool CastDivinePleaAction::isUseful()
+{
+    return (botAI->IsLegacyPvp() || HolyPvpDivinePleaSafe(botAI)) && CastBuffSpellAction::isUseful();
+}
 
 Unit* CastHammerOfJusticePeelAction::GetTarget() { return FindHolyHojPeelTarget(botAI); }
 
@@ -134,7 +137,7 @@ Unit* CastHammerOfJusticePeelAction::GetTarget() { return FindHolyHojPeelTarget(
 
 bool CastDivineProtectionAction::isUseful()
 {
-    return CastBuffSpellAction::isUseful() && !PaladinPvpStrongerSaveReady(botAI);
+    return CastBuffSpellAction::isUseful() && (botAI->IsLegacyPvp() || !PaladinPvpStrongerSaveReady(botAI));
 }
 
 Unit* CastLayOnHandsOnPvpTargetAction::GetTarget() { return FindPvpLayOnHandsTarget(botAI); }

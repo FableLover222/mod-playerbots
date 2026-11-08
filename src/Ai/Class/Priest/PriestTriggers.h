@@ -236,6 +236,9 @@ public:
 
     bool IsActive() override
     {
+        if (this->botAI->IsLegacyPvp())  // A/B bench: v22 recast Abolish Disease while it ticked
+            return CureTrigger::IsActive();
+
         Unit* target = this->GetTarget();
         return target && !this->botAI->HasAura("abolish disease", target) &&
                ai::pvp::PvpHeldCure<CureTrigger>::IsActive();

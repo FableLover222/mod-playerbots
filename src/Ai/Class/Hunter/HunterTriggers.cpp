@@ -214,6 +214,9 @@ Unit* FindEnemyPlayer(PlayerbotAI* botAI, float range, Accept accept)
 
 bool TargetRemoveMagicTrigger::IsActive()
 {
+    if (botAI->IsLegacyPvp())
+        return TargetAuraDispelTrigger::IsActive();
+
     if (!ai::pvp::IsInPvpCombat(bot))
         return TargetAuraDispelTrigger::IsActive();
 

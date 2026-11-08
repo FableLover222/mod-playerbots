@@ -186,6 +186,9 @@ bool SuddenDeathTrigger::IsActive()
     if (!HasAuraTrigger::IsActive())
         return false;
 
+    if (botAI->IsLegacyPvp())
+        return true;
+
     if (!ai::pvp::IsInPvpCombat(bot))
         return true;
 

@@ -573,6 +573,11 @@ public:
     // Local hook (mod-bot-tactics war-bands): bots for which it returns true are always active, wherever they are.
     // Called from map threads: the implementation must be thread-safe.
     static bool (*forceActiveHook)(Player* bot);
+    // Local A/B bench (mod-bot-tactics bench pvpMask 4/8): a "legacy PvP" bot plays the class logic as of build v22
+    // (playerbots 329c5db7); every combat behaviour added after it is gated on IsLegacyPvp(). Setters are thread-safe.
+    static void SetLegacyPvp(ObjectGuid guid, bool on);
+    static void ClearAllLegacyPvp();
+    bool IsLegacyPvp() const;
     bool AllowActivity(ActivityType activityType = ALL_ACTIVITY, bool checkNow = false);
     bool IsActivityAllowedCached() const { return allowActive[ALL_ACTIVITY]; }
     uint32 AutoScaleActivity(uint32 mod);
@@ -665,6 +670,8 @@ private:
                !player->IsBeingTeleported();
     }
 protected:
+    mutable uint32 legacyPvpGen = 0;  // IsLegacyPvp cache: generation of the static legacy set it was read at
+    mutable bool legacyPvp = false;
     Player* bot;
     Player* master;
     uint32 accountId;
