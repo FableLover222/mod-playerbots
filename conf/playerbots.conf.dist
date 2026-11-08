@@ -1262,21 +1262,6 @@ Playerbots.RandomGearItemLevelBands = ""
 # Read live (".reload config"). Default: 0 (off)
 Playerbots.GearMaxItemLevel = 0
 
-# Per-bot item-level bands for randombot / altbot generated gear: "ilvl:weight,ilvl:weight,..."
-# Every bot gets one band (picked by a hash of its guid, so it keeps it across re-gears); the band is that bot's
-# item-level ceiling (still clamped by RandomGearScoreLimit and GearMaxItemLevel). Weights are relative.
-# Example (Naxx / S5 phase): "187:20,194:25,200:30,207:15,213:10"
-#   -> 20% raid-entry floor (~187 epics / 200 heroic blues), most bots up to Naxx-10 level, fewer at Naxx-25.
-# Read live: ".reload config" applies it to the next gear roll.
-# Default: "" (off - every bot uses RandomGearScoreLimit)
-Playerbots.RandomGearItemLevelBands = ""
-
-# Hard item-level ceiling for EVERY item the bot factory generates, on every path: randombot gear, autogear
-# commands (incl. "autogear bis" rows), maintenance, war-band empowerment, dungeon-fill provisioning,
-# bag BoE gear. Unlike RandomGearScoreLimit it is not a gear score (rare items do not get extra headroom).
-# Read live (".reload config"). Default: 0 (off)
-Playerbots.GearMaxItemLevel = 0
-
 # Prefer armor of the class's ideal type: apply 3x score multiplier to class-appropriate armor.
 # When enabled, Warriors strongly prefer plate, Shamans prefer mail, etc.
 # A truly superior item can still win (no hard filtering), but same-quality
