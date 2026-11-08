@@ -335,7 +335,7 @@ bool QuestUpdateAddKillAction::Execute(Event event)
         {
             std::string infoName = PlayerbotAI::GetLocalizedGameObjectName(entry);
             BroadcastHelper::BroadcastQuestUpdateAddKill(botAI, bot, qInfo, available, required, infoName);
-            if (botAI->GetMaster())
+            if (botAI->GetMaster() && sPlayerbotAIConfig.TellQuestProgress)
             {
                 std::ostringstream out;
                 out << infoName << " " << available << "/" << required << " " << ChatHelper::FormatQuest(qInfo);
@@ -350,7 +350,7 @@ bool QuestUpdateAddKillAction::Execute(Event event)
         {
             std::string infoName = PlayerbotAI::GetLocalizedCreatureName(entry);
             BroadcastHelper::BroadcastQuestUpdateAddKill(botAI, bot, qInfo, available, required, infoName);
-            if (botAI->GetMaster())
+            if (botAI->GetMaster() && sPlayerbotAIConfig.TellQuestProgress)
             {
                 std::ostringstream out;
                 out << infoName << " " << available << "/" << required << " " << ChatHelper::FormatQuest(qInfo);
@@ -432,7 +432,7 @@ bool QuestItemPushResultAction::Execute(Event event)
             int32 previousCount = itemCount - count;
             if (itemId == itemEntry && uint32(previousCount) < quest->RequiredItemCount[i])
             {
-                if (botAI->GetMaster())
+                if (botAI->GetMaster() && sPlayerbotAIConfig.TellQuestProgress)
                 {
                     std::string itemLink = ChatHelper::FormatItem(proto);
                     std::ostringstream out;

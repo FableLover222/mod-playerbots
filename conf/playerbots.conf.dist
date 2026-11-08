@@ -466,6 +466,10 @@ Playerbots.AutoPickReward = yes
 # Default: 1 (enabled)
 Playerbots.SyncQuestWithPlayer = 1
 
+# Bots whisper quest objective progress ("Mob 3/10 [Quest]") to their master (1 = yes, 0 = no).
+# "Quest completed" messages are always sent.
+Playerbots.TellQuestProgress = 1
+
 # Bots will auto-complete quests for the player when handing in bots' quests
 # Default: 0 (disabled)
 Playerbots.SyncQuestForPlayer = 0

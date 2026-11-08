@@ -384,6 +384,7 @@ public:
     float EquipUpgradeThreshold;
     bool TwoRoundsGearInit;
     bool SyncQuestWithPlayer;
+    bool TellQuestProgress;  // whisper "mob 3/10 [quest]" progress to the master
     bool SyncQuestForPlayer;
     bool DropObsoleteQuests;
     bool AllowLearnTrainerSpells;
