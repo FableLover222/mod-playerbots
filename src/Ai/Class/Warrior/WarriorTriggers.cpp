@@ -157,6 +157,45 @@ namespace
 constexpr float INTERCEPT_MIN_RANGE = 8.0f;
 constexpr float INTERCEPT_MAX_RANGE = 25.0f;
 constexpr float DISARM_PRESSURE_HEALTH = 75.0f;
+// Swap to Berserker Stance + Pummel takes two AI ticks; a heal closer to landing than this is not worth the swap.
+constexpr int32 PUMMEL_SWAP_MIN_CAST_LEFT_MS = 400;
+
+// Arms PvP stance discipline: Pummel needs Berserker Stance and every swap dumps rage (twice, counting the swap back
+// to Battle Stance). Telemetry showed ~13 Berserker swaps per arena match, one per Pummel on anything casting. The
+// swap is only worth it to stop a healer-spec player's heal; once in Berserker Stance any interruptible cast is fine.
+bool PummelWorthStanceSwap(PlayerbotAI* botAI, Unit* target)
+{
+    if (botAI->HasAura("berserker stance", botAI->GetBot()))
+        return true;
+
+    Player* player = target ? target->ToPlayer() : nullptr;
+    if (!player || !PlayerbotAI::IsHeal(player, true))
+        return false;
+
+    if (Spell* spell = player->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+        if (spell->m_spellInfo->IsPositive() && spell->GetCastTimeRemaining() >= PUMMEL_SWAP_MIN_CAST_LEFT_MS)
+            return true;
+
+    Spell* channel = player->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    return channel && channel->m_spellInfo->IsPositive();
+}
+}
+
+bool SuddenDeathTrigger::IsActive()
+{
+    if (!HasAuraTrigger::IsActive())
+        return false;
+
+    if (!ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    // PvP: Mortal Strike (healing debuff, higher damage) first when it is castable; the proc lasts long enough.
+    uint32 msId = AI_VALUE2(uint32, "spell id", "mortal strike");
+    if (!msId || !bot->HasSpell(msId) || bot->HasSpellCooldown(msId))
+        return true;
+
+    SpellInfo const* msInfo = sSpellMgr->GetSpellInfo(msId);
+    return !msInfo || !ai::pvp::HasPowerForSpell(bot, msInfo);
 }
 
 bool PvpPummelTrigger::IsActive()
@@ -166,7 +205,7 @@ bool PvpPummelTrigger::IsActive()
 
     Unit* target = AI_VALUE(Unit*, "current target");
     return target && botAI->IsInterruptableSpellCasting(target, "pummel") &&
-           ai::warrior::CanUseIgnoringStance(botAI, "pummel", target);
+           ai::warrior::CanUseIgnoringStance(botAI, "pummel", target) && PummelWorthStanceSwap(botAI, target);
 }
 
 bool PvpPummelOnEnemyHealerTrigger::IsActive()
@@ -175,7 +214,8 @@ bool PvpPummelOnEnemyHealerTrigger::IsActive()
         return false;
 
     Unit* healer = AI_VALUE2(Unit*, "enemy healer target", "pummel");
-    return healer && ai::warrior::CanUseIgnoringStance(botAI, "pummel", healer);
+    return healer && ai::warrior::CanUseIgnoringStance(botAI, "pummel", healer) &&
+           PummelWorthStanceSwap(botAI, healer);
 }
 
 bool PvpInterceptTrigger::IsActive()

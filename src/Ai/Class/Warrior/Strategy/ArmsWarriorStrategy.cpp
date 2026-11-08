@@ -260,14 +260,14 @@ void ArmsWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         )
     );
 
-    // PvP only (the triggers check ai::pvp::IsInPvpCombat). Battle Stance stays home; the stance-dance actions
-    // carry Berserker/Defensive Stance as a prerequisite and sit above the "battle stance" trigger (ACTION_HIGH + 10)
-    // so the swap is followed by the ability before the bot swaps back.
+    // PvP only (the triggers check ai::pvp::IsInPvpCombat). Battle Stance stays home (the WotLK Arms PvP stance):
+    // every swap dumps rage, and telemetry showed ~30 swaps per arena match. The only stance dance kept is Pummel
+    // (Berserker Stance) on a healer casting a heal, which carries the stance as a prerequisite and sits above the
+    // "battle stance" trigger (ACTION_HIGH + 10) so the swap is followed by the kick before the bot swaps back.
+    // Intercept (Berserker) and Disarm (Defensive) no longer pull Arms out of Battle Stance.
     triggers.push_back(new TriggerNode("pvp pummel", { NextAction("pvp pummel", ACTION_INTERRUPT + 2) }));
     triggers.push_back(new TriggerNode("pvp pummel on enemy healer",
                                        { NextAction("pvp pummel on enemy healer", ACTION_INTERRUPT + 1) }));
-    triggers.push_back(new TriggerNode("pvp intercept", { NextAction("pvp intercept", ACTION_MOVE + 11) }));
-    triggers.push_back(new TriggerNode("pvp disarm", { NextAction("pvp disarm", ACTION_HIGH + 11) }));
     // Above Rend (ACTION_HIGH + 8): a kiting target escapes before the bleed matters.
     triggers.push_back(new TriggerNode("pvp hamstring", { NextAction("pvp hamstring", ACTION_HIGH + 8.5f) }));
 

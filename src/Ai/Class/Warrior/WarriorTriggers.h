@@ -61,7 +61,8 @@ INTERRUPT_TRIGGER(PummelInterruptSpellTrigger, "pummel");
 INTERRUPT_HEALER_TRIGGER(InterceptInterruptEnemyHealerSpellTrigger, "intercept");
 INTERRUPT_TRIGGER(InterceptInterruptSpellTrigger, "intercept");
 DEFLECT_TRIGGER(SpellReflectionTrigger, "spell reflection");
-HAS_AURA_TRIGGER(SuddenDeathTrigger, "sudden death");
+// PvP: a Sudden Death Execute waits behind a ready Mortal Strike (the healing debuff matters more); PvE unchanged.
+HAS_AURA_TRIGGER_A(SuddenDeathTrigger, "sudden death");
 HAS_AURA_TRIGGER(SlamInstantTrigger, "slam!");
 HAS_AURA_TRIGGER(TasteForBloodTrigger, "taste for blood");
 
@@ -89,7 +90,9 @@ public:
 
 // ---- PvP: every trigger below is gated by ai::pvp::IsInPvpCombat, PvE rotations are unchanged ----
 
-// Arms: interrupt the current target. Pummel needs Berserker Stance, the action dances there and back.
+// Arms: interrupt the current target. Pummel needs Berserker Stance, the action dances there and back. Arms lives in
+// Battle Stance in PvP, so the swap (and its rage loss) is only taken for a healer-spec player casting a heal with
+// enough cast time left for swap + Pummel to land; already in Berserker Stance, any interruptible cast qualifies.
 class PvpPummelTrigger : public Trigger
 {
 public:
