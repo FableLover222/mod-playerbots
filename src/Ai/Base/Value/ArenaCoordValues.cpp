@@ -181,6 +181,22 @@ Unit* ArenaKillTargetValue::Calculate()
         return nullptr;
 
     uint8 mode = TargetModeFor(bot);
+    // mode 3 (local, bench test option): DPS first - focus the enemy non-healer (e.g. "train the hunter" tests)
+    if (mode == 3)
+    {
+        Player* best = nullptr;
+        for (auto const& itr : bg->GetPlayers())
+        {
+            Player* enemy = itr.second;
+            if (!enemy || !enemy->IsAlive() || enemy->GetBgTeamId() == bot->GetBgTeamId() || IsHealerSpec(enemy))
+                continue;
+            if (!best || enemy->GetGUID() < best->GetGUID())
+                best = enemy;
+        }
+        if (best)
+            return best;
+        return CalculateHealerFirst(bg);
+    }
     return mode == 0 ? CalculateHealerFirst(bg) : CalculateCompAware(bg, mode == 2);
 }
 
