@@ -24,7 +24,13 @@ BUFF_TRIGGER(ShieldBlockTrigger, "shield block");
 BUFF_TRIGGER(CommandingShoutTrigger, "commanding shout");
 DEBUFF_TRIGGER(DisarmDebuffTrigger, "disarm");
 DEBUFF_TRIGGER(SunderArmorDebuffTrigger, "sunder armor");
-DEBUFF_TRIGGER(MortalStrikeDebuffTrigger, "mortal strike");
+// Mortal Strike is the Arms main attack: on cooldown, not only when its 10 s healing debuff is gone (that cast it
+// ~2/min with a 6 s cooldown).
+class MortalStrikeDebuffTrigger : public SpellCanBeCastTrigger
+{
+public:
+    MortalStrikeDebuffTrigger(PlayerbotAI* botAI) : SpellCanBeCastTrigger(botAI, "mortal strike") {}
+};
 // DEBUFF_ENEMY_TRIGGER(RendDebuffOnAttackerTrigger, "rend");
 
 class RendDebuffOnAttackerTrigger : public DebuffOnMeleeAttackerTrigger
@@ -51,7 +57,12 @@ SNARE_TRIGGER(ShockwaveSnareTrigger, "shockwave");
 DEBUFF_TRIGGER(ShockwaveTrigger, "shockwave");
 BOOST_TRIGGER(DeathWishTrigger, "death wish");
 BOOST_TRIGGER(RecklessnessTrigger, "recklessness");
-BUFF_TRIGGER(BloodthirstBuffTrigger, "bloodthirst");
+// Bloodthirst is the Fury main attack: on cooldown, not only when its self-heal buff is gone.
+class BloodthirstBuffTrigger : public SpellCanBeCastTrigger
+{
+public:
+    BloodthirstBuffTrigger(PlayerbotAI* botAI) : SpellCanBeCastTrigger(botAI, "bloodthirst") {}
+};
 BUFF_TRIGGER(WhirlwindTrigger, "whirlwind");
 BUFF_TRIGGER(BerserkerRageBuffTrigger, "berserker rage");
 INTERRUPT_HEALER_TRIGGER(ShieldBashInterruptEnemyHealerSpellTrigger, "shield bash");
