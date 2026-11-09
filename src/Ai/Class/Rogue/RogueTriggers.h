@@ -21,6 +21,9 @@ class SliceAndDiceTrigger : public BuffTrigger
 {
 public:
     SliceAndDiceTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "slice and dice") {}
+
+    // Not on 1 combo point (a 9 s Slice and Dice that ate a finisher ~3.5 times a minute).
+    bool IsActive() override;
 };
 
 class HungerForBloodTrigger : public BuffTrigger

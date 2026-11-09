@@ -117,9 +117,17 @@ bool SprintTrigger::IsActive()
             ServerFacade::instance().IsDistanceGreaterThan(AI_VALUE2(float, "distance", "enemy player target"), distance));
 }
 
+bool SliceAndDiceTrigger::IsActive()
+{
+    return BuffTrigger::IsActive() && AI_VALUE2(uint8, "combo", "current target") >= 2;
+}
+
 bool ExposeArmorTrigger::IsActive()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
+    // Never on players: a 1-3 point Expose Armor lasts 6-18 s and ate ~4 finishers/min in arenas.
+    if (!target || target->IsPlayer() || ai::pvp::IsInPvpCombat(bot))
+        return false;
     return DebuffTrigger::IsActive() && !botAI->HasAura("sunder armor", target, false, false, -1, true) &&
            AI_VALUE2(uint8, "combo", "current target") <= 3;
 }
