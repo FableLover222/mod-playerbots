@@ -91,11 +91,14 @@ BloodDKStrategy::BloodDKStrategy(PlayerbotAI* botAI) : GenericDKStrategy(botAI)
 std::vector<NextAction> BloodDKStrategy::getDefaultActions()
 {
     return {
+        // Heart Strike (blood runes) and Death Strike (frost + unholy) are the rotation; Frost Fever comes from the
+        // "icy touch" trigger. Icy Touch above Heart Strike burned every frost rune (8 casts/min, Heart Strike 0.8).
         NextAction("rune strike", ACTION_DEFAULT + 0.6f),
-        NextAction("icy touch", ACTION_DEFAULT + 0.5f),
-        NextAction("heart strike", ACTION_DEFAULT + 0.4f),
-        NextAction("dancing rune weapon", ACTION_DEFAULT + 0.3f),
-        NextAction("death coil", ACTION_DEFAULT + 0.2f),
+        NextAction("heart strike", ACTION_DEFAULT + 0.5f),
+        NextAction("death strike", ACTION_DEFAULT + 0.45f),
+        NextAction("dancing rune weapon", ACTION_DEFAULT + 0.4f),
+        NextAction("death coil", ACTION_DEFAULT + 0.3f),
+        NextAction("icy touch", ACTION_DEFAULT + 0.2f),
         NextAction("horn of winter", ACTION_DEFAULT + 0.1f),
         NextAction("melee", ACTION_DEFAULT)
     };
