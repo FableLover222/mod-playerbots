@@ -96,6 +96,9 @@ void EnhancementShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers
             }
         )
     );
+    // Stormstrike / Lava Lash were default actions only (0.4 and 0 casts/min in arenas).
+    triggers.push_back(new TriggerNode("stormstrike ready", { NextAction("stormstrike", 19.7f) }));
+    triggers.push_back(new TriggerNode("lava lash ready", { NextAction("lava lash", 18.8f) }));
     triggers.push_back(
         new TriggerNode(
             "flame shock",

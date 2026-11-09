@@ -181,6 +181,8 @@ public:
         creators["maelstrom weapon 3"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_3;
         creators["maelstrom weapon 4"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_4;
         creators["maelstrom weapon 5"] = &ShamanATriggerFactoryInternal::maelstrom_weapon_5;
+        creators["stormstrike ready"] = &ShamanATriggerFactoryInternal::stormstrike_ready;
+        creators["lava lash ready"] = &ShamanATriggerFactoryInternal::lava_lash_ready;
         creators["flame shock"] = &ShamanATriggerFactoryInternal::flame_shock;
         creators["fire elemental totem"] = &ShamanATriggerFactoryInternal::fire_elemental_totem;
         creators["earth shock execute"] = &ShamanATriggerFactoryInternal::earth_shock_execute;
@@ -222,6 +224,8 @@ private:
     static Trigger* maelstrom_weapon_3(PlayerbotAI* botAI) { return new MaelstromWeaponTrigger(botAI, 3); }
     static Trigger* maelstrom_weapon_4(PlayerbotAI* botAI) { return new MaelstromWeaponTrigger(botAI, 4); }
     static Trigger* maelstrom_weapon_5(PlayerbotAI* botAI) { return new MaelstromWeaponTrigger(botAI, 5); }
+    static Trigger* stormstrike_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "stormstrike"); }
+    static Trigger* lava_lash_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "lava lash"); }
     static Trigger* heroism(PlayerbotAI* botAI) { return new HeroismTrigger(botAI); }
     static Trigger* bloodlust(PlayerbotAI* botAI) { return new BloodlustTrigger(botAI); }
     static Trigger* elemental_mastery(PlayerbotAI* botAI) { return new ElementalMasteryTrigger(botAI); }
