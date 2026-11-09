@@ -1792,8 +1792,65 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
         bot->SetCanDualWield(true);
     }
 
+    LearnTalentSpellRanks(bot);
     bot->SendTalentsInfoData(false);
     return sPlayerbotAIConfig.RandomClassSpecIndex[cls][specTab];
+}
+
+// Higher ranks of talent abilities come from the class trainer and need the previous rank. They were missing on
+// many bots: InitAvailableSpells can run before the talent exists (Refresh, maintenance), and a talent reset or a
+// second talent group (dual spec / PvP talent group: spells are stored per spec) drops them. Such bots cast rank 1
+// Mortal Strike / Holy Shock / Scourge Strike at level 80.
+uint32 PlayerbotFactory::LearnTalentSpellRanks(Player* bot)
+{
+    // first ranks of the abilities talents grant: the talent spell itself, or the spell it teaches
+    static std::unordered_set<uint32> const talentAbilities = []()
+    {
+        std::unordered_set<uint32> out;
+        for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
+        {
+            TalentEntry const* talent = sTalentStore.LookupEntry(i);
+            if (!talent)
+                continue;
+            for (uint32 rankId : talent->RankID)
+            {
+                if (!rankId)
+                    continue;
+                out.insert(sSpellMgr->GetFirstSpellInChain(rankId));
+                if (SpellInfo const* info = sSpellMgr->GetSpellInfo(rankId))
+                    for (uint8 e = 0; e < MAX_SPELL_EFFECTS; ++e)
+                        if (info->Effects[e].Effect == SPELL_EFFECT_LEARN_SPELL && info->Effects[e].TriggerSpell)
+                            out.insert(sSpellMgr->GetFirstSpellInChain(info->Effects[e].TriggerSpell));
+            }
+        }
+        return out;
+    }();
+
+    if (!bot)
+        return 0;
+    uint32 const level = bot->GetLevel();
+    std::vector<uint32> toLearn;  // chain order: rank 2 before rank 3
+    std::unordered_set<uint32> queued;
+    for (auto const& [spellId, playerSpell] : bot->GetSpellMap())
+    {
+        if (playerSpell->State == PLAYERSPELL_REMOVED || !playerSpell->IsInSpec(bot->GetActiveSpec()))
+            continue;
+        if (!talentAbilities.count(sSpellMgr->GetFirstSpellInChain(spellId)))
+            continue;
+        for (uint32 next = sSpellMgr->GetNextSpellInChain(spellId); next; next = sSpellMgr->GetNextSpellInChain(next))
+        {
+            if (GetTalentSpellPos(next))
+                break;  // a talent rank (points), not a trainer rank
+            SpellInfo const* nextInfo = sSpellMgr->GetSpellInfo(next);
+            if (!nextInfo || nextInfo->SpellLevel > level)
+                break;
+            if (!bot->HasSpell(next) && queued.insert(next).second)
+                toLearn.push_back(next);
+        }
+    }
+    for (uint32 spellId : toLearn)
+        bot->learnSpell(spellId, false);
+    return toLearn.size();
 }
 
 // LimitTalentsExpansion: up to level 60 rows 0-5 and the middle talent of row 6, up to 70 rows 0-7 and the
@@ -1897,6 +1954,7 @@ void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset, 
         bot->SetCanDualWield(true);
     }
 
+    LearnTalentSpellRanks(bot);
     bot->SendTalentsInfoData(false);
     if (storeSpecNo)
         sRandomPlayerbotMgr.SetValue(bot->GetGUID().GetCounter(), "specNo", (uint32)specNo + 1);
@@ -3643,6 +3701,7 @@ void PlayerbotFactory::InitAvailableSpells()
                 bot->learnSpell(trainerSpell->SpellId, false);
         }
     }
+    LearnTalentSpellRanks(bot);
 }
 
 void PlayerbotFactory::InitClassSpells()

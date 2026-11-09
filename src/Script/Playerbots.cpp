@@ -22,6 +22,7 @@
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotCommandScript.h"
+#include "PlayerbotFactory.h"
 #include "PlayerbotGuildMgr.h"
 #include "PlayerbotSpellRepository.h"
 #include "PlayerbotWorldThreadProcessor.h"
@@ -140,8 +141,17 @@ public:
         PLAYERHOOK_CAN_PLAYER_USE_GUILD_CHAT,
         PLAYERHOOK_CAN_PLAYER_USE_CHANNEL_CHAT,
         PLAYERHOOK_ON_GIVE_EXP,
-        PLAYERHOOK_ON_BEFORE_TELEPORT
+        PLAYERHOOK_ON_BEFORE_TELEPORT,
+        PLAYERHOOK_ON_AFTER_SPEC_SLOT_CHANGED
     }) {}
+
+    // Spells are stored per talent group: the other group (dual spec, PvP talent group) may lack the trainer ranks
+    // of talent abilities (rank 1 Mortal Strike at level 80).
+    void OnPlayerAfterSpecSlotChanged(Player* player, uint8 /*newSlot*/) override
+    {
+        if (PlayerbotsMgr::instance().GetPlayerbotAI(player) && !IsRealPlayer(player) && !IsSelfBot(player))
+            PlayerbotFactory::LearnTalentSpellRanks(player);
+    }
 
     void OnPlayerLogin(Player* player) override
     {
@@ -169,6 +179,8 @@ public:
                     "|cff00ff00Playerbots:|r The server is configured with " + maxAllowedBotCount + " bots.");
             }
         }
+        else
+            PlayerbotFactory::LearnTalentSpellRanks(player);  // heal bots saved without their talent ability ranks
     }
 
     void OnPlayerBeforeLogout(Player* player) override

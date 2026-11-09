@@ -73,6 +73,9 @@ public:
     // storeSpecNo: write the premade to the RandomPlayerbotMgr "specNo" value (the bot's PvE premade). False for
     // the dual-spec PvP talent group, which keeps its premade in the PVP_SPEC_SETTING player setting instead.
     static void InitTalentsBySpecNo(Player* bot, int specNo, bool reset, bool storeSpecNo = true);
+    // Teaches the trainer ranks (up to the bot level) of every ability a talent grants (Mortal Strike, Holy Shock,
+    // Scourge Strike, ...). Returns the number of spells learned.
+    static uint32 LearnTalentSpellRanks(Player* bot);
 
     // ---- Dual-spec PvP loadout (driven by mod-bot-tactics PvpLoadout) ----
     // Talent group 0 holds the bot's PvE premade, talent group PVP_TALENT_GROUP the PvP premade of the same tree.
