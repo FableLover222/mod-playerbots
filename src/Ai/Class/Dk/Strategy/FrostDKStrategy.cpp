@@ -154,6 +154,10 @@ void FrostDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     );
 
     // PvP only (the triggers check IsInPvpCombat).
+    // Obliterate / Frost Strike were default actions only (below every trigger): ~0.5-0.7 casts/min in arenas while
+    // Icy Touch, Plague Strike, Chains of Ice and Death Coil took the runes and runic power.
+    triggers.push_back(new TriggerNode("obliterate ready", { NextAction("obliterate", ACTION_HIGH + 1) }));
+    triggers.push_back(new TriggerNode("frost strike ready", { NextAction("frost strike", ACTION_NORMAL + 5) }));
     triggers.push_back(new TriggerNode("killing machine proc", { NextAction("frost strike", ACTION_HIGH + 1),
                                                                  NextAction("howling blast", ACTION_HIGH) }));
     triggers.push_back(new TriggerNode("deathchill kill window", { NextAction("deathchill burst", ACTION_HIGH + 5) }));

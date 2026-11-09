@@ -58,6 +58,9 @@ public:
     {
         creators["bone shield"] = &DeathKnightTriggerFactoryInternal::bone_shield;
         creators["rune strike"] = &DeathKnightTriggerFactoryInternal::rune_strike_ready;  // local: Blood strategy used it, never registered
+        creators["obliterate ready"] = &DeathKnightTriggerFactoryInternal::obliterate_ready;
+        creators["frost strike ready"] = &DeathKnightTriggerFactoryInternal::frost_strike_ready;
+        creators["heart strike ready"] = &DeathKnightTriggerFactoryInternal::heart_strike_ready;
         creators["pestilence glyph"] = &DeathKnightTriggerFactoryInternal::pestilence_glyph;
         creators["blood strike"] = &DeathKnightTriggerFactoryInternal::blood_strike;
         creators["plague strike"] = &DeathKnightTriggerFactoryInternal::plague_strike;
@@ -114,6 +117,9 @@ private:
     static Trigger* pestilence_glyph(PlayerbotAI* botAI) { return new PestilenceGlyphTrigger(botAI); }
     static Trigger* blood_strike(PlayerbotAI* botAI) { return new BloodStrikeTrigger(botAI); }
     static Trigger* rune_strike_ready(PlayerbotAI* botAI) { return new RuneStrikeTrigger(botAI); }
+    static Trigger* obliterate_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "obliterate"); }
+    static Trigger* frost_strike_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "frost strike"); }
+    static Trigger* heart_strike_ready(PlayerbotAI* botAI) { return new SpellCanBeCastTrigger(botAI, "heart strike"); }
     static Trigger* plague_strike(PlayerbotAI* botAI) { return new PlagueStrikeDebuffTrigger(botAI); }
     static Trigger* plague_strike_3s(PlayerbotAI* botAI) { return new PlagueStrike3sDebuffTrigger(botAI); }
     static Trigger* dd_cd_and_plague_strike_3s(PlayerbotAI* botAI)
