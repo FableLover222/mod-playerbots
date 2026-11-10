@@ -159,6 +159,20 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     if (bot->IsNonMeleeSpellCast(false))
         return false;
 
+    // Uses the server refuses while the action would report success (a low-health bot then re-"drinks" every tick
+    // and stops fighting: arena warriors at 10% health with 100 rage did nothing for seconds):
+    // - a potion drunk in this combat locks every potion until the combat ends (its cooldown starts then);
+    // - in arenas only consumables flagged for arena use (conjured food / healthstones, bandages) work, no potions.
+    if (item->IsPotion() && bot->GetLastPotionId())
+        return false;
+    if (bot->InArena())
+    {
+        ItemTemplate const* proto = item->GetTemplate();
+        if (proto->HasFlag(ITEM_FLAG_NOT_USEABLE_IN_ARENA) ||
+            (proto->Class == ITEM_CLASS_CONSUMABLE && !proto->HasFlag(ITEM_FLAG_IGNORE_DEFAULT_ARENA_RESTRICTIONS)))
+            return false;
+    }
+
     uint8 bagIndex = item->GetBagSlot();
     uint8 slot = item->GetSlot();
     uint8 cast_count = 1;

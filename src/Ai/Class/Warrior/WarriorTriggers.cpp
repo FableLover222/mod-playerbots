@@ -821,6 +821,8 @@ bool PvpStoneformTrigger::IsActive()
 Item* FindPvpHealingPotion(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
+    if (bot->GetLastPotionId())
+        return nullptr;  // a potion already drunk this combat: all potions locked until the combat ends
     std::vector<Item*> const items =
         botAI->GetAiObjectContext()->GetValue<std::vector<Item*>>("inventory items", "healing potion")->Get();
     for (Item* item : items)
@@ -829,7 +831,10 @@ Item* FindPvpHealingPotion(PlayerbotAI* botAI)
         if (!proto || bot->CanUseItem(item) != EQUIP_ERR_OK)
             continue;
 
-        if (bot->InArena() && proto->HasFlag(ITEM_FLAG_NOT_USEABLE_IN_ARENA))
+        // the server refuses consumables without the arena flag in arenas (all potions): the trigger fired every tick
+        if (bot->InArena() && (proto->HasFlag(ITEM_FLAG_NOT_USEABLE_IN_ARENA) ||
+                               (proto->Class == ITEM_CLASS_CONSUMABLE &&
+                                !proto->HasFlag(ITEM_FLAG_IGNORE_DEFAULT_ARENA_RESTRICTIONS))))
             continue;
 
         bool usable = false;
