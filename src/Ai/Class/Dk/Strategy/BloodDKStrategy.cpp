@@ -109,7 +109,8 @@ void BloodDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     GenericDKStrategy::InitTriggers(triggers);
 
     // Heart Strike is the Blood rune spender; as a default action it lost to every trigger (0.8 casts/min).
-    triggers.push_back(new TriggerNode("heart strike ready", { NextAction("heart strike", ACTION_NORMAL + 5) }));
+    // Below Pestilence / Blood Boil (medium aoe, ACTION_NORMAL + 4 / + 3): a tank on a pack spreads diseases first.
+    triggers.push_back(new TriggerNode("heart strike ready", { NextAction("heart strike", ACTION_NORMAL + 2) }));
 
     triggers.push_back(
         new TriggerNode(
