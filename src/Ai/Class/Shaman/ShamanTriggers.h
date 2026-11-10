@@ -342,6 +342,21 @@ public:
     bool IsActive() override;
 };
 
+// PvP: totems die to any AoE, pet or "attack enemy totem", and a kiting shaman leaves their 30 yd, so the
+// maintenance triggers (no earth / fire / water / air totem, Call of the Elements) re-dropped totems ~7 times a
+// minute in arenas (elemental: ~11 totem GCDs a minute with Tremor). In PvP combat they now fire at most once per
+// PVP_TOTEM_MAINTENANCE_MS together; the tactical PvP totems (Tremor, Grounding, Earthbind) have their own
+// triggers and are not throttled. Out of PvP (dungeons, quests) nothing changes.
+bool PvpTotemMaintenanceAllowed(Player* bot);
+
+template <class T>
+class PvpThrottledTotemTrigger : public T
+{
+public:
+    PvpThrottledTotemTrigger(PlayerbotAI* botAI) : T(botAI) {}
+    bool IsActive() override { return T::IsActive() && PvpTotemMaintenanceAllowed(this->bot); }
+};
+
 class CallOfTheElementsAndEnemyWithinMeleeTrigger : public TwoTriggers
 {
 public:

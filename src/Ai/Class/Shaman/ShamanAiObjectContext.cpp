@@ -299,12 +299,12 @@ private:
     static Trigger* call_of_the_elements_and_enemy_within_melee(PlayerbotAI* botAI) { return new CallOfTheElementsAndEnemyWithinMeleeTrigger(botAI); }
     static Trigger* maelstrom_weapon_5_and_medium_aoe(PlayerbotAI* botAI) { return new MaelstromWeapon5AndMediumAoeTrigger(botAI); }
     static Trigger* maelstrom_weapon_4_and_medium_aoe(PlayerbotAI* botAI) { return new MaelstromWeapon4AndMediumAoeTrigger(botAI); }
-    static Trigger* call_of_the_elements(PlayerbotAI* botAI) { return new CallOfTheElementsTrigger(botAI); }
+    static Trigger* call_of_the_elements(PlayerbotAI* botAI) { return new PvpThrottledTotemTrigger<CallOfTheElementsTrigger>(botAI); }
     static Trigger* totemic_recall(PlayerbotAI* botAI) { return new TotemicRecallTrigger(botAI); }
-    static Trigger* no_earth_totem(PlayerbotAI* botAI) { return new NoEarthTotemTrigger(botAI); }
-    static Trigger* no_fire_totem(PlayerbotAI* botAI) { return new NoFireTotemTrigger(botAI); }
-    static Trigger* no_water_totem(PlayerbotAI* botAI) { return new NoWaterTotemTrigger(botAI); }
-    static Trigger* no_air_totem(PlayerbotAI* botAI) { return new NoAirTotemTrigger(botAI); }
+    static Trigger* no_earth_totem(PlayerbotAI* botAI) { return new PvpThrottledTotemTrigger<NoEarthTotemTrigger>(botAI); }
+    static Trigger* no_fire_totem(PlayerbotAI* botAI) { return new PvpThrottledTotemTrigger<NoFireTotemTrigger>(botAI); }
+    static Trigger* no_water_totem(PlayerbotAI* botAI) { return new PvpThrottledTotemTrigger<NoWaterTotemTrigger>(botAI); }
+    static Trigger* no_air_totem(PlayerbotAI* botAI) { return new PvpThrottledTotemTrigger<NoAirTotemTrigger>(botAI); }
     static Trigger* set_strength_of_earth_totem(PlayerbotAI* botAI) { return new SetStrengthOfEarthTotemTrigger(botAI); }
     static Trigger* set_stoneskin_totem(PlayerbotAI* botAI) { return new SetStoneskinTotemTrigger(botAI); }
     static Trigger* pvp_hex(PlayerbotAI* botAI)

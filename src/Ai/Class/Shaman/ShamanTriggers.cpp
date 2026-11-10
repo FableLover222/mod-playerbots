@@ -17,6 +17,8 @@
 #include "TotemsShamanStrategy.h"
 #include "Unit.h"
 #include <ctime>
+#include <mutex>
+#include <unordered_map>
 
 bool MainHandWeaponNoImbueTrigger::IsActive()
 {
@@ -1034,3 +1036,26 @@ bool PvpElementalSelfHealTrigger::IsActive()
     return true;
 }
 // ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
+
+namespace
+{
+constexpr uint32 PVP_TOTEM_MAINTENANCE_MS = 12000;
+std::mutex g_pvpTotemLock;
+std::unordered_map<uint64, uint32> g_pvpTotemLastMs;  // raw bot guid -> last maintenance drop allowed
+}  // namespace
+
+bool PvpTotemMaintenanceAllowed(Player* bot)
+{
+    if (!bot || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    uint32 const now = getMSTime();
+    std::lock_guard<std::mutex> guard(g_pvpTotemLock);
+    if (g_pvpTotemLastMs.size() > 8192)
+        g_pvpTotemLastMs.clear();
+    auto const it = g_pvpTotemLastMs.find(bot->GetGUID().GetRawValue());
+    if (it != g_pvpTotemLastMs.end() && getMSTimeDiff(it->second, now) < PVP_TOTEM_MAINTENANCE_MS)
+        return false;
+    g_pvpTotemLastMs[bot->GetGUID().GetRawValue()] = now;
+    return true;
+}
