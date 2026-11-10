@@ -3938,6 +3938,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         spellInfo->CalcCastTime(bot) > 0)
     {
         // bot->StopMoving();
+        if (EngineTraceWants(bot))
+            EngineTraceWrite(bot, (std::string("CAST ") + spellInfo->SpellName[0] + " FAIL moving").c_str());
         SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
         delete spell;
         return false;
@@ -3956,6 +3958,10 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
 
     if (result != SPELL_CAST_OK)
     {
+        if (EngineTraceWants(bot))
+            EngineTraceWrite(bot, (std::string("CAST ") + spellInfo->SpellName[0] + " FAIL result=" +
+                                   std::to_string(int(result)) + " target=" + target->GetName())
+                                      .c_str());
         // if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
         //     LOG_DEBUG("playerbots", "Spell cast failed. - target name: {}, spellid: {}, bot name: {}, result: {}",
         //         target->GetName(), spellId, bot->GetName(), result);
@@ -4155,6 +4161,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         spellInfo->CalcCastTime(bot) > 0)
     {
         // bot->StopMoving();
+        if (EngineTraceWants(bot))
+            EngineTraceWrite(bot, (std::string("CAST ") + spellInfo->SpellName[0] + " FAIL moving").c_str());
         SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
         delete spell;
         return false;

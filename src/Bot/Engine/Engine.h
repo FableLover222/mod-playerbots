@@ -59,6 +59,10 @@ private:
     std::list<ActionExecutionListener*> listeners;
 };
 
+// Bench diagnostic, see Playerbots.EngineTrace in Engine.cpp (off by default).
+bool EngineTraceWants(Player* bot);
+void EngineTraceWrite(Player* bot, char const* text);
+
 class Engine : public PlayerbotAIAware
 {
 public:

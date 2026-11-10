@@ -12,7 +12,12 @@
 #include "Queue.h"
 #include "Strategy.h"
 #include "Timer.h"
+#include "AiFactory.h"
+#include "Config.h"
+#include "Tokenize.h"
 
+#include <cstdio>
+#include <mutex>
 #include <unordered_set>
 
 namespace
@@ -493,6 +498,24 @@ void Engine::Init()
 bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
 {
     LogAction("--- AI Tick ---");
+    if (EngineTraceWants(botAI->GetBot()))
+    {
+        // tick state: global cooldown (the standard category of Fireball rank 1), casting, moving
+        Player* bot = botAI->GetBot();
+        static SpellInfo const* gcdProbe = sSpellMgr->GetSpellInfo(133);
+        Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+        char state[256];
+        snprintf(state, sizeof(state),
+                 "STATE spec=%u:%u combat=%d gcd=%d cast=%d autorepeat=%d moving=%d target=%s d=%.1f los=%d facing=%d",
+                 uint32(bot->getClass()), uint32(AiFactory::GetPlayerSpecTab(bot)), bot->IsInCombat() ? 1 : 0,
+                 gcdProbe && bot->GetGlobalCooldownMgr().HasGlobalCooldown(gcdProbe) ? 1 : 0,
+                 bot->IsNonMeleeSpellCast(false, false, true) ? 1 : 0,
+                 bot->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL) ? 1 : 0, bot->isMoving() ? 1 : 0,
+                 target ? target->GetName().c_str() : "-", target ? bot->GetDistance(target) : -1.0f,
+                 target && bot->IsWithinLOSInMap(target) ? 1 : 0,
+                 target && bot->HasInArc(CAST_ANGLE_IN_FRONT, target) ? 1 : 0);
+        EngineTraceWrite(bot, state);
+    }
 
     if (sPlayerbotAIConfig.LogValuesPerTick)
         LogValues();
@@ -997,10 +1020,64 @@ bool Engine::ListenAndExecute(Action* action, Event event)
     return actionExecuted;
 }
 
+namespace
+{
+// Bench diagnostic (off by default): Playerbots.EngineTrace = "class:tab,..." (e.g. "5:2,8:0") writes every engine
+// decision (triggers, pushes, A:<action> - OK / FAILED / IMPOSSIBLE / USELESS) of arena bots of those specs to
+// logs/engine_trace.log, so a bench run shows which action wins each tick and why the others lost.
+struct EngineTrace
+{
+    std::unordered_set<uint32> specs;  // class * 16 + tab
+    std::mutex lock;
+    FILE* file = nullptr;
+
+    EngineTrace()
+    {
+        std::string const cfg = sConfigMgr->GetOption<std::string>("Playerbots.EngineTrace", "", false);
+        for (std::string_view const item : Acore::Tokenize(cfg, ',', false))
+        {
+            std::string const s(item);
+            size_t const colon = s.find(':');
+            if (colon == std::string::npos)
+                continue;
+            specs.insert(uint32(std::stoul(s.substr(0, colon))) * 16 + uint32(std::stoul(s.substr(colon + 1))));
+        }
+    }
+
+    bool Wants(Player* bot) const
+    {
+        return !specs.empty() && bot->InArena() &&
+               specs.count(uint32(bot->getClass()) * 16 + AiFactory::GetPlayerSpecTab(bot));
+    }
+
+    void Write(Player* bot, char const* text)
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (!file)
+            file = fopen("logs/engine_trace.log", "a");
+        if (file)
+            fprintf(file, "%u %s %s\n", getMSTime(), bot->GetName().c_str(), text);
+    }
+};
+
+EngineTrace& GetEngineTrace()
+{
+    static EngineTrace trace;
+    return trace;
+}
+}  // namespace
+
+bool EngineTraceWants(Player* bot) { return bot && GetEngineTrace().Wants(bot); }
+
+void EngineTraceWrite(Player* bot, char const* text) { GetEngineTrace().Write(bot, text); }
+
 void Engine::LogAction(char const* format, ...)
 {
     Player* bot = botAI->GetBot();
-    if (sPlayerbotAIConfig.LogInGroupOnly && (!bot->GetGroup() || !botAI->HasGameClientMaster()) && !testMode)
+    EngineTrace& trace = GetEngineTrace();
+    bool const traced = trace.Wants(bot);
+    if (!traced && sPlayerbotAIConfig.LogInGroupOnly && (!bot->GetGroup() || !botAI->HasGameClientMaster()) &&
+        !testMode)
         return;
 
     char buf[1024];
@@ -1009,6 +1086,9 @@ void Engine::LogAction(char const* format, ...)
     va_start(ap, format);
     vsnprintf(buf, sizeof(buf), format, ap);
     va_end(ap);
+
+    if (traced)
+        trace.Write(bot, buf);
 
     lastAction += "|";
     lastAction += buf;
