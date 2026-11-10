@@ -85,12 +85,13 @@ bool BlockedByReflectOrGrounding(Player* bot, Unit* target, SpellInfo const* inf
     else
         block = blockedFor < GROUNDING_CHEAP_WAIT_MS;
 
-    if (block)
-    {
-        if (now - s.lastBlockMs > STREAK_GAP_MS)
-            s.streakStartMs = now;
-        s.lastBlockMs = now;
-    }
+    // The streak runs while the target stays reflecting / grounded, also after the release: refreshing it only on a
+    // block let it lapse 1 s after the release, so the next check (the cast-bar check runs every tick) blocked again
+    // and cancelled the cast the release had allowed. (Bench: most frost mage Frostbolt cancels, ~half of them, are
+    // the shaman dropping a fresh Grounding Totem on the cast bar - the intended cancel - so the share did not move.)
+    if (now - s.lastBlockMs > STREAK_GAP_MS)
+        s.streakStartMs = now;
+    s.lastBlockMs = now;
 
     if (g_state.size() > 8192)  // bots that logged out
         for (auto it = g_state.begin(); it != g_state.end();)
