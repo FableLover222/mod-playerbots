@@ -1803,6 +1803,20 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
 // Mortal Strike / Holy Shock / Scourge Strike at level 80.
 uint32 PlayerbotFactory::LearnTalentSpellRanks(Player* bot)
 {
+    // spells a talent rank teaches (Blood Gorged rank N teaches passive rank N, Will of the Necropolis, Primal Fury, ...):
+    // the chain of such a passive must not be walked, its ranks belong to the talent points, not to the trainer
+    static std::unordered_set<uint32> const talentTaught = []()
+    {
+        std::unordered_set<uint32> out;
+        for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
+            if (TalentEntry const* talent = sTalentStore.LookupEntry(i))
+                for (uint32 rankId : talent->RankID)
+                    if (SpellInfo const* info = rankId ? sSpellMgr->GetSpellInfo(rankId) : nullptr)
+                        for (uint8 e = 0; e < MAX_SPELL_EFFECTS; ++e)
+                            if (info->Effects[e].Effect == SPELL_EFFECT_LEARN_SPELL && info->Effects[e].TriggerSpell)
+                                out.insert(info->Effects[e].TriggerSpell);
+        return out;
+    }();
     // first ranks of the abilities talents grant: the talent spell itself, or the spell it teaches
     static std::unordered_set<uint32> const talentAbilities = []()
     {
@@ -1833,14 +1847,16 @@ uint32 PlayerbotFactory::LearnTalentSpellRanks(Player* bot)
     std::unordered_set<uint32> queued;
     for (auto const& [spellId, playerSpell] : bot->GetSpellMap())
     {
-        if (playerSpell->State == PLAYERSPELL_REMOVED || !playerSpell->IsInSpec(bot->GetActiveSpec()))
+        // temporary = passive talent effects the core adds for the talent auras (all specs): never extend those
+        if (playerSpell->State == PLAYERSPELL_REMOVED || playerSpell->State == PLAYERSPELL_TEMPORARY ||
+            !playerSpell->IsInSpec(bot->GetActiveSpec()))
             continue;
         if (!talentAbilities.count(sSpellMgr->GetFirstSpellInChain(spellId)))
             continue;
         for (uint32 next = sSpellMgr->GetNextSpellInChain(spellId); next; next = sSpellMgr->GetNextSpellInChain(next))
         {
-            if (GetTalentSpellPos(next))
-                break;  // a talent rank (points), not a trainer rank
+            if (GetTalentSpellPos(next) || talentTaught.count(next))
+                break;  // a talent rank or a spell a talent rank teaches (points), not a trainer rank
             SpellInfo const* nextInfo = sSpellMgr->GetSpellInfo(next);
             if (!nextInfo || nextInfo->SpellLevel > level)
                 break;
