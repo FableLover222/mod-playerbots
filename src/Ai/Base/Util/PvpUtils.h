@@ -742,7 +742,11 @@ inline bool InterruptTimingAllows(Unit* caster)
         (info->HasEffect(SPELL_EFFECT_HEAL) || info->HasEffect(SPELL_EFFECT_HEAL_PCT) ||
          info->HasAura(SPELL_AURA_PERIODIC_HEAL)))
     {
-        Unit* healed = spell->m_targets.GetUnitTarget();
+        // Resolve the heal target by GUID: the raw m_targets pointer can dangle once that unit left the map
+        // (bench crash 2026-11-10 15:15, GetHealthPct on a freed unit from EnemyHealerTargetValue).
+        Unit* healed = nullptr;
+        if (ObjectGuid const healedGuid = spell->m_targets.GetUnitTargetGUID())
+            healed = ObjectAccessor::GetUnit(*caster, healedGuid);
         if (!healed)
             healed = caster;
 
