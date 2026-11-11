@@ -128,4 +128,9 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
             }
         )
     );
+
+    // PvE (off in PvP combat and on players): keep our Rupture on a long-lived target once Slice and Dice is up. It is
+    // the bleed Hunger for Blood needs (never cast before: no bleed) and sits above Cold Blood (+ 6) so Cold Blood is
+    // not spent on a bleed that cannot crit.
+    triggers.push_back(new TriggerNode("pve rupture", { NextAction("rupture", ACTION_HIGH + 6.2f) }));
 }

@@ -118,4 +118,11 @@ void CombatRogueStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
+
+    // PvE cooldowns (the triggers are off in PvP combat and on players). Killing Spree was only a default action
+    // (ACTION_DEFAULT + 0.1, below every trigger) and never ran; Adrenaline Rush / Blade Flurry only came from the
+    // "boost" (hard fight by "balance") and "aoe" strategies. Below Slice and Dice (+ 5), above the finishers.
+    triggers.push_back(new TriggerNode("pve killing spree", { NextAction("killing spree", ACTION_HIGH + 4.5f) }));
+    triggers.push_back(new TriggerNode("pve adrenaline rush", { NextAction("adrenaline rush", ACTION_HIGH + 4.4f) }));
+    triggers.push_back(new TriggerNode("pve blade flurry", { NextAction("blade flurry", ACTION_HIGH + 4.3f) }));
 }

@@ -380,10 +380,8 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
             break;
 
         case CLASS_ROGUE:
-            if (tab == ROGUE_TAB_COMBAT)
-                engine->addStrategiesNoInit("combat", nullptr);
-            else // if (tab == ROGUE_TAB_ASSASSINATION || tab == ROGUE_TAB_SUBTLETY)
-                engine->addStrategiesNoInit("assassin", nullptr);
+            // "combat" / "assassin" / "subtlety" (Subtlety keeps "assassin" in battlegrounds and arenas).
+            engine->addStrategy(ai::rogue::SpecStrategyName(player), false);
             engine->addStrategiesNoInit("dps assist", "aoe", nullptr);
             break;
 

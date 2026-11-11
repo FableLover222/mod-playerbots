@@ -6,6 +6,7 @@
 
 #include "RogueAiObjectContext.h"
 #include "AiObjectContext.h"
+#include "AiFactory.h"
 #include "AssassinationRogueStrategy.h"
 #include "CombatRogueStrategy.h"
 #include "GenericRogueNonCombatStrategy.h"
@@ -20,6 +21,7 @@
 #include "RoguePvpCc.h"
 #include "RoguePveStealth.h"
 #include "RogueTriggers.h"
+#include "SubtletyRogueStrategy.h"
 
 class RogueStrategyFactoryInternal : public NamedObjectContext<Strategy>
 {
@@ -52,13 +54,13 @@ public:
     {
         creators["combat"] = &RogueCombatStrategyFactoryInternal::combat;
         creators["assassin"] = &RogueCombatStrategyFactoryInternal::assassin;
-        // creators["subtlety"] = &RogueCombatStrategyFactoryInternal::subtlety;
+        creators["subtlety"] = &RogueCombatStrategyFactoryInternal::subtlety;
     }
 
 private:
     static Strategy* combat(PlayerbotAI* botAI) { return new CombatRogueStrategy(botAI); }
     static Strategy* assassin(PlayerbotAI* botAI) { return new AssassinationRogueStrategy(botAI); }
-    // static Strategy* subtlety(PlayerbotAI* botAI) { return new SubtletyRogueStrategy(botAI); }
+    static Strategy* subtlety(PlayerbotAI* botAI) { return new SubtletyRogueStrategy(botAI); }
 };
 
 class RogueTriggerFactoryInternal : public NamedObjectContext<Trigger>
@@ -110,6 +112,13 @@ public:
         creators["pve sap"] = &RogueTriggerFactoryInternal::pve_sap;
         creators["pve premeditation"] = &RogueTriggerFactoryInternal::pve_premeditation;
         creators["pve shadowstep"] = &RogueTriggerFactoryInternal::pve_shadowstep;
+        creators["pve killing spree"] = &RogueTriggerFactoryInternal::pve_killing_spree;
+        creators["pve adrenaline rush"] = &RogueTriggerFactoryInternal::pve_adrenaline_rush;
+        creators["pve blade flurry"] = &RogueTriggerFactoryInternal::pve_blade_flurry;
+        creators["pve rupture"] = &RogueTriggerFactoryInternal::pve_rupture;
+        creators["pve shadow dance"] = &RogueTriggerFactoryInternal::pve_shadow_dance;
+        creators["pve shadow dance ambush"] = &RogueTriggerFactoryInternal::pve_shadow_dance_ambush;
+        creators["pve hemorrhage"] = &RogueTriggerFactoryInternal::pve_hemorrhage;
     }
 
 private:
@@ -172,6 +181,13 @@ private:
     static Trigger* pve_sap(PlayerbotAI* botAI) { return new PveSapTrigger(botAI); }
     static Trigger* pve_premeditation(PlayerbotAI* botAI) { return new PvePremeditationTrigger(botAI); }
     static Trigger* pve_shadowstep(PlayerbotAI* botAI) { return new PveShadowstepTrigger(botAI); }
+    static Trigger* pve_killing_spree(PlayerbotAI* botAI) { return new RoguePveKillingSpreeTrigger(botAI); }
+    static Trigger* pve_adrenaline_rush(PlayerbotAI* botAI) { return new RoguePveAdrenalineRushTrigger(botAI); }
+    static Trigger* pve_blade_flurry(PlayerbotAI* botAI) { return new RoguePveBladeFlurryTrigger(botAI); }
+    static Trigger* pve_rupture(PlayerbotAI* botAI) { return new RoguePveRuptureTrigger(botAI); }
+    static Trigger* pve_shadow_dance(PlayerbotAI* botAI) { return new RoguePveShadowDanceTrigger(botAI); }
+    static Trigger* pve_shadow_dance_ambush(PlayerbotAI* botAI) { return new RoguePveShadowDanceAmbushTrigger(botAI); }
+    static Trigger* pve_hemorrhage(PlayerbotAI* botAI) { return new RoguePveHemorrhageTrigger(botAI); }
 };
 
 class RogueAiObjectContextInternal : public NamedObjectContext<Action>
@@ -366,4 +382,43 @@ void RogueAiObjectContext::BuildSharedValueContexts(
     SharedNamedObjectContextList<UntypedValue>& valueContexts)
 {
     AiObjectContext::BuildSharedValueContexts(valueContexts);
+}
+
+std::string ai::rogue::SpecStrategyName(Player* player)
+{
+    switch (AiFactory::GetPlayerSpecTab(player))
+    {
+        case ROGUE_TAB_COMBAT:
+            return "combat";
+        case ROGUE_TAB_SUBTLETY:
+            return player->InBattleground() || player->InArena() ? "assassin" : "subtlety";
+        default:
+            return "assassin";
+    }
+}
+
+void ai::rogue::SyncSpecStrategy(PlayerbotAI* botAI)
+{
+    Player* bot = botAI ? botAI->GetBot() : nullptr;
+    if (!bot || bot->getClass() != CLASS_ROGUE)
+        return;
+
+    std::string const wanted = SpecStrategyName(bot);
+    std::string change;
+    bool found = false;
+    for (char const* name : { "combat", "assassin", "subtlety" })
+    {
+        if (!botAI->HasStrategy(name, BOT_STATE_COMBAT))
+            continue;
+
+        found = true;
+        if (wanted != name)
+            change += std::string("-") + name + ",";
+    }
+
+    // Nothing to fix, or no spec strategy at all (removed on purpose).
+    if (!found || change.empty())
+        return;
+
+    botAI->ChangeStrategy(change + "+" + wanted, BOT_STATE_COMBAT);
 }

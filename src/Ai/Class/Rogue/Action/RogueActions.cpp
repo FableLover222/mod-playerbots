@@ -87,13 +87,15 @@ bool CastVanishAction::isUseful()
 
 bool CastEnvenomAction::isUseful()
 {
-    return AI_VALUE2(uint8, "energy", "self target") >= 35;
+    // In melee reach too (CastMeleeSpellAction): out of reach it was tried and FAILED.
+    return AI_VALUE2(uint8, "energy", "self target") >= 35 && CastMeleeSpellAction::isUseful();
 }
 
 bool CastEnvenomAction::isPossible()
 {
-    // alternate to eviscerate if talents unlearned
-    return bot->HasAura(SPELL_MASTER_POISONER_RANK_3);
+    // alternate to eviscerate if talents unlearned. Also the usual cast checks (GCD, rank, combo points): Envenom
+    // skipped them and was pushed into the global cooldown (live Assassination rogue: 36 FAILED, 28 OK).
+    return bot->HasAura(SPELL_MASTER_POISONER_RANK_3) && CastMeleeSpellAction::isPossible();
 }
 
 bool CastTricksOfTheTradeOnMainTankAction::isUseful()

@@ -18,7 +18,85 @@ namespace
 {
 constexpr uint32 SPELL_STEALTH = 1784;
 constexpr uint32 SPELL_SPRINT_RANK_1 = 2983;
+constexpr uint32 SPELL_KILLING_SPREE = 51690;
+constexpr uint32 SPELL_ADRENALINE_RUSH = 13750;
+constexpr uint32 SPELL_BLADE_FLURRY = 13877;
+constexpr uint32 SPELL_SHADOW_DANCE = 51713;
+
+// Known in the ACTIVE talent group. "spell id" also returns the other dual-spec group's talent spells (they stay in
+// the spell map, Player::HasSpell checks the spec mask): Blade Flurry / Adrenaline Rush were pushed and IMPOSSIBLE
+// every tick on an Assassination rogue with a Combat second spec, Mutilate / Hunger for Blood on a Combat one.
+bool RogueKnows(PlayerbotAI* botAI, Player* bot, std::string const& spell)
+{
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+    return spellId && bot->HasSpell(spellId);
 }
+
+// Known in the active talent group (any rank) and off cooldown.
+bool RogueSpellReady(PlayerbotAI* botAI, Player* bot, std::string const& spell)
+{
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+    return spellId && bot->HasSpell(spellId) && !bot->HasSpellCooldown(spellId);
+}
+
+// PvE rotation target: the current target, a creature that is not a player's pet / guardian, in melee reach, out of
+// PvP combat. nullptr otherwise.
+Unit* RoguePveMeleeTarget(PlayerbotAI* botAI, Player* bot)
+{
+    if (ai::pvp::IsInPvpCombat(bot))
+        return nullptr;
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (!target || !target->IsAlive() || !target->IsInWorld() || target->GetMapId() != bot->GetMapId())
+        return nullptr;
+
+    if (target->GetCharmerOrOwnerPlayerOrPlayerItself() || !bot->IsWithinMeleeRange(target))
+        return nullptr;
+
+    return target;
+}
+
+// A dungeon / raid boss, a world boss, or an elite with 6x the rogue's health.
+bool RogueIsBossFight(Player* bot, Unit* target)
+{
+    Creature* creature = target->ToCreature();
+    if (!creature)
+        return false;
+
+    if (creature->IsDungeonBoss() || creature->isWorldBoss())
+        return true;
+
+    return creature->isElite() && creature->GetMaxHealth() >= 6 * bot->GetMaxHealth();
+}
+
+// The target lives `seconds` more at the group's estimated damage, or is a boss.
+bool RogueTargetLasts(PlayerbotAI* botAI, Player* bot, Unit* target, float seconds)
+{
+    if (RogueIsBossFight(bot, target))
+        return true;
+
+    float const dps = botAI->GetAiObjectContext()->GetValue<float>("estimated group dps")->Get();
+    return dps <= 0.0f || target->GetHealth() / dps >= seconds;
+}
+
+// An enemy within `range` yd of the rogue under a crowd control that damage breaks (Sap, Polymorph, Blind, ...).
+// Only called with the cooldown ready, so the scan runs a few times per cooldown.
+bool RogueBreakableCcNear(PlayerbotAI* botAI, Player* bot, float range)
+{
+    GuidVector const targets = botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets")->Get();
+    for (ObjectGuid const& guid : targets)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || !bot->IsWithinDistInMap(unit, range))
+            continue;
+
+        if (unit->HasBreakableByDamageCrowdControlAura())
+            return true;
+    }
+
+    return false;
+}
+}  // namespace
 
 // bool AdrenalineRushTrigger::isPossible()
 // {
@@ -576,3 +654,101 @@ Unit* FindRogueGougeTarget(PlayerbotAI* botAI)
     return nullptr;
 }
 // ---- end PvP round 4 ---------------------------------------------------------------------------------------------
+
+bool HungerForBloodTrigger::IsActive()
+{
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->HasAuraState(AURA_STATE_BLEEDING) || !RogueKnows(botAI, bot, "hunger for blood"))
+        return false;
+
+    return BuffTrigger::IsActive();
+}
+
+bool AdrenalineRushTrigger::IsActive()
+{
+    return RogueSpellReady(botAI, bot, "adrenaline rush") && BoostTrigger::IsActive();
+}
+
+bool BladeFlurryTrigger::IsActive() { return RogueSpellReady(botAI, bot, "blade flurry") && BoostTrigger::IsActive(); }
+
+// ---- PvE rotation ----------------------------------------------------------------------------------------------
+
+bool RoguePveKillingSpreeTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || !RogueSpellReady(botAI, bot, "killing spree"))
+        return false;
+
+    if (bot->HasAura(SPELL_ADRENALINE_RUSH) || bot->GetPower(POWER_ENERGY) > 60)
+        return false;
+
+    return RogueTargetLasts(botAI, bot, target, 8.0f) && !RogueBreakableCcNear(botAI, bot, 12.0f);
+}
+
+bool RoguePveAdrenalineRushTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || bot->HasAura(SPELL_ADRENALINE_RUSH) || bot->HasAura(SPELL_KILLING_SPREE))
+        return false;
+
+    if (bot->GetPower(POWER_ENERGY) > 50 || !RogueIsBossFight(bot, target))
+        return false;
+
+    return RogueSpellReady(botAI, bot, "adrenaline rush");
+}
+
+bool RoguePveBladeFlurryTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || bot->HasAura(SPELL_BLADE_FLURRY) || !RogueSpellReady(botAI, bot, "blade flurry"))
+        return false;
+
+    if (!RogueIsBossFight(bot, target) && AI_VALUE(uint8, "aoe count") < 2)
+        return false;
+
+    return !RogueBreakableCcNear(botAI, bot, 10.0f);
+}
+
+bool RoguePveRuptureTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || AI_VALUE2(uint8, "combo", "current target") < 4 || !RogueKnows(botAI, bot, "rupture"))
+        return false;
+
+    // Slice and Dice first (its own trigger, from 2 combo points).
+    if (!botAI->HasAura("slice and dice", bot) && RogueKnows(botAI, bot, "slice and dice"))
+        return false;
+
+    Aura* rupture = botAI->GetAura("rupture", target, true);
+    if (rupture && rupture->GetDuration() > 2 * IN_MILLISECONDS)
+        return false;
+
+    return RogueTargetLasts(botAI, bot, target, 12.0f);
+}
+
+bool RoguePveShadowDanceTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || bot->HasAura(SPELL_SHADOW_DANCE) || bot->HasAura(SPELL_STEALTH))
+        return false;
+
+    if (bot->GetPower(POWER_ENERGY) < 60 || !RogueSpellReady(botAI, bot, "shadow dance"))
+        return false;
+
+    return RogueTargetLasts(botAI, bot, target, 8.0f);
+}
+
+bool RoguePveShadowDanceAmbushTrigger::IsActive()
+{
+    return bot->HasAura(SPELL_SHADOW_DANCE) && bot->GetPower(POWER_ENERGY) >= 60 && RoguePveMeleeTarget(botAI, bot);
+}
+
+bool RoguePveHemorrhageTrigger::IsActive()
+{
+    Unit* target = RoguePveMeleeTarget(botAI, bot);
+    if (!target || !RogueKnows(botAI, bot, "hemorrhage") || botAI->HasAura("hemorrhage", target))
+        return false;
+
+    return RogueTargetLasts(botAI, bot, target, 8.0f);
+}
+// ---- end PvE rotation --------------------------------------------------------------------------------------------

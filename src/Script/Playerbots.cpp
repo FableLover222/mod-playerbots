@@ -27,6 +27,7 @@
 #include "PlayerbotSpellRepository.h"
 #include "PlayerbotWorldThreadProcessor.h"
 #include "RandomPlayerbotMgr.h"
+#include "RogueAiObjectContext.h"
 #include "ScriptMgr.h"
 #include "ServerScript.h"
 #include "SessionScript.h"
@@ -149,8 +150,15 @@ public:
     // of talent abilities (rank 1 Mortal Strike at level 80).
     void OnPlayerAfterSpecSlotChanged(Player* player, uint8 /*newSlot*/) override
     {
-        if (PlayerbotsMgr::instance().GetPlayerbotAI(player) && !IsRealPlayer(player) && !IsSelfBot(player))
+        PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
+        if (!botAI)
+            return;
+
+        if (!IsRealPlayer(player) && !IsSelfBot(player))
             PlayerbotFactory::LearnTalentSpellRanks(player);
+
+        // The spec strategy follows the new talent group (self-bots included).
+        ai::rogue::SyncSpecStrategy(botAI);
     }
 
     void OnPlayerLogin(Player* player) override

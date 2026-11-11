@@ -30,6 +30,10 @@ class HungerForBloodTrigger : public BuffTrigger
 {
 public:
     HungerForBloodTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "hunger for blood") {}
+
+    // Known, and a bleed on the target (AURA_STATE_BLEEDING): without one Hunger for Blood was pushed and IMPOSSIBLE
+    // every tick, and never cast in Assassination (no Rupture there).
+    bool IsActive() override;
 };
 
 class AdrenalineRushTrigger : public BoostTrigger
@@ -37,13 +41,17 @@ class AdrenalineRushTrigger : public BoostTrigger
 public:
     AdrenalineRushTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "adrenaline rush") {}
 
-    // bool isPossible();
+    // Known and off cooldown (pushed and IMPOSSIBLE on every tick of the cooldown before).
+    bool IsActive() override;
 };
 
 class BladeFlurryTrigger : public BoostTrigger
 {
 public:
     BladeFlurryTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "blade flurry") {}
+
+    // Known and off cooldown.
+    bool IsActive() override;
 };
 
 class RiposteAvailableTrigger : public SpellCanBeCastTrigger
@@ -280,5 +288,69 @@ public:
     bool IsActive() override { return FindRogueGougeTarget(botAI) != nullptr; }
 };
 // ---- end PvP round 4 ---------------------------------------------------------------------------------------------
+
+// ---- PvE rotation (2026-11-11). Every trigger below is off in PvP combat (ai::pvp::IsInPvpCombat) and on players:
+// the PvP rotation keeps its own triggers. All need a creature target in melee reach and the spell known and ready.
+
+// Combat: Killing Spree on cooldown; not on a dying target, not during Adrenaline Rush (two energy cooldowns), not
+// near a crowd-controlled mob (it jumps to every enemy within 10 yd) and not with the energy near the cap.
+class RoguePveKillingSpreeTrigger : public Trigger
+{
+public:
+    RoguePveKillingSpreeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve killing spree") {}
+    bool IsActive() override;
+};
+
+// Combat: Adrenaline Rush on cooldown in a boss fight (dungeon / raid boss or a big elite), not during Killing Spree
+// and not near the energy cap.
+class RoguePveAdrenalineRushTrigger : public Trigger
+{
+public:
+    RoguePveAdrenalineRushTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve adrenaline rush") {}
+    bool IsActive() override;
+};
+
+// Combat: Blade Flurry (+20% attack speed in 3.3.5) on cooldown in a boss fight or with a second enemy in reach; never
+// near a crowd-controlled mob (the extra hits break it).
+class RoguePveBladeFlurryTrigger : public Trigger
+{
+public:
+    RoguePveBladeFlurryTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve blade flurry") {}
+    bool IsActive() override;
+};
+
+// Assassination: 4+ combo points and no Rupture of ours on a target that lives 12+ s: Rupture (damage, and the bleed
+// Hunger for Blood needs).
+class RoguePveRuptureTrigger : public Trigger
+{
+public:
+    RoguePveRuptureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve rupture") {}
+    bool IsActive() override;
+};
+
+// Subtlety: Shadow Dance on cooldown with energy for Ambush, on a target that lives 8+ s.
+class RoguePveShadowDanceTrigger : public Trigger
+{
+public:
+    RoguePveShadowDanceTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve shadow dance") {}
+    bool IsActive() override;
+};
+
+// Subtlety: inside Shadow Dance with energy for Ambush: Ambush is the builder.
+class RoguePveShadowDanceAmbushTrigger : public Trigger
+{
+public:
+    RoguePveShadowDanceAmbushTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve shadow dance ambush") {}
+    bool IsActive() override;
+};
+
+// Subtlety: no Hemorrhage debuff on a target that lives 8+ s: Hemorrhage above the Backstab builder.
+class RoguePveHemorrhageTrigger : public Trigger
+{
+public:
+    RoguePveHemorrhageTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pve hemorrhage") {}
+    bool IsActive() override;
+};
+// ---- end PvE rotation --------------------------------------------------------------------------------------------
 
 #endif
