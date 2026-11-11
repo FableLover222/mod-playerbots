@@ -58,6 +58,12 @@ void GenericDKStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mind freeze on enemy healer",
                         { NextAction("mind freeze on enemy healer", ACTION_HIGH + 1) }));
+    // PvE + PvP: Mind Freeze on the current target or another casting attacker in melee; Strangulate (30 yd) when Mind
+    // Freeze cannot answer (out of melee or on cooldown). Below the PvP kill-target interrupts (ACTION_INTERRUPT + 0.5..2).
+    triggers.push_back(
+        new TriggerNode("mind freeze interrupt", { NextAction("mind freeze on interrupt target", ACTION_INTERRUPT) }));
+    triggers.push_back(new TriggerNode("strangulate interrupt",
+                                       { NextAction("strangulate on interrupt target", ACTION_INTERRUPT - 0.5f) }));
     triggers.push_back(new TriggerNode(
         "horn of winter", { NextAction("horn of winter", ACTION_NORMAL + 1) }));
     triggers.push_back(new TriggerNode("critical health",

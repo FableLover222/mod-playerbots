@@ -67,20 +67,39 @@ bool AntiMagicShellTrigger::IsActive()
     if (!bot->IsInCombat() || botAI->HasAura("anti-magic shell", bot))
         return false;
 
-    if (!ai::pvp::IsInPvpCombat(bot) &&
-        AI_VALUE2(uint8, "health", "self target") > sPlayerbotAIConfig.MediumHealth)
-        return false;
+    // Harmful magic casts aimed at the DK; "heavy" = from a boss or an elite of the DK's level or above (PvE).
+    bool magicCast = false;
+    bool heavyCast = false;
+    GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
+    for (ObjectGuid const& guid : attackers)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive())
+            continue;
 
-    if (IsAttackerCastingAtBot(botAI, bot, [](SpellInfo const* info)
-                               { return (info->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC) != 0; }))
-        return true;
+        Spell* spell = ai::pvp::GetHarmfulCastAt(unit, bot);
+        if (!spell || !(spell->m_spellInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC))
+            continue;
+
+        magicCast = true;
+        if (Creature* creature = unit->ToCreature())
+            if (creature->IsDungeonBoss() || creature->isWorldBoss() ||
+                (creature->isElite() && creature->GetLevel() >= bot->GetLevel()))
+                heavyCast = true;
+    }
 
     uint8 magicDots = 0;
     for (AuraEffect const* effect : bot->GetAuraEffectsByType(SPELL_AURA_PERIODIC_DAMAGE))
         if (effect->GetSpellInfo()->GetSchoolMask() & SPELL_SCHOOL_MASK_MAGIC)
             ++magicDots;
 
-    return magicDots >= ANTI_MAGIC_SHELL_MAGIC_DOTS;
+    if (ai::pvp::IsInPvpCombat(bot))
+        return magicCast || magicDots >= ANTI_MAGIC_SHELL_MAGIC_DOTS;
+
+    // PvE (was: only below medium health): a boss / elite nuke at the DK at any health; trash casts and two magic
+    // DoTs once the DK is hurt; three magic DoTs always.
+    bool const hurt = AI_VALUE2(uint8, "health", "self target") <= sPlayerbotAIConfig.MediumHealth;
+    return heavyCast || magicDots >= ANTI_MAGIC_SHELL_MAGIC_DOTS || (hurt && (magicCast || magicDots >= 2));
 }
 
 bool IceboundFortitudeStunnedTrigger::IsActive()
@@ -612,4 +631,60 @@ bool PvpScourgeStrikeTrigger::IsActive()
         return false;
 
     return ai::pvp::HasRunesFor(bot, sSpellMgr->GetSpellInfo(spellId));
+}
+
+// ---- Interrupts for PvE and PvP -------------------------------------------------------------------------------------
+// The stock "mind freeze" trigger looks at the current target only and "strangulate" was in no strategy: a DK never
+// silenced a caster it was not hitting (PvE adds, a healing mob) and used Strangulate only on the PvP kill-target path.
+
+Unit* FindDkInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
+{
+    Player* bot = botAI->GetBot();
+    if (!bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !IsDkSpellReady(botAI, spell))
+        return nullptr;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    if (!info)
+        return nullptr;
+
+    float const range = info->GetMaxRange(false, bot);
+    bool const melee = range <= NOMINAL_MELEE_RANGE + 0.5f;  // Mind Freeze: combat range (5 yd)
+
+    auto stops = [&](Unit* unit) -> bool
+    {
+        if (!unit || !unit->IsAlive() || !unit->IsInWorld() || !unit->IsInMap(bot) || !bot->IsValidAttackTarget(unit))
+            return false;
+
+        if (melee ? !bot->IsWithinMeleeRange(unit)
+                  : (bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit)))
+            return false;
+
+        return IsCastingInterruptible(unit) && !unit->IsImmunedToSpell(info) &&
+               botAI->IsInterruptableSpellCasting(unit, spell);
+    };
+
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (stops(target))
+        return target;
+
+    GuidVector const attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
+    for (ObjectGuid const& guid : attackers)
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit != target && stops(unit))
+            return unit;
+    }
+
+    return nullptr;
+}
+
+bool DkInterruptTrigger::IsActive()
+{
+    Unit* target = FindDkInterruptTarget(botAI, interruptSpell);
+    if (!target)
+        return false;
+
+    // Strangulate (2 min) only when Mind Freeze (10 s) cannot answer the same cast.
+    return interruptSpell != "strangulate" || !bot->IsWithinMeleeRange(target) || !IsDkSpellReady(botAI, "mind freeze");
 }

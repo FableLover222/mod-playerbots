@@ -387,4 +387,23 @@ public:
 };
 // ---- end PvP round 3 ---------------------------------------------------------------------------------------------
 
+// PvE + PvP: the current target, else another attacker in reach, casts something `spell` stops (Mind Freeze in melee,
+// Strangulate at 30 yd): interruptible cast, unit not immune, spell known / off cooldown / affordable.
+Unit* FindDkInterruptTarget(PlayerbotAI* botAI, std::string const& spell);
+
+// Fires on FindDkInterruptTarget; Strangulate only when Mind Freeze cannot answer the same cast.
+class DkInterruptTrigger : public Trigger
+{
+public:
+    DkInterruptTrigger(PlayerbotAI* botAI, std::string const name, std::string const spell)
+        : Trigger(botAI, name), interruptSpell(spell)
+    {
+    }
+
+    bool IsActive() override;
+
+private:
+    std::string const interruptSpell;
+};
+
 #endif

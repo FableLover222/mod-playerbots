@@ -443,4 +443,24 @@ public:
     std::string const getName() override { return "death grip interrupt"; }
 };
 
+Unit* FindDkInterruptTarget(PlayerbotAI* botAI, std::string const& spell);
+
+// PvE + PvP: Mind Freeze / Strangulate on FindDkInterruptTarget (current target first, else another casting attacker).
+class CastDkInterruptAction : public CastSpellAction
+{
+public:
+    CastDkInterruptAction(PlayerbotAI* botAI, std::string const name, std::string const spell)
+        : CastSpellAction(botAI, spell), actionName(name)
+    {
+    }
+
+    std::string const getName() override { return actionName; }
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+    Unit* GetTarget() override { return FindDkInterruptTarget(botAI, spell); }
+    bool isUseful() override { return GetTarget() && CastSpellAction::isUseful(); }
+
+private:
+    std::string const actionName;
+};
+
 #endif
