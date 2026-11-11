@@ -640,7 +640,8 @@ bool PvpScourgeStrikeTrigger::IsActive()
 Unit* FindDkInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
 {
     Player* bot = botAI->GetBot();
-    if (!bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) || !IsDkSpellReady(botAI, spell))
+    if ((!bot->IsInCombat() && !ai::pvp::IsInPvpCombat(bot)) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        !IsDkSpellReady(botAI, spell))
         return nullptr;
 
     uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();

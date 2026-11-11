@@ -9,11 +9,17 @@
 #include "FuryWarriorStrategy.h"
 #include "GenericWarriorNonCombatStrategy.h"
 #include "NamedObjectContext.h"
+#include "ControlInterrupt.h"
 #include "Playerbots.h"
 #include "TankWarriorStrategy.h"
 #include "WarriorActions.h"
 #include "WarriorPullStrategy.h"
 #include "WarriorTriggers.h"
+
+namespace
+{
+constexpr float INTERCEPT_INTERRUPT_MIN_RANGE = 8.0f;  // Intercept cannot be used inside 8 yd
+}
 
 class WarriorStrategyFactoryInternal : public NamedObjectContext<Strategy>
 {
@@ -165,10 +171,18 @@ private:
     static Trigger* sudden_death(PlayerbotAI* botAI) { return new SuddenDeathTrigger(botAI); }
     static Trigger* commanding_shout(PlayerbotAI* botAI) { return new CommandingShoutTrigger(botAI); }
     static Trigger* taunt_on_snare_target(PlayerbotAI* botAI) { return new TauntSnareTrigger(botAI); }
-    static Trigger* intercept(PlayerbotAI* botAI) { return new InterceptInterruptSpellTrigger(botAI); }
+    // Intercept (8-25 yd charge + 3 s stun) as an interrupt. Was InterceptInterruptSpellTrigger /
+    // InterceptInterruptEnemyHealerSpellTrigger: IsInterruptableSpellCasting never accepts a stun, so neither fired.
+    static Trigger* intercept(PlayerbotAI* botAI)
+    {
+        return new ControlInterruptTrigger(botAI, "intercept", "intercept",
+                                           ai::pvp::CONTROL_PICK_CURRENT | ai::pvp::CONTROL_PICK_ATTACKER,
+                                           INTERCEPT_INTERRUPT_MIN_RANGE);
+    }
     static Trigger* intercept_on_enemy_healer(PlayerbotAI* botAI)
     {
-        return new InterceptInterruptEnemyHealerSpellTrigger(botAI);
+        return new ControlInterruptTrigger(botAI, "intercept on enemy healer", "intercept",
+                                           ai::pvp::CONTROL_PICK_HEALER, INTERCEPT_INTERRUPT_MIN_RANGE);
     }
     static Trigger* pummel(PlayerbotAI* botAI) { return new PummelInterruptSpellTrigger(botAI); }
     static Trigger* pummel_on_enemy_healer(PlayerbotAI* botAI)
@@ -277,6 +291,8 @@ public:
         creators["thunder clap on snare target"] = &WarriorAiObjectContextInternal::thunder_clap_on_snare_target;
         creators["taunt on snare target"] = &WarriorAiObjectContextInternal::taunt_on_snare_target;
         creators["intercept on enemy healer"] = &WarriorAiObjectContextInternal::intercept_on_enemy_healer;
+        creators["intercept on interrupt target"] = &WarriorAiObjectContextInternal::intercept_on_interrupt_target;
+        creators["intercept on casting healer"] = &WarriorAiObjectContextInternal::intercept_on_casting_healer;
         creators["intercept on snare target"] = &WarriorAiObjectContextInternal::intercept_on_snare_target;
         creators["bladestorm"] = &WarriorAiObjectContextInternal::bladestorm;
         creators["heroic throw"] = &WarriorAiObjectContextInternal::heroic_throw;
@@ -345,6 +361,17 @@ private:
     }
     static Action* intercept_on_snare_target(PlayerbotAI* botAI) { return new CastInterceptOnSnareTargetAction(botAI); }
     static Action* intercept_on_enemy_healer(PlayerbotAI* botAI) { return new CastInterceptOnEnemyHealerAction(botAI); }
+    static Action* intercept_on_interrupt_target(PlayerbotAI* botAI)
+    {
+        return new CastControlInterruptAction(botAI, "intercept on interrupt target", "intercept",
+                                              ai::pvp::CONTROL_PICK_CURRENT | ai::pvp::CONTROL_PICK_ATTACKER,
+                                              INTERCEPT_INTERRUPT_MIN_RANGE);
+    }
+    static Action* intercept_on_casting_healer(PlayerbotAI* botAI)
+    {
+        return new CastControlInterruptAction(botAI, "intercept on casting healer", "intercept",
+                                              ai::pvp::CONTROL_PICK_HEALER, INTERCEPT_INTERRUPT_MIN_RANGE);
+    }
     static Action* taunt_on_snare_target(PlayerbotAI* botAI) { return new CastTauntOnSnareTargetAction(botAI); }
     static Action* thunder_clap_on_snare_target(PlayerbotAI* botAI) { return new CastThunderClapSnareAction(botAI); }
     static Action* berserker_stance(PlayerbotAI* botAI) { return new CastBerserkerStanceAction(botAI); }

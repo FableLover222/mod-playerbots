@@ -49,7 +49,8 @@ inline Spell* CurrentCastOf(Unit* unit)
 inline Unit* FindControlInterruptTarget(PlayerbotAI* botAI, std::string const& spell, uint8 pick, float minRange = 0.0f)
 {
     Player* bot = botAI->GetBot();
-    if (!bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+    // A duel opener is not combat yet (no hit landed): the first cast at the bot must still be answerable.
+    if ((!bot->IsInCombat() && !IsInPvpCombat(bot)) || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return nullptr;
 
     AiObjectContext* context = botAI->GetAiObjectContext();

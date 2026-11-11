@@ -118,12 +118,23 @@ void FuryWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             }
         )
     );
-    // Healer casting out of Pummel range (8-25 yd): Intercept stuns and interrupts. Berserker stance only.
+    // Out of Pummel range (8-25 yd): Intercept stuns and interrupts a casting enemy healer, else the casting current
+    // target / another casting attacker (PvE + PvP). Berserker stance only (Fury lives there). Above the charge /
+    // intercept gap closer ("enemy out of melee", ACTION_MOVE + 9), which otherwise took the cooldown first (bench2
+    // dkret4: 0 interrupt intercepts in 32 duels); Pummel (melee, ACTION_INTERRUPT) never overlaps the 8-25 yd band.
     triggers.push_back(
         new TriggerNode(
             "intercept on enemy healer",
             {
-                NextAction("intercept on enemy healer", ACTION_INTERRUPT - 1)
+                NextAction("intercept on casting healer", ACTION_INTERRUPT + 0.5f)
+            }
+        )
+    );
+    triggers.push_back(
+        new TriggerNode(
+            "intercept",
+            {
+                NextAction("intercept on interrupt target", ACTION_INTERRUPT + 0.4f)
             }
         )
     );
