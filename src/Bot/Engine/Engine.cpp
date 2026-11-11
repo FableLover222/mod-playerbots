@@ -7,6 +7,7 @@
 #include "Engine.h"
 #include "Action.h"
 #include "Event.h"
+#include "Map.h"
 #include "PerfMonitor.h"
 #include "Playerbots.h"
 #include "Queue.h"
@@ -1028,6 +1029,7 @@ namespace
 struct EngineTrace
 {
     std::unordered_set<uint32> specs;  // class * 16 + tab
+    bool world = false;                // Playerbots.EngineTraceWorld: also bots in dungeon / raid (PvE) combat
     std::mutex lock;
     FILE* file = nullptr;
 
@@ -1042,12 +1044,15 @@ struct EngineTrace
                 continue;
             specs.insert(uint32(std::stoul(s.substr(0, colon))) * 16 + uint32(std::stoul(s.substr(colon + 1))));
         }
+        world = sConfigMgr->GetOption<bool>("Playerbots.EngineTraceWorld", false, false);
     }
 
     bool Wants(Player* bot) const
     {
-        // arena bots, and bench duels (bot vs bot duel bench diagnostics)
-        return !specs.empty() && (bot->InArena() || (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS)) &&
+        // arena bots, bench duels (bot vs bot duel bench diagnostics) and, with EngineTraceWorld, PvE instance combat
+        return !specs.empty() &&
+               (bot->InArena() || (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS) ||
+                (world && bot->IsInCombat() && bot->GetMap()->IsDungeon() && !bot->InBattleground())) &&
                specs.count(uint32(bot->getClass()) * 16 + AiFactory::GetPlayerSpecTab(bot));
     }
 

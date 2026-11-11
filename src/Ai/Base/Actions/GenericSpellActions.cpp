@@ -6,12 +6,14 @@
 
 #include "GenericSpellActions.h"
 #include "Chat.h"
+#include "Engine.h"
 #include "Event.h"
 #include "GenericBuffUtils.h"
 #include "Group.h"
 #include "ItemTemplate.h"
 #include "ObjectDefines.h"
 #include "Opcodes.h"
+#include "Pet.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PvpCastGate.h"
@@ -19,6 +21,8 @@
 #include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include "Spell.h"
+#include "SpellMgr.h"
 #include "WorldPacket.h"
 #include <ctime>
 #include <unordered_set>
@@ -189,6 +193,36 @@ namespace
                 return false;
         }
     }
+
+    // Not enough mana / rage / energy / runic power for the spell's cost (spell mods included, no charge consumed):
+    // CanCastSpell checks with TRIGGERED_IGNORE_POWER_AND_REAGENT_COST, so such casts were tried and FAILED NO_POWER.
+    bool IsShortOfPower(Player* bot, uint32 spellId)
+    {
+        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+        if (!info || info->PowerType >= MAX_POWERS || info->PowerType == POWER_RUNE ||
+            info->PowerType == POWER_HAPPINESS)
+            return false;
+
+        int32 const cost = info->CalcPowerCost(bot, info->GetSchoolMask());
+        return cost > 0 && int32(bot->GetPower(Powers(info->PowerType))) < cost;
+    }
+
+    // A melee-range spell ("Combat Range") on a unit out of the server's melee reach: the same test as
+    // Spell::CheckRange(strict), leeway included, so it is true exactly when the cast would fail OUT_OF_RANGE.
+    bool IsMeleeSpellOutOfReach(Player* bot, uint32 spellId, Unit* target)
+    {
+        if (!spellId || !target || target == bot || bot->GetVehicleBase() == target)
+            return false;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info || !info->RangeEntry || info->RangeEntry->ID == 1 || !(info->RangeEntry->Flags & SPELL_RANGE_MELEE))
+            return false;
+
+        float maxRange = bot->GetSpellMaxRangeForTarget(target, info);
+        bot->ApplySpellMod(info->Id, SPELLMOD_RANGE, maxRange);
+        maxRange -= bot->GetLeewayBonusRange(target) > 0.0f ? MIN_MELEE_REACH : 2 * MIN_MELEE_REACH;
+        return !bot->IsWithinMeleeRange(target, std::max(maxRange, 0.0f));
+    }
 }
 
 CastSpellAction::CastSpellAction(PlayerbotAI* botAI, std::string const spell)
@@ -289,6 +323,28 @@ bool CastSpellAction::isPossible()
     Unit* spellTarget = GetTarget();
     if (!botAI->CanCastSpell(spell, spellTarget))
         return false;
+
+    // CanCastSpell accepts SPELL_FAILED_OUT_OF_RANGE for every spell, so melee builders (rogue Sinister Strike /
+    // Mutilate, ...) were cast and FAILED every tick while the bot was still closing in. Impossible instead: the engine
+    // goes on to the alternatives / "reach melee" without a doomed cast (not for legacy bots, not for pet spells).
+    // Likewise a spell the bot cannot pay for (CanCastSpell ignores the power cost): FAILED NO_POWER every tick.
+    if (!botAI->IsLegacyPvp())
+    {
+        uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+        Pet* pet = bot->GetPet();
+        if (!(pet && pet->HasSpell(spellId)))
+        {
+            char const* gate = IsMeleeSpellOutOfReach(bot, spellId, spellTarget) ? " melee out of reach"
+                               : IsShortOfPower(bot, spellId)                    ? " no power"
+                                                                                 : nullptr;
+            if (gate)
+            {
+                if (EngineTraceWants(bot))
+                    EngineTraceWrite(bot, ("GATE " + spell + gate).c_str());
+                return false;
+            }
+        }
+    }
 
     if (BreaksPvpTeamControl(botAI, spell, spellTarget))
         return false;
