@@ -25,7 +25,10 @@ bool NearestEnemyPlayersValue::AcceptUnit(Unit* unit)
 
     bool inCannon = botAI->IsInVehicle(false, true);
     Player* enemy = dynamic_cast<Player*>(unit);
-    if (enemy && botAI->IsOpposing(enemy) && enemy->IsPvP() &&
+    // FFA PvP (both FFA-flagged, e.g. Gurubashi arena or a bench world fight): the core makes them hostile whatever
+    // their faction, so a same-faction FFA player is an enemy too (v101: same-faction FFA rounds idled 150 s).
+    bool const ffa = enemy && enemy->IsFFAPvP() && bot->IsFFAPvP();
+    if (enemy && (ffa || (botAI->IsOpposing(enemy) && enemy->IsPvP())) &&
         !sPlayerbotAIConfig.IsPvpProhibited(enemy->GetZoneId(), enemy->GetAreaId()) &&
         !enemy->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NON_ATTACKABLE_2) &&
         ((inCannon || !enemy->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE))) &&

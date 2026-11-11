@@ -174,6 +174,23 @@ bool MovementAction::MoveTo(uint32 mapId, float x, float y, float z, bool /*idle
                             bool exact_waypoint, MovementPriority priority, bool lessDelay, bool backwards)
 {
     UpdateMovementState();
+    // Duel area: the core starts a "fled" countdown beyond 50 yd from the duel flag. Kite / flee points of a duel
+    // are pulled back to 36 yd from the flag (bench v94 on open ground: old-AI hunters kited out and lost by
+    // fleeing; players' duels with bots too).
+    if (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS && mapId == bot->GetMapId())
+        if (GameObject* flag = bot->GetMap()->GetGameObject(bot->GetGuidValue(PLAYER_DUEL_ARBITER)))
+        {
+            float dx = x - flag->GetPositionX(), dy = y - flag->GetPositionY();
+            float d = std::sqrt(dx * dx + dy * dy);
+            if (d > 36.0f)
+            {
+                x = flag->GetPositionX() + dx * 36.0f / d;
+                y = flag->GetPositionY() + dy * 36.0f / d;
+                z = bot->GetMapHeight(x, y, z + 5.0f);
+                if (z <= INVALID_HEIGHT)
+                    return false;
+            }
+        }
     if (!IsMovingAllowed())
     {
         return false;

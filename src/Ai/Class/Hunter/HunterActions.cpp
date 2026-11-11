@@ -7,6 +7,7 @@
 #include "HunterActions.h"
 #include "CreatureAI.h"
 #include "Event.h"
+#include "GameObject.h"
 #include "GenericSpellActions.h"
 #include "HunterPvpMove.h"
 #include "HunterPvpVideo.h"
@@ -29,6 +30,32 @@ constexpr float HUNTER_DISENGAGE_RANGE = 8.0f;   // slowed melee inside this: Di
 constexpr float CONCUSSIVE_MIN_RANGE = 5.0f;     // 3.3.5 ranged-shot minimum range
 constexpr float CONCUSSIVE_MAX_RANGE = 25.0f;
 constexpr uint32 DISENGAGE_FREE_CONTACT_MS = 2500;  // v61: a free melee in contact this long (Wing Clip failed)
+
+// Duel area: the core starts a "fled" countdown beyond 50 yd from the duel flag. Disengage leaps ~18 yd opposite to
+// the facing; no leap that lands beyond 40 yd from the flag (bench v95 on open ground: hunters disengaged out of the
+// duel area leap by leap and lost by fleeing; the v95 MoveTo clamp does not cover the leap).
+// v97: a leap that would land outside is turned up to 90 degrees either way (smallest turn first) so it runs along
+// the duel circle; true = no facing keeps the landing inside (skip the leap).
+bool DisengageLeavesDuelArea(Player* bot, float& facing)
+{
+    if (!bot->duel || bot->duel->State != DUEL_STATE_IN_PROGRESS)
+        return false;
+    GameObject* flag = bot->GetMap()->GetGameObject(bot->GetGuidValue(PLAYER_DUEL_ARBITER));
+    if (!flag)
+        return false;
+    for (float off : {0.0f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f, 1.4f, -1.4f, 1.57f, -1.57f})
+    {
+        float const f = facing + off;
+        float const x = bot->GetPositionX() - 18.0f * std::cos(f);
+        float const y = bot->GetPositionY() - 18.0f * std::sin(f);
+        if (flag->GetExactDist2d(x, y) <= 40.0f)
+        {
+            facing = f;
+            return false;
+        }
+    }
+    return true;
+}
 }  // namespace
 
 Unit* CastConcussiveShotOnMeleeAction::GetTarget()
@@ -129,11 +156,14 @@ bool CastDisengageFromMeleeAction::Execute(Event event)
     // our healer / the team, at most 70 degrees off the straight line away from the melee (HunterPvpMove.h).
     if (!botAI->IsLegacyPvp() && bot->isMoving())
         bot->StopMoving();
-    float const facing = botAI->IsLegacyPvp() ? bot->GetAngle(melee)
-                                               : ai::pvp::hunter::move::DisengageFacing(bot, melee);
+    float facing = botAI->IsLegacyPvp() ? bot->GetAngle(melee)
+                                         : ai::pvp::hunter::move::DisengageFacing(bot, melee);
+    float const wanted = facing;
+    if (DisengageLeavesDuelArea(bot, facing))
+        return false;
     bot->SetOrientation(facing);
     // Stop any kite step and turn on the client too (the leap goes opposite to the facing the server sends).
-    if (!botAI->IsLegacyPvp())
+    if (!botAI->IsLegacyPvp() || facing != wanted)
         bot->SetFacingTo(facing);
     return CastSpellAction::Execute(event);
 }
@@ -469,7 +499,12 @@ bool CastDisengageAction::Execute(Event event)
         return false;
 
     // can cast spell check passed in isUseful()
-    bot->SetOrientation(bot->GetAngle(target));
+    float facing = bot->GetAngle(target);
+    if (DisengageLeavesDuelArea(bot, facing))
+        return false;
+    bot->SetOrientation(facing);
+    if (facing != bot->GetAngle(target))
+        bot->SetFacingTo(facing);
     return CastSpellAction::Execute(event);
 }
 

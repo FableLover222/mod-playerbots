@@ -759,3 +759,14 @@ bool ForceRebuffPendingTrigger::IsActive()
 {
     return botAI->forceRebuff.IsPending();
 }
+
+// A duel in progress whose opponent is not our target. "no attackers" (the only duel engage trigger) needs the
+// opponent to have attacked us first, so a ranged bot at range idled in the non-combat engine until it was hit
+// (bench: MM hunters doing 0 damage for whole duels; also player-vs-bot duels).
+bool DuelOpponentNotTargetedTrigger::IsActive()
+{
+    if (!bot->duel || bot->duel->State != DUEL_STATE_IN_PROGRESS || !bot->duel->Opponent)
+        return false;
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target != bot->duel->Opponent;
+}

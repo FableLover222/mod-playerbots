@@ -1046,7 +1046,8 @@ struct EngineTrace
 
     bool Wants(Player* bot) const
     {
-        return !specs.empty() && bot->InArena() &&
+        // arena bots, and bench duels (bot vs bot duel bench diagnostics)
+        return !specs.empty() && (bot->InArena() || (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS)) &&
                specs.count(uint32(bot->getClass()) * 16 + AiFactory::GetPlayerSpecTab(bot));
     }
 

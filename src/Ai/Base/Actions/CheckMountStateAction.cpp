@@ -84,12 +84,26 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     }
     ClearStaleFlightFlags();
 
+    // Duel (requested, counting down or running): never mount, get off a mount. At duel distance (15-30 yd) the
+    // travel rule below mounted both bots during the countdown and they then stood 4 yd apart, mounted, until the
+    // round timed out (bench v90: every hunter-vs-warrior duel timeout).
+    if (bot->duel && bot->duel->State != DUEL_STATE_COMPLETED)
+    {
+        if (bot->IsMounted())
+        {
+            Dismount();
+            return true;
+        }
+        return false;
+    }
+
     // Determine if there are no attackers
     bool noAttackers = !AI_VALUE2(bool, "combat", "self target") || !AI_VALUE(uint8, "attacker count");
     bool enemy = AI_VALUE(Unit*, "enemy player target");
     bool dps = AI_VALUE(Unit*, "dps target");
     bool shouldDismount = false;
     bool shouldMount = false;
+    bool pvpApproach = false;
 
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
     if (currentTarget)
@@ -101,6 +115,14 @@ bool CheckMountStateAction::Execute(Event /*event*/)
 
         shouldDismount = (distanceToTarget <= dismountDistance + combatReach);
         shouldMount = (distanceToTarget > mountDistance + combatReach);
+
+        // v102 PvP approach (world PvP / BG / FFA, enemy player or its pet as target): the proactive dismount does
+        // not stop the bot (it keeps running in, like a player's auto dismount).
+        Player* enemyPlayer = currentTarget->GetCharmerOrOwnerPlayerOrPlayerItself();
+        if (enemyPlayer && enemyPlayer != bot && !bot->IsFlying() && bot->IsValidAttackTarget(currentTarget))
+        {
+            pvpApproach = true;
+        }
     }
     else
     {
@@ -116,7 +138,7 @@ bool CheckMountStateAction::Execute(Event /*event*/)
 
     if (shouldDismount && bot->IsMounted())
     {
-        Dismount();
+        Dismount(!pvpApproach);
         return true;
     }
 
@@ -254,9 +276,11 @@ bool CheckMountStateAction::Mount()
     return false;
 }
 
-void CheckMountStateAction::Dismount()
+void CheckMountStateAction::Dismount(bool stop)
 {
-    if (bot->isMoving())
+    // Into combat on the ground the bot keeps running (the next action moves / casts at once, like a player's
+    // auto dismount); out of combat or in the air it stops first. stop = false: a PvP approach (never in the air).
+    if (bot->isMoving() && (bot->IsFlying() || (stop && !bot->IsInCombat())))
         bot->StopMoving();
 
     WorldPacket emptyPacket;

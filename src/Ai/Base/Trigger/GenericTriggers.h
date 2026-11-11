@@ -350,6 +350,14 @@ public:
     bool IsActive() override;
 };
 
+class DuelOpponentNotTargetedTrigger : public Trigger
+{
+public:
+    DuelOpponentNotTargetedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "duel opponent not targeted") {}
+
+    bool IsActive() override;
+};
+
 class NoAttackersTrigger : public Trigger
 {
 public:

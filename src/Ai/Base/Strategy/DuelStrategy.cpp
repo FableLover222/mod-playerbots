@@ -14,6 +14,9 @@ void DuelStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         new TriggerNode("duel requested", { NextAction("accept duel", relevance) }));
     triggers.push_back(
         new TriggerNode("no attackers", { NextAction("attack duel opponent", 70.0f) }));
+    // engage the opponent once the countdown ends, not only after it attacked us
+    triggers.push_back(
+        new TriggerNode("duel opponent not targeted", { NextAction("attack duel opponent", 70.0f) }));
 }
 
 DuelStrategy::DuelStrategy(PlayerbotAI* botAI) : PassThroughStrategy(botAI) {}

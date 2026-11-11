@@ -228,7 +228,15 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
 
 bool AttackDuelOpponentAction::isUseful() { return AI_VALUE(Unit*, "duel target"); }
 
-bool AttackDuelOpponentAction::Execute(Event /*event*/) { return Attack(AI_VALUE(Unit*, "duel target")); }
+bool AttackDuelOpponentAction::Execute(Event /*event*/)
+{
+    Unit* target = AI_VALUE(Unit*, "duel target");
+    // Attack() refuses a target out of line of sight, so a duel opponent behind a terrain bump was never engaged
+    // and both bots stood still until the round timed out (bench v92, lane 1): walk towards it until we see it.
+    if (target && target->IsInWorld() && !bot->IsWithinLOSInMap(target))
+        return MoveNear(target, 8.0f);
+    return Attack(target);
+}
 
 bool MeleeAction::isUseful()
 {
