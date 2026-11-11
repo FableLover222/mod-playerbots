@@ -171,4 +171,18 @@ void DpsPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // waits for melee reach in PvP.
     triggers.push_back(new TriggerNode("pvp hammer of wrath", { NextAction("hammer of wrath", ACTION_HIGH + 5) }));
     triggers.push_back(new TriggerNode("pvp art of war exorcism", { NextAction("exorcism", ACTION_HIGH + 1.5f) }));
+
+    // Crowd control (bench 2026-11-11: 0 Hammer of Justice / Repentance in arenas and duels).
+    // PvE + PvP: Repentance (talent, 20 yd) stops a cast Hammer of Justice cannot reach or is on cooldown for; in PvP
+    // never on the current target.
+    triggers.push_back(
+        new TriggerNode("repentance interrupt", { NextAction("repentance on interrupt target", ACTION_INTERRUPT - 1) }));
+    // PvP: Repentance on a second target - the enemy healer in our burst window, or a melee on us / a partner under 50%.
+    triggers.push_back(
+        new TriggerNode("pvp repentance healer", { NextAction("repentance on pvp healer", ACTION_HIGH + 3) }));
+    triggers.push_back(
+        new TriggerNode("pvp repentance peel", { NextAction("repentance on pvp peel", ACTION_HIGH + 3.5f) }));
+    // PvP: Hammer of Justice on the target as a burst / defensive stun (above Hammer of Wrath, ACTION_HIGH + 5).
+    triggers.push_back(
+        new TriggerNode("pvp hammer of justice stun", { NextAction("hammer of justice stun", ACTION_HIGH + 5.5f) }));
 }

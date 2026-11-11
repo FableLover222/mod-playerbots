@@ -475,3 +475,139 @@ bool PaladinPvpStrongerSaveReady(PlayerbotAI* botAI)
            (KnowsReadyPaladinSpell(botAI, "lay on hands") && !HasSelfLayOnHandsLockout(bot));
 }
 // ---- end PvP round 3 ---------------------------------------------------------------------------------------------
+
+// ---- Hammer of Justice / Repentance as interrupts and CC (PvE + PvP) -------------------------------------------------
+
+namespace
+{
+constexpr float RET_HOJ_STUN_TARGET_HEALTH = 50.0f;
+constexpr float RET_HOJ_STUN_SELF_HEALTH = 35.0f;
+
+// The spell the unit is casting or channeling (cast bar or channel; delayed projectiles and auto-repeat excluded).
+Spell* CurrentCastOf(Unit* unit)
+{
+    if (!unit->IsNonMeleeSpellCast(false, false, true))
+        return nullptr;
+
+    if (Spell* channel = unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        return channel;
+
+    return unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+}
+}  // namespace
+
+Unit* ai::paladin::FindControlInterruptTarget(PlayerbotAI* botAI, std::string const& spell, uint8 pick)
+{
+    Player* bot = botAI->GetBot();
+    if (!bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
+        return nullptr;
+
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    uint32 const spellId = context->GetValue<uint32>("spell id", spell)->Get();
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!info || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
+        return nullptr;
+
+    float const range = info->GetMaxRange(false, bot);
+    bool const legacy = botAI->IsLegacyPvp();
+    Unit* current = context->GetValue<Unit*>("current target")->Get();
+
+    auto valid = [&](Unit* unit, bool healOnly) -> bool
+    {
+        if (!unit || !unit->IsAlive() || !unit->IsInWorld() || !unit->IsInMap(bot) || !bot->IsValidAttackTarget(unit))
+            return false;
+
+        Spell* cast = CurrentCastOf(unit);
+        if (!cast || (healOnly && !cast->m_spellInfo->IsPositive()))
+            return false;
+
+        if (bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit))
+            return false;
+
+        if (!info->CheckTargetCreatureType(unit) || unit->IsImmunedToSpell(info))
+            return false;
+
+        if (unit->GetCharmerOrOwnerPlayerOrPlayerItself() && !legacy &&
+            (ai::pvp::IsDamageImmuneTurtle(unit) || !ai::pvp::DrAllowsSpell(unit, info) ||
+             !ai::pvp::InterruptTimingAllows(unit)))
+            return false;
+
+        return true;
+    };
+
+    GuidVector candidates = context->GetValue<GuidVector>("attackers")->Get();
+    if (ai::pvp::IsInPvpCombat(bot))
+        for (ObjectGuid const& guid : context->GetValue<GuidVector>("nearest enemy players")->Get())
+            if (std::find(candidates.begin(), candidates.end(), guid) == candidates.end())
+                candidates.push_back(guid);
+
+    if (pick & CONTROL_PICK_HEALER)
+        for (ObjectGuid const& guid : candidates)
+        {
+            Unit* unit = botAI->GetUnit(guid);
+            if (unit && (unit != current || (pick & CONTROL_PICK_CURRENT)) && valid(unit, true))
+                return unit;
+        }
+
+    if ((pick & CONTROL_PICK_CURRENT) && valid(current, false))
+        return current;
+
+    if (pick & CONTROL_PICK_ATTACKER)
+        for (ObjectGuid const& guid : candidates)
+        {
+            Unit* unit = botAI->GetUnit(guid);
+            if (unit && unit != current && valid(unit, false))
+                return unit;
+        }
+
+    return nullptr;
+}
+
+bool PaladinControlInterruptTrigger::IsActive()
+{
+    return ai::paladin::FindControlInterruptTarget(botAI, controlSpell, pick) != nullptr;
+}
+
+uint8 RepentanceInterruptPick(PlayerbotAI* botAI)
+{
+    if (ai::pvp::IsInPvpCombat(botAI->GetBot()) && !botAI->IsLegacyPvp())
+        return ai::paladin::CONTROL_PICK_HEALER | ai::paladin::CONTROL_PICK_ATTACKER;
+
+    return ai::paladin::CONTROL_PICK_CURRENT | ai::paladin::CONTROL_PICK_HEALER | ai::paladin::CONTROL_PICK_ATTACKER;
+}
+
+bool RepentanceInterruptPaladinTrigger::IsActive()
+{
+    if (!ai::paladin::FindControlInterruptTarget(botAI, "repentance", RepentanceInterruptPick(botAI)))
+        return false;
+
+    // Hammer of Justice (shorter cooldown) answers first when it can reach a cast.
+    return !ai::paladin::FindControlInterruptTarget(botAI, "hammer of justice",
+                                                     ai::paladin::CONTROL_PICK_CURRENT |
+                                                         ai::paladin::CONTROL_PICK_HEALER |
+                                                         ai::paladin::CONTROL_PICK_ATTACKER);
+}
+
+bool RetHojStunPvpTrigger::IsActive()
+{
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->IsLegacyPvp() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL) ||
+        botAI->HasStrategy("bt pvp", BOT_STATE_COMBAT))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target || !target->IsAlive() || !target->IsPlayer())
+        return false;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", "hammer of justice");
+    SpellInfo const* hoj = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    if (!hoj || bot->HasSpellCooldown(spellId) || bot->GetDistance(target) > hoj->GetMaxRange(false, bot) ||
+        !bot->IsWithinLOSInMap(target))
+        return false;
+
+    if (ai::pvp::IsHardControlled(target) || ai::pvp::IsDamageImmuneTurtle(target) || target->IsImmunedToSpell(hoj) ||
+        !ai::pvp::DrAllowsSpell(target, hoj))
+        return false;
+
+    return target->GetHealthPct() < RET_HOJ_STUN_TARGET_HEALTH || botAI->HasAura("avenging wrath", bot) ||
+           bot->GetHealthPct() < RET_HOJ_STUN_SELF_HEALTH;
+}

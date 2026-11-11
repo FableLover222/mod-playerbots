@@ -16,8 +16,41 @@
 #include "PaladinPullStrategy.h"
 #include "PaladinTriggers.h"
 #include "Playerbots.h"
+#include "PvpCcTarget.h"
 #include "PvpUtils.h"
 #include "TankPaladinStrategy.h"
+
+namespace
+{
+// Ret Repentance as PvP crowd control (FindPvpCcTarget: never the current / kill target, skips DoT'd targets that
+// would break it, DR, immunities). Stands down under "bt pvp": its team CC chain owns healer CC timing there.
+bool RetRepentanceAllowed(PlayerbotAI* botAI) { return !botAI->HasStrategy("bt pvp", BOT_STATE_COMBAT); }
+
+// The enemy healer, in our burst window (kill target under 50% / stunned, or Avenging Wrath up).
+bool RetRepentanceHealerGate(PlayerbotAI* botAI)
+{
+    return RetRepentanceAllowed(botAI) && ai::pvp::IsOurBurstWindow(botAI);
+}
+
+ai::pvp::PvpCcOptions RetRepentanceHealerOptions()
+{
+    ai::pvp::PvpCcOptions options;
+    options.pick = ai::pvp::CC_PICK_HEALER;
+    options.gate = &RetRepentanceHealerGate;
+    return options;
+}
+
+// A second enemy in melee on the paladin or a partner under 50% (peel).
+ai::pvp::PvpCcOptions RetRepentancePeelOptions()
+{
+    ai::pvp::PvpCcOptions options;
+    options.pick = ai::pvp::CC_PICK_PEEL;
+    options.peelAnyMember = true;
+    options.peelBelowPct = 50.0f;
+    options.gate = &RetRepentanceAllowed;
+    return options;
+}
+}  // namespace
 
 class PaladinStrategyFactoryInternal : public NamedObjectContext<Strategy>
 {
@@ -172,6 +205,9 @@ public:
         creators["ret avenging wrath"] = &PaladinTriggerFactoryInternal::ret_avenging_wrath;
         creators["pvp hammer of wrath"] = &PaladinTriggerFactoryInternal::pvp_hammer_of_wrath;
         creators["pvp art of war exorcism"] = &PaladinTriggerFactoryInternal::pvp_art_of_war_exorcism;
+        creators["pvp hammer of justice stun"] = &PaladinTriggerFactoryInternal::pvp_hammer_of_justice_stun;
+        creators["pvp repentance healer"] = &PaladinTriggerFactoryInternal::pvp_repentance_healer;
+        creators["pvp repentance peel"] = &PaladinTriggerFactoryInternal::pvp_repentance_peel;
     }
 
 private:
@@ -195,9 +231,12 @@ private:
     static Trigger* frost_resistance_aura(PlayerbotAI* botAI) { return new FrostResistanceAuraTrigger(botAI); }
     static Trigger* fire_resistance_aura(PlayerbotAI* botAI) { return new FireResistanceAuraTrigger(botAI); }
     static Trigger* hammer_of_justice_snare(PlayerbotAI* botAI) { return new HammerOfJusticeSnareTrigger(botAI); }
+    // Was HammerOfJusticeInterruptSpellTrigger (IsInterruptableSpellCasting: never true for a stun).
     static Trigger* hammer_of_justice_interrupt(PlayerbotAI* botAI)
     {
-        return new HammerOfJusticeInterruptSpellTrigger(botAI);
+        return new PaladinControlInterruptTrigger(
+            botAI, "hammer of justice interrupt", "hammer of justice",
+            ai::paladin::CONTROL_PICK_CURRENT | ai::paladin::CONTROL_PICK_ATTACKER);
     }
     static Trigger* CleanseCureDisease(PlayerbotAI* botAI)
     {
@@ -223,9 +262,20 @@ private:
     {
         return new ai::pvp::PvpHeldCure<CleanseCurePartyMemberMagicTrigger>(botAI);
     }
+    // Was HammerOfJusticeEnemyHealerTrigger ("enemy healer target" value: same interrupt-only check).
     static Trigger* hammer_of_justice_on_enemy_target(PlayerbotAI* botAI)
     {
-        return new HammerOfJusticeEnemyHealerTrigger(botAI);
+        return new PaladinControlInterruptTrigger(botAI, "hammer of justice on enemy healer", "hammer of justice",
+                                                  ai::paladin::CONTROL_PICK_HEALER);
+    }
+    static Trigger* pvp_hammer_of_justice_stun(PlayerbotAI* botAI) { return new RetHojStunPvpTrigger(botAI); }
+    static Trigger* pvp_repentance_healer(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp repentance healer", "repentance", RetRepentanceHealerOptions());
+    }
+    static Trigger* pvp_repentance_peel(PlayerbotAI* botAI)
+    {
+        return new PvpCcTrigger(botAI, "pvp repentance peel", "repentance", RetRepentancePeelOptions());
     }
     static Trigger* hammer_of_justice_on_snare_target(PlayerbotAI* botAI)
     {
@@ -235,7 +285,7 @@ private:
     static Trigger* consecration(PlayerbotAI* botAI) { return new ConsecrationTrigger(botAI); }
     static Trigger* repentance_on_enemy_healer(PlayerbotAI* botAI) { return new RepentanceOnHealerTrigger(botAI); }
     static Trigger* repentance_on_snare_target(PlayerbotAI* botAI) { return new RepentanceSnareTrigger(botAI); }
-    static Trigger* repentance_interrupt(PlayerbotAI* botAI) { return new RepentanceInterruptTrigger(botAI); }
+    static Trigger* repentance_interrupt(PlayerbotAI* botAI) { return new RepentanceInterruptPaladinTrigger(botAI); }
     static Trigger* beacon_of_light_on_main_tank(PlayerbotAI* botAI) { return new BeaconOfLightOnMainTankTrigger(botAI); }
     static Trigger* sacred_shield_on_main_tank(PlayerbotAI* botAI) { return new SacredShieldOnMainTankTrigger(botAI); }
     static Trigger* hand_of_freedom_on_party(PlayerbotAI* botAI) { return new HandOfFreedomOnPartyTrigger(botAI); }
@@ -364,6 +414,14 @@ public:
         creators["cast blessing"] = &PaladinAiObjectContextInternal::cast_blessing;
         creators["cleanse cc on party"] = &PaladinAiObjectContextInternal::cleanse_cc_on_party;
         creators["hammer of justice on pvp peel"] = &PaladinAiObjectContextInternal::hammer_of_justice_on_pvp_peel;
+        creators["hammer of justice on interrupt target"] =
+            &PaladinAiObjectContextInternal::hammer_of_justice_on_interrupt_target;
+        creators["hammer of justice on casting healer"] =
+            &PaladinAiObjectContextInternal::hammer_of_justice_on_casting_healer;
+        creators["hammer of justice stun"] = &PaladinAiObjectContextInternal::hammer_of_justice_stun;
+        creators["repentance on interrupt target"] = &PaladinAiObjectContextInternal::repentance_on_interrupt_target;
+        creators["repentance on pvp healer"] = &PaladinAiObjectContextInternal::repentance_on_pvp_healer;
+        creators["repentance on pvp peel"] = &PaladinAiObjectContextInternal::repentance_on_pvp_peel;
         creators["lay on hands on pvp target"] = &PaladinAiObjectContextInternal::lay_on_hands_on_pvp_target;
         creators["sacred shield on self"] = &PaladinAiObjectContextInternal::sacred_shield_on_self;
     }
@@ -380,6 +438,31 @@ private:
     static Action* aura_mastery(PlayerbotAI* botAI) { return new CastAuraMasteryAction(botAI); }
     static Action* cleanse_cc_on_party(PlayerbotAI* botAI) { return new CastCleanseControlOnPartyAction(botAI); }
     static Action* hammer_of_justice_on_pvp_peel(PlayerbotAI* botAI) { return new CastHammerOfJusticePeelAction(botAI); }
+    static Action* hammer_of_justice_on_interrupt_target(PlayerbotAI* botAI)
+    {
+        return new CastPaladinControlInterruptAction(
+            botAI, "hammer of justice on interrupt target", "hammer of justice",
+            ai::paladin::CONTROL_PICK_CURRENT | ai::paladin::CONTROL_PICK_ATTACKER);
+    }
+    static Action* hammer_of_justice_on_casting_healer(PlayerbotAI* botAI)
+    {
+        return new CastPaladinControlInterruptAction(botAI, "hammer of justice on casting healer", "hammer of justice",
+                                                     ai::paladin::CONTROL_PICK_HEALER);
+    }
+    static Action* hammer_of_justice_stun(PlayerbotAI* botAI) { return new CastHammerOfJusticeStunAction(botAI); }
+    static Action* repentance_on_interrupt_target(PlayerbotAI* botAI)
+    {
+        // pick 0: RepentanceInterruptPick (PvP: never the current target)
+        return new CastPaladinControlInterruptAction(botAI, "repentance on interrupt target", "repentance", 0);
+    }
+    static Action* repentance_on_pvp_healer(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "repentance on pvp healer", "repentance", RetRepentanceHealerOptions());
+    }
+    static Action* repentance_on_pvp_peel(PlayerbotAI* botAI)
+    {
+        return new CastPvpCcAction(botAI, "repentance on pvp peel", "repentance", RetRepentancePeelOptions());
+    }
     static Action* lay_on_hands_on_pvp_target(PlayerbotAI* botAI)
     {
         return new CastLayOnHandsOnPvpTargetAction(botAI);

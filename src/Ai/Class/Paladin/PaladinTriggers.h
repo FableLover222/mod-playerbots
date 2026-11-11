@@ -407,4 +407,60 @@ public:
 };
 // ---- end PvP round 3 ---------------------------------------------------------------------------------------------
 
+// ---- Hammer of Justice / Repentance as interrupts and CC (PvE + PvP) -------------------------------------------------
+// The stock "hammer of justice interrupt" / "... on enemy healer" / "repentance ..." triggers asked
+// PlayerbotAI::IsInterruptableSpellCasting, which only accepts interrupt / silence spells: a stun or an incapacitate
+// never qualified, so a paladin never cast Hammer of Justice or Repentance (bench: 0 casts in arenas and duels).
+namespace ai::paladin
+{
+constexpr uint8 CONTROL_PICK_CURRENT = 1;   // the current target
+constexpr uint8 CONTROL_PICK_HEALER = 2;    // an enemy casting a beneficial spell (heal), current target included only
+                                            // with CONTROL_PICK_CURRENT
+constexpr uint8 CONTROL_PICK_ATTACKER = 4;  // any other attacker casting
+
+// An enemy in `spell`'s range (Hammer of Justice 10 yd, Repentance 20 yd) casting or channeling, that the control can
+// land on: creature type, immunities, PvP diminishing returns and interrupt timing (no fake-cast bait). Healers first,
+// then the current target, then other attackers. Nullptr while the spell is unknown (Repentance is a talent) or on
+// cooldown.
+Unit* FindControlInterruptTarget(PlayerbotAI* botAI, std::string const& spell, uint8 pick);
+}  // namespace ai::paladin
+
+class PaladinControlInterruptTrigger : public Trigger
+{
+public:
+    PaladinControlInterruptTrigger(PlayerbotAI* botAI, std::string const name, std::string const spell, uint8 pick)
+        : Trigger(botAI, name), controlSpell(spell), pick(pick)
+    {
+    }
+
+    bool IsActive() override;
+
+private:
+    std::string const controlSpell;
+    uint8 const pick;
+};
+
+// Ret: Repentance (20 yd) stops a cast Hammer of Justice cannot (on cooldown or out of its 10 yd). PvP: never on the
+// current target (our own damage would break it at once; the 60 s cooldown is worth more as off-target CC).
+class RepentanceInterruptPaladinTrigger : public Trigger
+{
+public:
+    RepentanceInterruptPaladinTrigger(PlayerbotAI* botAI) : Trigger(botAI, "repentance interrupt") {}
+
+    bool IsActive() override;
+};
+
+uint8 RepentanceInterruptPick(PlayerbotAI* botAI);
+
+// Ret PvP: Hammer of Justice on the player target in reach as a burst / defensive stun (target under 50%, Avenging
+// Wrath up, or the paladin under 35%): not controlled, not immune, stun DR not exhausted. Stands down under "bt pvp"
+// (its team stun chain owns the timing).
+class RetHojStunPvpTrigger : public Trigger
+{
+public:
+    RetHojStunPvpTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp hammer of justice stun") {}
+
+    bool IsActive() override;
+};
+
 #endif

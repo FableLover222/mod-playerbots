@@ -16,10 +16,12 @@ void GenericPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     CombatStrategy::InitTriggers(triggers);
 
+    // PvE + PvP: Hammer of Justice stuns a casting enemy healer first, else the casting current target / another
+    // casting attacker within 10 yd (ai::paladin::FindControlInterruptTarget; immune / stun-DR'd targets skipped).
     triggers.push_back(new TriggerNode("hammer of justice interrupt",
-        { NextAction("hammer of justice", ACTION_INTERRUPT) }));
+        { NextAction("hammer of justice on interrupt target", ACTION_INTERRUPT) }));
     triggers.push_back(new TriggerNode("hammer of justice on enemy healer",
-        { NextAction("hammer of justice on enemy healer", ACTION_INTERRUPT) }));
+        { NextAction("hammer of justice on casting healer", ACTION_INTERRUPT + 1) }));
     triggers.push_back(new TriggerNode("hammer of justice on snare target",
         { NextAction("hammer of justice on snare target", ACTION_INTERRUPT) }));
     triggers.push_back(new TriggerNode("critical health", { NextAction("divine shield", ACTION_EMERGENCY) }));

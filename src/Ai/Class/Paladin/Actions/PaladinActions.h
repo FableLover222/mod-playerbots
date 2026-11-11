@@ -271,6 +271,43 @@ public:
         : CastSpellOnEnemyHealerAction(botAI, "hammer of justice") {}
 };
 
+namespace ai::paladin
+{
+Unit* FindControlInterruptTarget(PlayerbotAI* botAI, std::string const& spell, uint8 pick);
+}
+uint8 RepentanceInterruptPick(PlayerbotAI* botAI);
+
+// Hammer of Justice / Repentance on ai::paladin::FindControlInterruptTarget (see PaladinTriggers.h).
+class CastPaladinControlInterruptAction : public CastSpellAction
+{
+public:
+    CastPaladinControlInterruptAction(PlayerbotAI* botAI, std::string const name, std::string const spell, uint8 pick)
+        : CastSpellAction(botAI, spell), actionName(name), pick(pick)
+    {
+    }
+
+    std::string const getName() override { return actionName; }
+    ActionThreatType getThreatType() override { return ActionThreatType::None; }
+    Unit* GetTarget() override
+    {
+        return ai::paladin::FindControlInterruptTarget(botAI, spell, pick ? pick : RepentanceInterruptPick(botAI));
+    }
+    bool isUseful() override { return GetTarget() && CastSpellAction::isUseful(); }
+
+private:
+    std::string const actionName;
+    uint8 const pick;  // 0: RepentanceInterruptPick
+};
+
+// Ret PvP: Hammer of Justice on the current target from up to 10 yd (the melee "hammer of justice" needs 5 yd).
+class CastHammerOfJusticeStunAction : public CastSpellAction
+{
+public:
+    CastHammerOfJusticeStunAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hammer of justice") {}
+
+    std::string const getName() override { return "hammer of justice stun"; }
+};
+
 class CastHammerOfJusticeSnareAction : public CastSnareSpellAction
 {
 public:
