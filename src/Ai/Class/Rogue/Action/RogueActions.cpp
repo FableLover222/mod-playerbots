@@ -100,7 +100,10 @@ bool CastEnvenomAction::isPossible()
 
 bool CastTricksOfTheTradeOnMainTankAction::isUseful()
 {
-    return CastSpellAction::isUseful() && AI_VALUE2(float, "distance", GetTargetName()) < 20.0f;
+    // Distance to the main tank itself: GetTargetName() is "current target" (the mob), so the old check always passed
+    // and Tricks of the Trade FAILED out of range on a tank 20+ yd away (bench AQ40: 63 OUT_OF_RANGE in 13 min).
+    Unit* tank = GetTarget();
+    return tank && CastSpellAction::isUseful() && bot->GetDistance(tank) < 20.0f;
 }
 
 bool UseDeadlyPoisonAction::Execute(Event /*event*/)
