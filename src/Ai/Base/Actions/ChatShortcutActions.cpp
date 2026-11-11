@@ -10,6 +10,10 @@
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
+#include "GrindTargetValue.h"
+
+#include <algorithm>
+#include <cstdlib>
 
 void PositionsResetAction::ResetReturnPosition()
 {
@@ -192,11 +196,24 @@ bool GoawayChatShortcutAction::Execute(Event /*event*/)
     return true;
 }
 
-bool GrindChatShortcutAction::Execute(Event /*event*/)
+bool GrindChatShortcutAction::Execute(Event event)
 {
     Player* master = GetMaster();
     if (!master)
         return false;
+
+    // "grind" = normal radius, "grind 2" / "grind x3" = 2x / 3x the radius around the master (max 3x).
+    float mult = 1.0f;
+    std::string param = event.getParam();
+    param.erase(std::remove_if(param.begin(), param.end(), [](char c) { return c == 'x' || c == 'X' || c == ' '; }),
+                param.end());
+    if (!param.empty())
+    {
+        float const v = static_cast<float>(std::atof(param.c_str()));
+        if (v > 0.0f)
+            mult = std::clamp(v, 1.0f, 3.0f);
+    }
+    GrindRadius::SetMultiplier(bot->GetGUID().GetRawValue(), mult);
 
     botAI->Reset();
     botAI->ChangeStrategy("+grind,-passive,-stay", BOT_STATE_NON_COMBAT);
@@ -204,8 +221,11 @@ bool GrindChatShortcutAction::Execute(Event /*event*/)
     ResetReturnPosition();
     ResetStayPosition();
 
-    botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "grinding", "Grinding", {}));
+    std::string text = PlayerbotTextMgr::instance().GetBotTextOrDefault("grinding", "Grinding", {});
+    if (mult > 1.0f)
+        text += " (radius x" + std::to_string(static_cast<int>(mult + 0.5f)) + ", " +
+                std::to_string(static_cast<int>(sPlayerbotAIConfig.LootDistance * mult + 0.5f)) + " yd)";
+    botAI->TellMaster(text);
     return true;
 }
 

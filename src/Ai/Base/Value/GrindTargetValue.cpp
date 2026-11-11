@@ -12,6 +12,34 @@
 #include "SharedDefines.h"
 #include "WorldPvpOdds.h"
 
+#include <mutex>
+#include <unordered_map>
+
+namespace GrindRadius
+{
+namespace
+{
+std::mutex s_lock;
+std::unordered_map<uint64, float> s_mult;
+}
+
+void SetMultiplier(uint64 botGuid, float mult)
+{
+    std::lock_guard<std::mutex> guard(s_lock);
+    if (mult <= 1.0f)
+        s_mult.erase(botGuid);
+    else
+        s_mult[botGuid] = mult;
+}
+
+float GetMultiplier(uint64 botGuid)
+{
+    std::lock_guard<std::mutex> guard(s_lock);
+    auto const it = s_mult.find(botGuid);
+    return it == s_mult.end() ? 1.0f : it->second;
+}
+}
+
 Unit* GrindTargetValue::Calculate()
 {
     uint32 memberCount = 1;
@@ -52,6 +80,8 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
     if (targets.empty())
         return nullptr;
 
+    float const masterRange = sPlayerbotAIConfig.LootDistance * GrindRadius::GetMultiplier(bot->GetGUID().GetRawValue());
+
     float distance = 0;
     Unit* result = nullptr;
     std::unordered_map<uint32, bool> needForQuestMap;
@@ -86,7 +116,7 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
 
         // Bots in bot-groups no have a more limited range to look for grind target
         if (!bot->InBattleground() && master && botAI->HasStrategy("follow", BotState::BOT_STATE_NON_COMBAT) &&
-            ServerFacade::instance().GetDistance2d(master, unit) > sPlayerbotAIConfig.LootDistance)
+            ServerFacade::instance().GetDistance2d(master, unit) > masterRange)
         {
             if (botAI->HasStrategy("debug grind", BotState::BOT_STATE_NON_COMBAT))
                 botAI->TellMaster(chat->FormatWorldobject(unit) + " ignored (far from master).");

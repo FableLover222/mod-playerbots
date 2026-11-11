@@ -12,6 +12,14 @@
 class PlayerbotAI;
 class Unit;
 
+// Local change (owner request 2026-11-11): "grind 2" / "grind 3" widens how far from the master a following
+// bot looks for grind targets (base = Playerbots.LootDistance). Per bot, in memory, reset by plain "grind".
+namespace GrindRadius
+{
+    void SetMultiplier(uint64 botGuid, float mult);
+    float GetMultiplier(uint64 botGuid);
+}
+
 class GrindTargetValue : public TargetValue
 {
 public:
