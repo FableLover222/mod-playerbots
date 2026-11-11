@@ -27,7 +27,7 @@
 #include "PlayerbotSpellRepository.h"
 #include "PlayerbotWorldThreadProcessor.h"
 #include "RandomPlayerbotMgr.h"
-#include "RogueAiObjectContext.h"
+#include "AiFactory.h"
 #include "ScriptMgr.h"
 #include "ServerScript.h"
 #include "SessionScript.h"
@@ -158,7 +158,7 @@ public:
             PlayerbotFactory::LearnTalentSpellRanks(player);
 
         // The spec strategy follows the new talent group (self-bots included).
-        ai::rogue::SyncSpecStrategy(botAI);
+        AiFactory::SyncSpecStrategies(botAI);
     }
 
     void OnPlayerLogin(Player* player) override

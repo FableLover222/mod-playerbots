@@ -397,28 +397,3 @@ std::string ai::rogue::SpecStrategyName(Player* player)
     }
 }
 
-void ai::rogue::SyncSpecStrategy(PlayerbotAI* botAI)
-{
-    Player* bot = botAI ? botAI->GetBot() : nullptr;
-    if (!bot || bot->getClass() != CLASS_ROGUE)
-        return;
-
-    std::string const wanted = SpecStrategyName(bot);
-    std::string change;
-    bool found = false;
-    for (char const* name : { "combat", "assassin", "subtlety" })
-    {
-        if (!botAI->HasStrategy(name, BOT_STATE_COMBAT))
-            continue;
-
-        found = true;
-        if (wanted != name)
-            change += std::string("-") + name + ",";
-    }
-
-    // Nothing to fix, or no spec strategy at all (removed on purpose).
-    if (!found || change.empty())
-        return;
-
-    botAI->ChangeStrategy(change + "+" + wanted, BOT_STATE_COMBAT);
-}

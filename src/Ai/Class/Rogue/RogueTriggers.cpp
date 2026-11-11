@@ -723,7 +723,13 @@ bool RoguePveRuptureTrigger::IsActive()
     if (rupture && rupture->GetDuration() > 2 * IN_MILLISECONDS)
         return false;
 
-    return RogueTargetLasts(botAI, bot, target, 12.0f);
+    if (!RogueTargetLasts(botAI, bot, target, 12.0f))
+        return false;
+
+    // The Rupture action's own gates (its 6 s lifetime estimate, the debuff refresh window): the trigger fired while
+    // the action was USELESS (boss bypass above / Rupture still ticking), so Hunger for Blood never got its bleed.
+    Action* action = botAI->GetAiObjectContext()->GetAction("rupture");
+    return action && action->isUseful() && action->isPossible();
 }
 
 bool RoguePveShadowDanceTrigger::IsActive()

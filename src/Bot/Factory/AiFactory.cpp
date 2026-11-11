@@ -27,6 +27,9 @@
 #include "WarlockAiObjectContext.h"
 #include "WarriorAiObjectContext.h"
 
+#include <memory>
+#include <set>
+
 namespace
 {
 constexpr uint32 SPELL_FROSTFIRE_BOLT = 44614;
@@ -65,8 +68,29 @@ AiObjectContext* AiFactory::createAiObjectContext(Player* player, PlayerbotAI* b
     return new AiObjectContext(botAI);
 }
 
+namespace
+{
+// SyncSpecStrategies builds the default strategy lists "as if" `player` had talent tab `tab` (thread-local: bot AI
+// runs on map threads).
+thread_local Player const* sSpecTabOverridePlayer = nullptr;
+thread_local uint8 sSpecTabOverride = 0;
+
+struct SpecTabOverride
+{
+    SpecTabOverride(Player const* player, uint8 tab)
+    {
+        sSpecTabOverridePlayer = player;
+        sSpecTabOverride = tab;
+    }
+    ~SpecTabOverride() { sSpecTabOverridePlayer = nullptr; }
+};
+}  // namespace
+
 uint8 AiFactory::GetPlayerSpecTab(Player* bot)
 {
+    if (sSpecTabOverridePlayer && sSpecTabOverridePlayer == bot)
+        return sSpecTabOverride;
+
     std::map<uint8, uint32> tabs = GetPlayerSpecTabs(bot);
 
     if (bot->GetLevel() >= 10 && ((tabs[0] + tabs[1] + tabs[2]) > 0))
@@ -758,4 +782,77 @@ ReactionEngine* AiFactory::createReactionEngine(Player* player, PlayerbotAI* con
     AddDefaultReactionStrategies(player, facade, reactionEngine);
     reactionEngine->Init();
     return reactionEngine;
+}
+
+void AiFactory::SyncSpecStrategies(PlayerbotAI* botAI)
+{
+    Player* bot = botAI ? botAI->GetBot() : nullptr;
+    if (!bot || !bot->IsInWorld() || !botAI->GetAiObjectContext())
+        return;
+
+    for (BotState state : { BOT_STATE_COMBAT, BOT_STATE_NON_COMBAT })
+    {
+        // The default strategies of this engine for talent tab `tab` (-1: the active one), from a scratch engine.
+        auto defaults = [&](int8 tab) -> std::set<std::string>
+        {
+            Engine scratch(botAI, botAI->GetAiObjectContext());
+            std::unique_ptr<SpecTabOverride> guard;
+            if (tab >= 0)
+                guard = std::make_unique<SpecTabOverride>(bot, static_cast<uint8>(tab));
+
+            if (state == BOT_STATE_COMBAT)
+                AddDefaultCombatStrategies(bot, botAI, &scratch);
+            else
+                AddDefaultNonCombatStrategies(bot, botAI, &scratch);
+
+            std::vector<std::string> const names = scratch.GetStrategies();
+            std::set<std::string> result(names.begin(), names.end());
+            result.erase("start duel");  // rolled at random (25%), not a spec strategy
+            return result;
+        };
+
+        std::set<std::string> const wanted = defaults(-1);
+        std::set<std::string> all;
+        std::set<std::string> common;
+        for (int8 tab = 0; tab < 3; ++tab)
+        {
+            std::set<std::string> const names = defaults(tab);
+            all.insert(names.begin(), names.end());
+            if (tab == 0)
+                common = names;
+            else
+            {
+                std::set<std::string> kept;
+                for (std::string const& name : common)
+                    if (names.count(name))
+                        kept.insert(name);
+                common = kept;
+            }
+        }
+
+        std::vector<std::string> const currentList = botAI->GetStrategies(state);
+        std::set<std::string> const current(currentList.begin(), currentList.end());
+        std::string removes;
+        std::string adds;
+        for (std::string const& name : all)
+        {
+            if (common.count(name))
+                continue;  // not spec-dependent
+
+            bool const has = current.count(name);
+            bool const want = wanted.count(name);
+            if (has && !want)
+                removes += "-" + name + ",";
+            else if (!has && want)
+                adds += "+" + name + ",";
+        }
+
+        // Only a real swap: another tab's spec strategy present and one of the active tab missing.
+        if (removes.empty() || adds.empty())
+            continue;
+
+        LOG_INFO("playerbots", "{}: spec strategies follow talent tab {} ({}): {}{}", bot->GetName(),
+                 GetPlayerSpecTab(bot), state == BOT_STATE_COMBAT ? "combat" : "non-combat", removes, adds);
+        botAI->ChangeStrategy(removes + adds, state);
+    }
 }

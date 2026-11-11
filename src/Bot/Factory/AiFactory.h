@@ -35,6 +35,13 @@ public:
     static std::map<uint8, uint32> GetPlayerSpecTabs(Player* player);
     static BotRoles GetPlayerRoles(Player* player);
     static std::string GetPlayerSpecName(Player* player);
+
+    // Brings the combat and non-combat engines' spec-dependent strategies in line with the active talent group, after
+    // a dual-spec switch (OnPlayerAfterSpecSlotChanged) or a strategy load from the database (bot login, self-bot on).
+    // Spec-dependent = added by the defaults for some talent tab but not for all three (e.g. "arms" / "fury" / "prot",
+    // "tank assist" / "dps assist", "tank face", "behind"). Changes only when a swap is due: a spec strategy of another
+    // tab is present AND one of the active tab is missing; every other strategy (PvP, instance, owner's) is untouched.
+    static void SyncSpecStrategies(PlayerbotAI* botAI);
 };
 
 #endif
