@@ -75,6 +75,21 @@ constexpr uint32 SPELL_GRAVITY_LAPSE_TK = 39432;
 constexpr uint32 SPELL_GRAVITY_LAPSE_MGT = 44226;
 constexpr uint32 VEHICLE_FLAG_FIXED_POSITION = 0x00200000;
 
+// Auto dismount, like the client's "Auto Dismount" option: a ground-mounted bot casting at an enemy (or anything while
+// in combat) drops the mount in the same tick and casts, instead of stopping, dismounting and acting a tick later.
+// Never in the air or on a taxi / vehicle, never for spells allowed while mounted, never for travel buffs out of combat.
+bool WantsAutoDismount(Player* bot, SpellInfo const* info, Unit* target)
+{
+    if (!bot->IsMounted() || bot->IsFlying() || bot->IsInFlight() || bot->GetVehicle() || !info || info->IsPassive() ||
+        info->HasAttribute(SPELL_ATTR0_ALLOW_WHILE_MOUNTED) || info->HasAura(SPELL_AURA_MOUNTED))
+        return false;
+
+    if (bot->IsInCombat())
+        return true;
+
+    return target && target != bot && bot->IsValidAttackTarget(target);
+}
+
 // PvP: no interrupt into a fake cast (ai::pvp::InterruptTimingAllows). Other content is unchanged.
 bool PvpInterruptTimingAllows(PlayerbotAI* botAI, Unit* target)
 {
@@ -1420,8 +1435,12 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
                         if (isFromFreeBot && urand(0, 20))
                             return;
 
-                        // if (msgtype == CHAT_MSG_GUILD && (!sPlayerbotAIConfig.GuildRepliesRate || urand(1, 100) >=
-                        // sPlayerbotAIConfig.GuildRepliesRate)) return;
+                        // Guild replies: every guild bot rolled on its own and the canned SayAction templates
+                        // ("yeah X, the key word being ...") are deterministic, so several bots posted the same
+                        // line to one message. Guild chat is the BotChat LLM's job: GuildRepliesRate 0 = off.
+                        if (msgtype == CHAT_MSG_GUILD && (!sPlayerbotAIConfig.GuildRepliesRate ||
+                                                          urand(1, 100) > sPlayerbotAIConfig.GuildRepliesRate))
+                            return;
 
                         if (!isFromFreeBot)
                         {
@@ -3619,6 +3638,10 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
         case SPELL_FAILED_NOT_SHAPESHIFT:
         case SPELL_FAILED_OUT_OF_RANGE:
             return true;
+        case SPELL_FAILED_NOT_MOUNTED:
+            if (WantsAutoDismount(bot, spellInfo, target))
+                return true;  // CastSpell drops the mount first
+            [[fallthrough]];
         default:
             if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
                 LOG_DEBUG("playerbots", "CanCastSpell Check Failed. - target name: {}, spellid: {}, bot name: {}, result: {}",
@@ -3838,6 +3861,9 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
         return false;
     }
+
+    if (WantsAutoDismount(bot, spellInfo, target))
+        bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
 
     Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
 
