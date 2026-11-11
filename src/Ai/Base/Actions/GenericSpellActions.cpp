@@ -6,6 +6,7 @@
 
 #include "GenericSpellActions.h"
 #include "Chat.h"
+#include "Config.h"
 #include "Engine.h"
 #include "Event.h"
 #include "GenericBuffUtils.h"
@@ -328,7 +329,9 @@ bool CastSpellAction::isPossible()
     // Mutilate, ...) were cast and FAILED every tick while the bot was still closing in. Impossible instead: the engine
     // goes on to the alternatives / "reach melee" without a doomed cast (not for legacy bots, not for pet spells).
     // Likewise a spell the bot cannot pay for (CanCastSpell ignores the power cost): FAILED NO_POWER every tick.
-    if (!botAI->IsLegacyPvp())
+    // Playerbots.CastGate = 0 turns both gates off (bench A/B only; default on).
+    static bool const castGate = sConfigMgr->GetOption<bool>("Playerbots.CastGate", true, false);
+    if (castGate && !botAI->IsLegacyPvp())
     {
         uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
         Pet* pet = bot->GetPet();
