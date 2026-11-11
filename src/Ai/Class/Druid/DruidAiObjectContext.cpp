@@ -16,6 +16,7 @@
 #include "DruidTriggers.h"
 #include "GenericDruidNonCombatStrategy.h"
 #include "GenericDruidStrategy.h"
+#include "ControlInterrupt.h"
 #include "Playerbots.h"
 #include "RestoDruidStrategy.h"
 
@@ -157,7 +158,12 @@ private:
     static Trigger* thorns(PlayerbotAI* botAI) { return new ThornsTrigger(botAI); }
     static Trigger* thorns_on_party(PlayerbotAI* botAI) { return new ThornsOnPartyTrigger(botAI); }
     static Trigger* thorns_on_main_tank(PlayerbotAI* botAI) { return new ThornsOnMainTankTrigger(botAI); }
-    static Trigger* bash(PlayerbotAI* botAI) { return new BashInterruptSpellTrigger(botAI); }
+    // Was BashInterruptSpellTrigger: IsInterruptableSpellCasting never accepts a stun (Bash never fired).
+    static Trigger* bash(PlayerbotAI* botAI)
+    {
+        return new ControlInterruptTrigger(botAI, "bash", "bash",
+                                           ai::pvp::CONTROL_PICK_CURRENT | ai::pvp::CONTROL_PICK_ATTACKER);
+    }
     static Trigger* faerie_fire_feral(PlayerbotAI* botAI) { return new FaerieFireFeralTrigger(botAI); }
     static Trigger* insect_swarm(PlayerbotAI* botAI) { return new InsectSwarmTrigger(botAI); }
     static Trigger* insect_swarm_on_attacker(PlayerbotAI* botAI) { return new InsectSwarmOnAttackerTrigger(botAI); }
@@ -193,7 +199,10 @@ private:
     static Trigger* bear_form(PlayerbotAI* botAI) { return new BearFormTrigger(botAI); }
     static Trigger* cat_form(PlayerbotAI* botAI) { return new CatFormTrigger(botAI); }
     static Trigger* tree_form(PlayerbotAI* botAI) { return new TreeFormTrigger(botAI); }
-    static Trigger* bash_on_enemy_healer(PlayerbotAI* botAI) { return new BashInterruptEnemyHealerSpellTrigger(botAI); }
+    static Trigger* bash_on_enemy_healer(PlayerbotAI* botAI)
+    {
+        return new ControlInterruptTrigger(botAI, "bash on enemy healer", "bash", ai::pvp::CONTROL_PICK_HEALER);
+    }
     static Trigger* party_member_remove_curse(PlayerbotAI* botAI) { return new DruidPartyMemberRemoveCurseTrigger(botAI); }
     static Trigger* mangle_bear_trigger(PlayerbotAI* botAI) { return new MangleBearTrigger(botAI); }
     static Trigger* lacerate_trigger(PlayerbotAI* botAI) { return new LacerateTrigger(botAI); }
@@ -323,6 +332,8 @@ public:
         creators["innervate on healer"] = &DruidAiObjectContextInternal::innervate_on_healer;
         creators["tranquility"] = &DruidAiObjectContextInternal::tranquility;
         creators["bash on enemy healer"] = &DruidAiObjectContextInternal::bash_on_enemy_healer;
+        creators["bash on interrupt target"] = &DruidAiObjectContextInternal::bash_on_interrupt_target;
+        creators["bash on casting healer"] = &DruidAiObjectContextInternal::bash_on_casting_healer;
         creators["nature's swiftness"] = &DruidAiObjectContextInternal::natures_swiftness;
         creators["prowl"] = &DruidAiObjectContextInternal::prowl;
         creators["dash"] = &DruidAiObjectContextInternal::dash;
@@ -430,6 +441,15 @@ private:
     static Action* innervate(PlayerbotAI* botAI) { return new CastInnervateAction(botAI); }
     static Action* innervate_on_healer(PlayerbotAI* botAI) { return new CastInnervateOnHealerAction(botAI); }
     static Action* bash_on_enemy_healer(PlayerbotAI* botAI) { return new CastBashOnEnemyHealerAction(botAI); }
+    static Action* bash_on_interrupt_target(PlayerbotAI* botAI)
+    {
+        return new CastControlInterruptAction(botAI, "bash on interrupt target", "bash",
+                                              ai::pvp::CONTROL_PICK_CURRENT | ai::pvp::CONTROL_PICK_ATTACKER);
+    }
+    static Action* bash_on_casting_healer(PlayerbotAI* botAI)
+    {
+        return new CastControlInterruptAction(botAI, "bash on casting healer", "bash", ai::pvp::CONTROL_PICK_HEALER);
+    }
     static Action* ravage(PlayerbotAI* botAI) { return new CastRavageAction(botAI); }
     static Action* pounce(PlayerbotAI* botAI) { return new CastPounceAction(botAI); }
     static Action* prowl(PlayerbotAI* botAI) { return new CastProwlAction(botAI); }

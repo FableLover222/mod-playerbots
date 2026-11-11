@@ -161,13 +161,13 @@ void BearDruidStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode(
             "bash",
-            { NextAction("bash", 42.0f) }
+            { NextAction("bash on interrupt target", 42.0f) }
         )
     );
     triggers.push_back(
         new TriggerNode(
             "bash on enemy healer",
-            { NextAction("bash on enemy healer", 41.0f) }
+            { NextAction("bash on casting healer", 43.0f) }
         )
     );
 }
