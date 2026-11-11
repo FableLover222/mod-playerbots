@@ -9,6 +9,8 @@
 #include "GenericBuffUtils.h"
 #include "PaladinHelper.h"
 #include "Playerbots.h"
+#include "ControlInterrupt.h"
+#include "PvpTrinketHold.h"
 #include "PvpUtils.h"
 #include "SpellMgr.h"
 #include <algorithm>
@@ -482,85 +484,13 @@ namespace
 {
 constexpr float RET_HOJ_STUN_TARGET_HEALTH = 50.0f;
 constexpr float RET_HOJ_STUN_SELF_HEALTH = 35.0f;
-
-// The spell the unit is casting or channeling (cast bar or channel; delayed projectiles and auto-repeat excluded).
-Spell* CurrentCastOf(Unit* unit)
-{
-    if (!unit->IsNonMeleeSpellCast(false, false, true))
-        return nullptr;
-
-    if (Spell* channel = unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
-        return channel;
-
-    return unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-}
+constexpr float RET_HOJ_STUN_TRINKET_HEALTH = 30.0f;
 }  // namespace
 
+// Shared with Bash / Intercept: ai::pvp::FindControlInterruptTarget (ControlInterrupt.h).
 Unit* ai::paladin::FindControlInterruptTarget(PlayerbotAI* botAI, std::string const& spell, uint8 pick)
 {
-    Player* bot = botAI->GetBot();
-    if (!bot->IsInCombat() || bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
-        return nullptr;
-
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    uint32 const spellId = context->GetValue<uint32>("spell id", spell)->Get();
-    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
-    if (!info || !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId))
-        return nullptr;
-
-    float const range = info->GetMaxRange(false, bot);
-    bool const legacy = botAI->IsLegacyPvp();
-    Unit* current = context->GetValue<Unit*>("current target")->Get();
-
-    auto valid = [&](Unit* unit, bool healOnly) -> bool
-    {
-        if (!unit || !unit->IsAlive() || !unit->IsInWorld() || !unit->IsInMap(bot) || !bot->IsValidAttackTarget(unit))
-            return false;
-
-        Spell* cast = CurrentCastOf(unit);
-        if (!cast || (healOnly && !cast->m_spellInfo->IsPositive()))
-            return false;
-
-        if (bot->GetDistance(unit) > range || !bot->IsWithinLOSInMap(unit))
-            return false;
-
-        if (!info->CheckTargetCreatureType(unit) || unit->IsImmunedToSpell(info))
-            return false;
-
-        if (unit->GetCharmerOrOwnerPlayerOrPlayerItself() && !legacy &&
-            (ai::pvp::IsDamageImmuneTurtle(unit) || !ai::pvp::DrAllowsSpell(unit, info) ||
-             !ai::pvp::InterruptTimingAllows(unit)))
-            return false;
-
-        return true;
-    };
-
-    GuidVector candidates = context->GetValue<GuidVector>("attackers")->Get();
-    if (ai::pvp::IsInPvpCombat(bot))
-        for (ObjectGuid const& guid : context->GetValue<GuidVector>("nearest enemy players")->Get())
-            if (std::find(candidates.begin(), candidates.end(), guid) == candidates.end())
-                candidates.push_back(guid);
-
-    if (pick & CONTROL_PICK_HEALER)
-        for (ObjectGuid const& guid : candidates)
-        {
-            Unit* unit = botAI->GetUnit(guid);
-            if (unit && (unit != current || (pick & CONTROL_PICK_CURRENT)) && valid(unit, true))
-                return unit;
-        }
-
-    if ((pick & CONTROL_PICK_CURRENT) && valid(current, false))
-        return current;
-
-    if (pick & CONTROL_PICK_ATTACKER)
-        for (ObjectGuid const& guid : candidates)
-        {
-            Unit* unit = botAI->GetUnit(guid);
-            if (unit && unit != current && valid(unit, false))
-                return unit;
-        }
-
-    return nullptr;
+    return ai::pvp::FindControlInterruptTarget(botAI, spell, pick);
 }
 
 bool PaladinControlInterruptTrigger::IsActive()
@@ -608,6 +538,20 @@ bool RetHojStunPvpTrigger::IsActive()
         !ai::pvp::DrAllowsSpell(target, hoj))
         return false;
 
-    return target->GetHealthPct() < RET_HOJ_STUN_TARGET_HEALTH || botAI->HasAura("avenging wrath", bot) ||
-           bot->GetHealthPct() < RET_HOJ_STUN_SELF_HEALTH;
+    // dkret1 bench (Ret vs mage duels): the stun went out on Avenging Wrath with the mage at 88-94% and 3 yd away;
+    // the mage trinketed it and blinked 20 yd, and the Ret spent its wings running. Now: a burst stun only in melee
+    // reach on a target under 50% whose PvP trinket is spent (or under 30%: it dies before the trinket matters);
+    // a defensive stun when the paladin is under 35%.
+    // Blink removes stuns: dkret2 replays show every HoJ on a mage with Blink up answered by "blink stunned" at once.
+    constexpr uint32 SPELL_BLINK = 1953;
+    if (target->getClass() == CLASS_MAGE && ai::pvp::PlayerSpellReady(target->ToPlayer(), SPELL_BLINK))
+        return false;
+
+    if (bot->GetHealthPct() < RET_HOJ_STUN_SELF_HEALTH)
+        return true;
+
+    if (!bot->IsWithinMeleeRange(target) || target->GetHealthPct() >= RET_HOJ_STUN_TARGET_HEALTH)
+        return false;
+
+    return target->GetHealthPct() < RET_HOJ_STUN_TRINKET_HEALTH || !ai::pvp::PvpTrinketReady(target->ToPlayer());
 }

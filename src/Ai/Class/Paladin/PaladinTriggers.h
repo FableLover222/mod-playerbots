@@ -452,9 +452,9 @@ public:
 
 uint8 RepentanceInterruptPick(PlayerbotAI* botAI);
 
-// Ret PvP: Hammer of Justice on the player target in reach as a burst / defensive stun (target under 50%, Avenging
-// Wrath up, or the paladin under 35%): not controlled, not immune, stun DR not exhausted. Stands down under "bt pvp"
-// (its team stun chain owns the timing).
+// Ret PvP: Hammer of Justice on the player target as a burst stun (melee reach, target under 50% with its PvP trinket
+// spent, or under 30%) or a defensive stun (paladin under 35%): not controlled, not immune, stun DR not exhausted.
+// Stands down under "bt pvp" (its team stun chain owns the timing).
 class RetHojStunPvpTrigger : public Trigger
 {
 public:
