@@ -172,11 +172,15 @@ Unit* EnemyPlayerValue::Calculate()
         // v105: a ranged bot's "not weaker" limit is its spell range, not 20 yd. Bench debug run ([EnemyDbg]): MM
         // hunters (21.5k HP) rejected a full-HP warrior (26.5k) at 22 yd as "beyond 20 yd" and only took it as a
         // target when it closed in or hit them - 2.6-4.9 s without a shot in mounted world starts.
+        // v110: an enemy player that has us selected counts as a threat at the full aggro range (melee too): two equal
+        // DKs 22 yd apart, each selecting the other, both rejected the other as "not weaker, beyond 20 yd", sat mounted
+        // and never fought (bench v108 world DK mirror: 2 of 32 rounds timed out at 150 s).
+        bool const threatensUs = pTarget->GetTarget() == bot->GetGUID();
         float const notWeakerDistance =
             PlayerbotAI::IsRanged(bot) ? std::max(20.0f, sPlayerbotAIConfig.SpellDistance) : 20.0f;
         uint32 const aggroDistance = passenger                                                        ? 30.0f
                                      : controllingVehicle                                             ? 5.0f
-                                     : (controllingCannon || bot->GetHealth() > pTarget->GetHealth()) ? maxAggroDistance
+                                     : (controllingCannon || threatensUs || bot->GetHealth() > pTarget->GetHealth()) ? maxAggroDistance
                                                                                                       : notWeakerDistance;
         if (!bot->IsWithinDist(pTarget, aggroDistance))
             continue;
