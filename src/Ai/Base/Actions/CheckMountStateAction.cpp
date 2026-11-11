@@ -104,6 +104,7 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     bool shouldDismount = false;
     bool shouldMount = false;
     bool pvpApproach = false;
+    bool keepMountForOpener = false;
 
     Unit* currentTarget = AI_VALUE(Unit*, "current target");
     if (currentTarget)
@@ -116,12 +117,18 @@ bool CheckMountStateAction::Execute(Event /*event*/)
         shouldDismount = (distanceToTarget <= dismountDistance + combatReach);
         shouldMount = (distanceToTarget > mountDistance + combatReach);
 
-        // v102 PvP approach (world PvP / BG / FFA, enemy player or its pet as target): the proactive dismount does
-        // not stop the bot (it keeps running in, like a player's auto dismount).
+        // v102 PvP opener (world PvP / BG / FFA, enemy player or its pet as target). A ranged bot out of combat no
+        // longer stops and dismounts at SpellDistance + 2 and opens a tick (or several) later: it stays mounted
+        // and its first spell drops the mount in CastSpell (WantsAutoDismount), like a player's auto dismount.
+        // Melee (and anyone already in combat, or with the enemy in melee range) still dismounts proactively, but
+        // without stopping. Bench m1152: hunter dismounted 0.5-3.4 s before its first cast in 9 of 16 rounds.
         Player* enemyPlayer = currentTarget->GetCharmerOrOwnerPlayerOrPlayerItself();
         if (enemyPlayer && enemyPlayer != bot && !bot->IsFlying() && bot->IsValidAttackTarget(currentTarget))
         {
             pvpApproach = true;
+            if (shouldDismount && bot->IsMounted() && !PlayerbotAI::IsMelee(bot) && !bot->IsInCombat() &&
+                distanceToTarget > sPlayerbotAIConfig.MeleeDistance + combatReach)
+                keepMountForOpener = true;
         }
     }
     else
@@ -135,6 +142,9 @@ bool CheckMountStateAction::Execute(Event /*event*/)
         (masterInShapeshiftForm != FORM_FLIGHT && botInShapeshiftForm == FORM_FLIGHT && master && !master->IsMounted()) ||
         (masterInShapeshiftForm != FORM_FLIGHT_EPIC && botInShapeshiftForm == FORM_FLIGHT_EPIC && master && !master->IsMounted()))
         botAI->RemoveShapeshift();
+
+    if (keepMountForOpener)
+        return false;
 
     if (shouldDismount && bot->IsMounted())
     {

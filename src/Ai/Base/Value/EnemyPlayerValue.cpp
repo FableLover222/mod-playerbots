@@ -169,10 +169,15 @@ Unit* EnemyPlayerValue::Calculate()
 
         // Aggro weak enemies from further away.
         // If controlling mobile vehicle only agro close enemies (otherwise will never reach objective)
+        // v105: a ranged bot's "not weaker" limit is its spell range, not 20 yd. Bench debug run ([EnemyDbg]): MM
+        // hunters (21.5k HP) rejected a full-HP warrior (26.5k) at 22 yd as "beyond 20 yd" and only took it as a
+        // target when it closed in or hit them - 2.6-4.9 s without a shot in mounted world starts.
+        float const notWeakerDistance =
+            PlayerbotAI::IsRanged(bot) ? std::max(20.0f, sPlayerbotAIConfig.SpellDistance) : 20.0f;
         uint32 const aggroDistance = passenger                                                        ? 30.0f
                                      : controllingVehicle                                             ? 5.0f
                                      : (controllingCannon || bot->GetHealth() > pTarget->GetHealth()) ? maxAggroDistance
-                                                                                                      : 20.0f;
+                                                                                                      : notWeakerDistance;
         if (!bot->IsWithinDist(pTarget, aggroDistance))
             continue;
 

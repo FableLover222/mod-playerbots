@@ -23,7 +23,11 @@ public:
 class EnemyPlayerNear : public Trigger
 {
 public:
-    EnemyPlayerNear(PlayerbotAI* botAI) : Trigger(botAI, "enemy player near", 3) {}
+    // v103: checked every tick (was every 3 s). The old AI took ~2 s to pick up an enemy player already in range and
+    // shot nothing meanwhile (bench m1152: the hunter at 22 yd cast only Trueshot Aura before the warrior's Charge).
+    // Cheap: it reads "enemy player target" (cached 1 s), and it only fires with a hostile enemy player in range, so
+    // PvE is unaffected; "attack enemy player" (55) then outranks the non-combat buffs (Trueshot Aura 2).
+    EnemyPlayerNear(PlayerbotAI* botAI) : Trigger(botAI, "enemy player near", 1) {}
 
     bool IsActive() override;
 };
