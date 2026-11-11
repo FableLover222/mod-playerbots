@@ -182,7 +182,12 @@ bool MovementAction::MoveTo(uint32 mapId, float x, float y, float z, bool /*idle
         {
             float dx = x - flag->GetPositionX(), dy = y - flag->GetPositionY();
             float d = std::sqrt(dx * dx + dy * dy);
-            if (d > 36.0f)
+            // Chasing the opponent standing between 36 and 46 yd (it blinked / was knocked there) is not clamped:
+            // bench dkret2, a Ret stood 14 yd from a mage at 53 yd from the flag for 8 s ("reach melee" every tick,
+            // clamped onto its own spot) until the mage's fled countdown ended the duel.
+            Unit* chased = context->GetValue<Unit*>("current target")->Get();
+            bool const chase = chased && d <= 46.0f && chased->GetExactDist2d(x, y) <= 8.0f;
+            if (d > 36.0f && !chase)
             {
                 x = flag->GetPositionX() + dx * 36.0f / d;
                 y = flag->GetPositionY() + dy * 36.0f / d;

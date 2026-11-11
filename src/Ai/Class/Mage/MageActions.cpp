@@ -5,6 +5,7 @@
  */
 
 #include "MageActions.h"
+#include "GameObject.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -216,7 +217,34 @@ bool CastBlinkBackAction::Execute(Event event)
     if (!target)
         return false;
 
-    bot->SetOrientation(bot->GetAngle(target) + M_PI);
+    float facing = bot->GetAngle(target) + M_PI;
+
+    // Duel area: the core starts a "fled" countdown beyond 50 yd from the duel flag, and the MoveTo clamp (36 yd) does
+    // not cover Blink. Bench dkret2 (Ret vs fire mage, 32 duels): 6 rounds lost by the mage fleeing - "blink stunned"
+    // out of a Hammer of Justice near the edge landed ~53 yd from the flag. A blink that would land beyond 40 yd is
+    // turned up to 90 degrees either way (smallest turn first) to run along the duel circle; skipped when none fits.
+    if (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS)
+        if (GameObject* flag = bot->GetMap()->GetGameObject(bot->GetGuidValue(PLAYER_DUEL_ARBITER)))
+        {
+            constexpr float BLINK_DISTANCE = 20.0f;
+            constexpr float DUEL_BLINK_LIMIT = 40.0f;
+            bool fits = false;
+            for (float off : {0.0f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f, 1.4f, -1.4f, 1.57f, -1.57f})
+            {
+                float const f = facing + off;
+                if (flag->GetExactDist2d(bot->GetPositionX() + BLINK_DISTANCE * std::cos(f),
+                                         bot->GetPositionY() + BLINK_DISTANCE * std::sin(f)) <= DUEL_BLINK_LIMIT)
+                {
+                    facing = f;
+                    fits = true;
+                    break;
+                }
+            }
+            if (!fits)
+                return false;
+        }
+
+    bot->SetOrientation(facing);
     return CastSpellAction::Execute(event);
 }
 
