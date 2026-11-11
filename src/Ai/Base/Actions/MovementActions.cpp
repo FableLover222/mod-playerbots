@@ -244,6 +244,11 @@ bool MovementAction::MoveTo(uint32 mapId, float x, float y, float z, bool /*idle
             SearchForBestPath(x, y, z, modifiedZ, sPlayerbotAIConfig.MaxMovementSearchTime, normal_only);
         if (modifiedZ == INVALID_HEIGHT)
             return false;
+        // [BarrierGuard] TEMP diagnostic: the z search moved the destination to another floor.
+        if (std::fabs(modifiedZ - z) > 8.0f && bot->GetMap() && bot->GetMap()->IsDungeon())
+            LOG_INFO("server", "[BarrierGuard] {} action '{}' MoveTo ({:.1f},{:.1f},{:.1f}) -> searched z {:.1f} from bot ({:.1f},{:.1f},{:.1f})",
+                     bot->GetName(), getName(), x, y, z, modifiedZ, bot->GetPositionX(), bot->GetPositionY(),
+                     bot->GetPositionZ());
         float distance = bot->GetExactDist(x, y, modifiedZ);
         if (distance > 0.01f)
         {
@@ -1702,7 +1707,19 @@ const Movement::PointsArray MovementAction::SearchForBestPath(float x, float y, 
     Movement::PointsArray result = gen.GetPath();
     float min_length = gen.getPathLength();
     int typeOk = PATHFIND_NORMAL | PATHFIND_INCOMPLETE;
-    if ((gen.GetPathType() & typeOk) && abs(tempZ - z) < 0.5f)
+    // Inside dungeons/raids a +/-8..16 yd z-search candidate is only taken with a real navmesh route: a straight
+    // "shortcut" (player paths with an off-mesh end) to a height on another floor is a spline through the floor
+    // (Karazhan, Nov 2026: a self-bot ended 33 yd below the party, under the terrace).
+    bool const inDungeon = bot->GetMap() && bot->GetMap()->IsDungeon();
+    int const offFloorMask = inDungeon ? (PATHFIND_NOT_USING_PATH | PATHFIND_SHORTCUT) : 0;
+    // In dungeons the ground right under the requested point is the destination whenever it is reachable: the
+    // +/-8/16 yd candidates below search a floor ABOVE or BELOW it and could win on path length (bench, Azjol-Nerub:
+    // "follow tank" to z 732 was sent to z 714.5 one floor down).
+    // ...and a point whose ground lies far below both the bot and the requested height is over a ledge (bench,
+    // Karazhan terrace: a "flee" point 4 yd away resolved to z 17 under a bot at z 118). Refuse it.
+    if (inDungeon && tempZ != INVALID_HEIGHT && tempZ < std::min(z, bot->GetPositionZ()) - 8.0f)
+        return Movement::PointsArray{};
+    if ((gen.GetPathType() & typeOk) && !(gen.GetPathType() & offFloorMask) && (abs(tempZ - z) < 0.5f || inDungeon))
     {
         modified_z = tempZ;
         return result;
@@ -1723,7 +1740,7 @@ const Movement::PointsArray MovementAction::SearchForBestPath(float x, float y, 
         }
         PathGenerator gen(bot);
         gen.CalculatePath(x, y, tempZ);
-        if ((gen.GetPathType() & typeOk) && gen.getPathLength() < min_length)
+        if ((gen.GetPathType() & typeOk) && !(gen.GetPathType() & offFloorMask) && gen.getPathLength() < min_length)
         {
             found = true;
             min_length = gen.getPathLength();
@@ -1740,7 +1757,7 @@ const Movement::PointsArray MovementAction::SearchForBestPath(float x, float y, 
         }
         PathGenerator gen(bot);
         gen.CalculatePath(x, y, tempZ);
-        if ((gen.GetPathType() & typeOk) && gen.getPathLength() < min_length)
+        if ((gen.GetPathType() & typeOk) && !(gen.GetPathType() & offFloorMask) && gen.getPathLength() < min_length)
         {
             found = true;
             min_length = gen.getPathLength();
