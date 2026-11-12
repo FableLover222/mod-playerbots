@@ -502,4 +502,117 @@ bool WastesHardControl(Player* bot, Unit* target, SpellInfo const* info)
 
     return false;
 }
+
+bool OwnControlWindowOn() { return sConfigMgr->GetOption<bool>("Playerbots.OwnCcWindow", true, false); }
+
+int32 TeamBreakableControlLeftMs(Player* bot, Unit* target)
+{
+    if (!bot || !target || !OwnControlWindowOn())
+        return 0;
+
+    int32 best = 0;
+    for (auto const& [auraId, application] : target->GetAppliedAuras())
+    {
+        Aura const* aura = application->GetBase();
+        SpellInfo const* info = aura->GetSpellInfo();
+        if (application->IsPositive() || aura->IsPassive())
+            continue;
+
+        bool const fear = info->HasAura(SPELL_AURA_MOD_FEAR);
+        if (!fear && !((info->AuraInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE) && ai::pvp::IsLossOfControlSpell(info)))
+            continue;
+
+        Unit* caster = aura->GetCaster();
+        Player* owner = caster ? caster->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
+        if (!owner || !(bot->IsInSameRaidWith(owner) ||
+                        (bot->InBattleground() && owner->GetBgTeamId() == bot->GetBgTeamId())))
+            continue;
+
+        best = std::max(best, aura->IsPermanent() || aura->GetDuration() < 0 ? PERMANENT_CC_MS : aura->GetDuration());
+    }
+    return best;
+}
+
+int32 DamageLandingMs(Player* bot, Unit* target, SpellInfo const* info)
+{
+    if (!bot || !target || !info)
+        return 0;
+    if (info->IsAutoRepeatRangedSpell())
+        return 0;  // wand / Auto Shot: the next shot can fire any moment
+
+    bool direct = false;
+    int32 firstTick = 0;
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        SpellEffectInfo const& eff = info->Effects[i];
+        switch (eff.Effect)
+        {
+            case SPELL_EFFECT_SCHOOL_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE:
+            case SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL:
+            case SPELL_EFFECT_NORMALIZED_WEAPON_DMG:
+            case SPELL_EFFECT_WEAPON_PERCENT_DAMAGE:
+            case SPELL_EFFECT_HEALTH_LEECH:
+            case SPELL_EFFECT_ENVIRONMENTAL_DAMAGE:
+            case SPELL_EFFECT_POWER_BURN:
+                direct = true;
+                break;
+            case SPELL_EFFECT_APPLY_AURA:
+                switch (eff.ApplyAuraName)
+                {
+                    case SPELL_AURA_PERIODIC_DAMAGE:
+                    case SPELL_AURA_PERIODIC_LEECH:
+                    case SPELL_AURA_PERIODIC_DAMAGE_PERCENT:
+                    case SPELL_AURA_PERIODIC_TRIGGER_SPELL:  // Arcane Missiles
+                        if (eff.Amplitude > 0 && (!firstTick || eff.Amplitude < firstTick))
+                            firstTick = eff.Amplitude;
+                        break;
+                    default:
+                        break;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    int32 ms = int32(info->CalcCastTime(bot));
+    if (info->Speed > 0.0f)
+        ms += int32(bot->GetDistance(target) / info->Speed * 1000.0f);
+    // A pure damage-over-time (Corruption, Curse of Agony) or a channel (Drain Life, Mind Flay, Arcane Missiles)
+    // first hurts on its first tick.
+    if (!direct && firstTick)
+        ms += firstTick;
+    return ms;
+}
+
+bool BreaksOwnControlEarly(Player* bot, Unit* target, SpellInfo const* info)
+{
+    if (!bot || !target || target == bot || !info || info->IsPositive())
+        return false;
+    bool const channelTrigger = info->IsChanneled() && info->HasAura(SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+    if (!IsDamagingSpell(info) && !channelTrigger)
+        return false;
+    if (target->GetHealthPct() < BREAKABLE_CC_FINISH_HEALTH)
+        return false;  // worth finishing: the control may break
+
+    int32 const left = TeamBreakableControlLeftMs(bot, target);
+    if (left <= 0)
+        return false;
+
+    int32 const landing = DamageLandingMs(bot, target, info);
+    if (landing + OWN_CONTROL_LANDING_MARGIN_MS >= left)
+        return false;  // the precast: lands as the control ends
+
+    LOG_DEBUG("playerbots", "PvP own CC hold: {} holds {} on {} (lands in {} ms, control {} ms left)", bot->GetName(),
+              info->SpellName[0], target->GetName(), landing, left);
+    return true;
+}
+
+bool HoldsAutoAttackOnOwnControl(Player* bot, Unit* target)
+{
+    if (!bot || !target || target == bot || target->GetHealthPct() < BREAKABLE_CC_FINISH_HEALTH)
+        return false;
+    return TeamBreakableControlLeftMs(bot, target) > OWN_CONTROL_LANDING_MARGIN_MS;
+}
 }  // namespace ai::pvp::castgate

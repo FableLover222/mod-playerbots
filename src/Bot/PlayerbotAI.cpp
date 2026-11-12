@@ -115,6 +115,19 @@ bool ShouldAbandonPvpCast(PlayerbotAI* botAI, Spell* spell)
     if (ai::pvp::castgate::BlockedByReflectOrGrounding(bot, spell->m_targets.GetUnitTarget(), info))
         return true;
 
+    // Own-CC window (2026-11-12): a damage cast whose target our side has just put into a breakable control / fear
+    // and that would land (cast left + travel) before the control ends; a precast timed to the break goes on.
+    if (Unit* target = spell->m_targets.GetUnitTarget(); target && target != bot && ai::pvp::IsDamagingSpell(info) &&
+                                                         target->GetHealthPct() >= ai::pvp::BREAKABLE_CC_FINISH_HEALTH)
+        if (int32 const left = ai::pvp::castgate::TeamBreakableControlLeftMs(bot, target); left > 0)
+        {
+            int32 landing = spell->GetCastTimeRemaining();
+            if (info->Speed > 0.0f)
+                landing += int32(bot->GetDistance(target) / info->Speed * 1000.0f);
+            if (landing + ai::pvp::castgate::OWN_CONTROL_LANDING_MARGIN_MS < left)
+                return true;
+        }
+
     // Only in the last half second before the control lands (a partner may still interrupt it) and with the global
     // cooldown free for the instant that replaces this cast.
     constexpr int32 ABANDON_BEFORE_CONTROL_MS = 500;
@@ -124,6 +137,25 @@ bool ShouldAbandonPvpCast(PlayerbotAI* botAI, Spell* spell)
     return landing <= ABANDON_BEFORE_CONTROL_MS &&
            spell->GetCastTimeRemaining() + ai::pvp::CONTROL_LANDING_MARGIN_MS > landing &&
            !bot->GetGlobalCooldownMgr().HasGlobalCooldown(info) && ai::pvp::castgate::TakeControlAbandon(bot);
+}
+
+// PvP own-CC window (2026-11-12): no running melee swing, wand or Auto Shot into a victim our side holds in a breakable
+// control / fear (AttackAction resumes the swing as the control ends).
+void HoldAutoAttackOnOwnControl(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    // (Pets: the core PetAI already holds while its victim is in a damage-breakable control.)
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return;
+
+    Unit* victim = bot->GetVictim();
+    if (!victim || !ai::pvp::castgate::HoldsAutoAttackOnOwnControl(bot, victim))
+        return;
+
+    if (Spell* shot = bot->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL); shot && shot->m_targets.GetUnitTarget() == victim)
+        bot->InterruptSpell(CURRENT_AUTOREPEAT_SPELL);
+    if (bot->HasUnitState(UNIT_STATE_MELEE_ATTACKING))
+        bot->Attack(victim, false);  // same victim: only the swing stops
 }
 }
 
@@ -379,6 +411,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
     if (!CanUpdateAI())
         return;
+
+    HoldAutoAttackOnOwnControl(this);
 
     // Handle a spell that is still in its preparing phase (including channeled spells).
     Spell* currentSpell = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL);

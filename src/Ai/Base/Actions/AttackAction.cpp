@@ -12,6 +12,8 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
+#include "PvpCastGate.h"
+#include "PvpUtils.h"
 #include "PvpValues.h"
 #include "RoguePveStealth.h"
 #include "ServerFacade.h"
@@ -147,6 +149,12 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
 
     // PvE rogue in Stealth with an opener coming: the first auto-attack swing would break Stealth (RoguePveStealth.h).
     if (shouldMelee && ai::pve::rogue::DefersMelee(botAI, target))
+        shouldMelee = false;
+
+    // PvP own-CC window (2026-11-12): no swing into an enemy our side holds in a breakable control / fear; the bot
+    // keeps him as its target and swings again as the control ends (PlayerbotAI::UpdateAI stops a running swing).
+    if (shouldMelee && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) &&
+        ai::pvp::castgate::HoldsAutoAttackOnOwnControl(bot, target))
         shouldMelee = false;
 
     bool sameTarget = oldTarget == target && bot->GetVictim() == target;

@@ -78,6 +78,13 @@ namespace
             spellTarget->GetHealthPct() >= ai::pvp::BREAKABLE_CC_FINISH_HEALTH)
             return true;
 
+        // Own-CC window (2026-11-12, live: a warlock feared a paladin and idled the whole fear): every class keeps a
+        // target our side holds in a breakable control / fear (InvalidTargetValue) and holds back damage that would
+        // land before the control ends; a nuke whose cast + travel reaches it as the control ends goes (the precast).
+        // The engine falls through to self-buffs, heals, Life Tap, mana / health potions meanwhile.
+        if (spellTarget && spellTarget != bot && ai::pvp::castgate::BreaksOwnControlEarly(bot, spellTarget, info))
+            return true;
+
         // v55 (hunter, Jess guide): no shot wasted into Dispersion, magic shots into Anti-Magic Shell, Aimed / Steady
         // Shot into Shield Block - the engine takes the next action (a physical shot, Hunter's Mark, a switch...).
         if (bot->getClass() == CLASS_HUNTER && spellTarget && spellTarget != bot &&

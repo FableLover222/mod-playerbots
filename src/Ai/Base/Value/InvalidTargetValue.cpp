@@ -7,6 +7,7 @@
 #include "InvalidTargetValue.h"
 #include "AttackersValue.h"
 #include "Playerbots.h"
+#include "PvpCastGate.h"
 #include "PvpUtils.h"
 #include "PvpValues.h"
 #include "Unit.h"
@@ -33,12 +34,19 @@ bool InvalidTargetValue::Calculate()
 
     if (target && qualifier == "current target")
     {
+        // Own-CC window (2026-11-12, live: a warlock feared a paladin, dropped him as "invalid" and idled the whole
+        // fear): in PvP an enemy player (or his pet) our side holds in a breakable control / fear stays the target;
+        // the cast gate (castgate::BreaksOwnControlEarly) holds damage until a precast lands as the control ends,
+        // and the poor-target switch above still moves the bot to another enemy when there is one.
+        bool const ownControl = (target->IsPolymorphed() || target->HasFearAura()) && !botAI->IsLegacyPvp() &&
+                                ai::pvp::IsInPvpCombat(bot) && target->GetCharmerOrOwnerPlayerOrPlayerItself() &&
+                                ai::pvp::castgate::TeamBreakableControlLeftMs(bot, target) > 0;
         return target->GetMapId() != bot->GetMapId() || target->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) ||
                target->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE) || target->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2) ||
-               !target->IsVisible() || !target->IsAlive() || target->IsPolymorphed() ||
+               !target->IsVisible() || !target->IsAlive() || (target->IsPolymorphed() && !ownControl) ||
                (target->IsCharmed() && target->IsPlayer() &&  // only a mind-controlled teammate is off limits
                 target->ToPlayer()->GetTeamId(true) == bot->GetTeamId(true)) ||
-               target->HasFearAura() || target->HasUnitState(UNIT_STATE_ISOLATED) || target->IsFriendlyTo(bot) ||
+               (target->HasFearAura() && !ownControl) || target->HasUnitState(UNIT_STATE_ISOLATED) || target->IsFriendlyTo(bot) ||
                !AttackersValue::IsValidTarget(target, bot);
     }
 

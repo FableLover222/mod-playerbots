@@ -59,6 +59,28 @@ bool BreaksTeamControl(Player* bot, Unit* target, SpellInfo const* info, GuidVec
 // Deep Freeze at a creature template-immune to stuns is allowed (it deals damage then). Gap closers (Charge,
 // Intercept, Feral Charge: charge / jump effects) are never held. Callers gate on IsInPvpCombat / !IsLegacyPvp.
 bool WastesHardControl(Player* bot, Unit* target, SpellInfo const* info);
+
+// Own-CC window (2026-11-12, live: a warlock feared a paladin, then idled the whole fear "thinking"). While our side
+// holds an enemy in a damage-breakable control or a fear, the bot keeps him as its target and precasts: a damage
+// spell is held back only while it would land before the control ends.
+constexpr int32 OWN_CONTROL_LANDING_MARGIN_MS = 300;
+// Playerbots.OwnCcWindow (default 1; read live, so `reload config` flips it for bench A/B): 0 = the old behaviour (a
+// feared / polymorphed target is dropped as invalid, no precast timing).
+bool OwnControlWindowOn();
+// Milliseconds the longest damage-breakable control / fear our side (the bot, its group / raid, its battleground
+// team, or their pets) holds on `target` still runs: HasTeamBreakableControl's set without its 1 s cut. 0 = none.
+int32 TeamBreakableControlLeftMs(Player* bot, Unit* target);
+// When damage from `info` cast now reaches `target`: cast time (haste and talents applied) + travel, plus the first
+// tick for a pure damage-over-time or a channel. 0 for wand / Auto Shot.
+int32 DamageLandingMs(Player* bot, Unit* target, SpellInfo const* info);
+// The damaging `info` cast now at `target` would land while our side's breakable control on `target` still runs
+// (landing + OWN_CONTROL_LANDING_MARGIN_MS < control left), breaking it early. False below
+// BREAKABLE_CC_FINISH_HEALTH (finishing it is worth the break). A long nuke started when the control has about its
+// cast time left is allowed: it lands as the control ends. Callers gate on IsInPvpCombat / !IsLegacyPvp.
+bool BreaksOwnControlEarly(Player* bot, Unit* target, SpellInfo const* info);
+// No melee swing / wand / Auto Shot into `target` now: our side holds it in a breakable control / fear with more than
+// OWN_CONTROL_LANDING_MARGIN_MS left and it is not low enough to finish. Callers gate on IsInPvpCombat / !IsLegacyPvp.
+bool HoldsAutoAttackOnOwnControl(Player* bot, Unit* target);
 }  // namespace ai::pvp::castgate
 
 #endif
