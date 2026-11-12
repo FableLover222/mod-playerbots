@@ -26,15 +26,26 @@
 #include "Timer.h"
 #include <string>
 
+namespace
+{
+// A mana user (max mana > 0) that is not in Spirit of Redemption. "has mana" is GetPower(POWER_MANA) != 0, so at exactly
+// 0 mana the low / medium mana triggers went silent: bench (frost mage vs disc priest duels, old AI) - the mage ran to 0
+// mana and never Evocated or drank a potion again, the fight ran into the 150 s draw.
+bool UsesMana(Player* bot)
+{
+    constexpr uint32 SPIRIT_OF_REDEMPTION = 27827;
+    return bot->GetMaxPower(POWER_MANA) > 0 && !bot->HasAura(SPIRIT_OF_REDEMPTION);
+}
+}  // namespace
+
 bool LowManaTrigger::IsActive()
 {
-    return AI_VALUE2(bool, "has mana", "self target") &&
-           AI_VALUE2(uint8, "mana", "self target") < sPlayerbotAIConfig.LowMana;
+    return UsesMana(bot) && AI_VALUE2(uint8, "mana", "self target") < sPlayerbotAIConfig.LowMana;
 }
 
 bool MediumManaTrigger::IsActive()
 {
-    return AI_VALUE2(bool, "has mana", "self target") &&
+    return UsesMana(bot) &&
            AI_VALUE2(uint8, "mana", "self target") < sPlayerbotAIConfig.MediumMana;
 }
 

@@ -6,6 +6,7 @@
 
 #include "MageActions.h"
 #include "GameObject.h"
+#include "ArenaCoordValues.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -272,11 +273,42 @@ bool CastEvocationAction::isUseful()
     if (!ai::pvp::IsInPvpCombat(bot))
         return CastSpellAction::isUseful();
 
+    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
+
+    // Out of mana against healers only (no melee, no damage dealer, no pet on the mage): their wands / Smite do not
+    // outweigh 60% mana. Bench (frost mage vs disc priest duels, old AI): both sides ran dry and wanded until the 150 s
+    // draw in 15 of 32 rounds; Evocation never fired because the priest always "aimed" at the mage.
+    // Threats: enemy players within 40 yd, the current target (a duel opponent is not always among "nearest enemy
+    // players") and everything attacking the mage. All must be healer-spec players at least EVOCATION_SAFE_RANGE away.
+    std::vector<Unit*> threats;
+    for (ObjectGuid const& guid : enemies)
+        if (Player* enemy = ObjectAccessor::GetPlayer(*bot, guid))
+            threats.push_back(enemy);
+    threats.push_back(AI_VALUE(Unit*, "current target"));
+    for (Unit* attacker : bot->getAttackers())
+        threats.push_back(attacker);
+
+    bool healersOnly = false;
+    for (Unit* unit : threats)
+    {
+        if (!unit || !unit->IsAlive() || !unit->IsInMap(bot) || bot->GetDistance(unit) > 40.0f)
+            continue;
+
+        Player* player = unit->ToPlayer();
+        if (!player || !ArenaKillTargetValue::IsHealerSpec(player) || bot->GetDistance(unit) < EVOCATION_SAFE_RANGE)
+        {
+            healersOnly = false;
+            break;
+        }
+        healersOnly = true;
+    }
+    if (healersOnly)
+        return CastSpellAction::isUseful();
+
     // Anything auto-attacking the mage (players, pets) or any enemy player aiming at it breaks the channel.
     if (!bot->getAttackers().empty())
         return false;
 
-    GuidVector const enemies = AI_VALUE(GuidVector, "nearest enemy players");
     if (ai::pvp::CountEnemiesTargeting(bot, bot, enemies))
         return false;
 
