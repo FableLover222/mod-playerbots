@@ -15,6 +15,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotSpellRepository.h"
+#include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "SpellAuraEffects.h"
@@ -155,6 +156,15 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     bool inBattleground = bot->InBattleground();
     bool const noRealMaster = (!master || master == bot);
 
+    // Mounted with no target while a visible enemy player is within 40 yd (it was stealthed when the bot mounted, or
+    // the fight paused): get off and fight instead of sitting on the mount (bench3 rogue mirror, world mode).
+    if (noRealMaster && !botAI->IsLegacyPvp() && bot->IsMounted() && !bot->IsFlying() && !currentTarget &&
+        NotePvpPresence())
+    {
+        Dismount();
+        return true;
+    }
+
     // If there is a master and bot not in BG, follow master's mount state regardless of group leader
     if (!noRealMaster && !inBattleground)
     {
@@ -172,7 +182,7 @@ bool CheckMountStateAction::Execute(Event /*event*/)
 
     // No real master (random bot or SelfBot) OR bot in BG
     if ((noRealMaster || inBattleground) && !bot->IsMounted() &&
-        noAttackers && shouldMount && !bot->IsInCombat())
+        noAttackers && shouldMount && !bot->IsInCombat() && !PvpMountHold())
         return Mount();
 
     if (!bot->IsFlying() && shouldDismount && bot->IsMounted() &&
@@ -185,8 +195,58 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     return false;
 }
 
+// Old-AI world PvP (bench3, rogue vs shadow priest, mask 1024): the priest mounted mid-fight - out of combat for a moment
+// while the rogue was in stealth / Vanish, no target -> "should mount" - and sat mounted or summoning (idle 23-39%, two
+// 150 s draws). No mounting within PVP_MOUNT_HOLD_MS of PvP combat or with an enemy player within PVP_MOUNT_ENEMY_RANGE.
+bool CheckMountStateAction::NotePvpPresence()
+{
+    constexpr float PVP_MOUNT_ENEMY_RANGE = 40.0f;   // a visible enemy player this close: present now
+    constexpr float PVP_MOUNT_SEEN_RANGE = 60.0f;    // ... this close: remembered (it may stealth / vanish next)
+    uint32 const now = getMSTime();
+    if (ai::pvp::IsInPvpCombat(bot))
+        lastPvpCombatMs = now;
+
+    bool present = false;
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "nearest enemy players"))
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (!enemy || !enemy->IsAlive() || !enemy->IsInMap(bot) || !bot->IsValidAttackTarget(enemy))
+            continue;
+
+        float const distance = bot->GetDistance(enemy);
+        if (distance <= PVP_MOUNT_SEEN_RANGE)
+            lastEnemySeenMs = now;
+        if (distance <= PVP_MOUNT_ENEMY_RANGE)
+            present = true;
+    }
+
+    return present;
+}
+
+bool CheckMountStateAction::PvpMountHold()
+{
+    constexpr uint32 PVP_MOUNT_HOLD_MS = 15000;      // after PvP combat
+    constexpr uint32 PVP_MOUNT_SEEN_HOLD_MS = 60000; // after seeing an enemy player (stealth, Vanish, Invisibility)
+    if (botAI->IsLegacyPvp())
+        return false;
+
+    // Bench3 rogue mirror, world mode (2026-11-12): both rogues saw each other at 22 yd, stealthed, lost sight, and one
+    // mounted 3 s later (stealth broken) and stood mounted for 145 s - a 0-damage draw. A stealthed enemy is not among
+    // "nearest enemy players", so the memory of a recently seen enemy player holds the mount too.
+    if (bot->duel)
+        return true;
+
+    bool const present = NotePvpPresence();
+    uint32 const now = getMSTime();
+    return present || (lastPvpCombatMs && getMSTimeDiff(lastPvpCombatMs, now) < PVP_MOUNT_HOLD_MS) ||
+           (lastEnemySeenMs && getMSTimeDiff(lastEnemySeenMs, now) < PVP_MOUNT_SEEN_HOLD_MS);
+}
+
 bool CheckMountStateAction::isUseful()
 {
+    if (!botAI->IsLegacyPvp())
+        NotePvpPresence();
+
     // Not useful when:
     if (botAI->IsInVehicle() || bot->isDead() || bot->HasUnitState(UNIT_STATE_IN_FLIGHT) ||
         !bot->IsOutdoors() || bot->InArena())

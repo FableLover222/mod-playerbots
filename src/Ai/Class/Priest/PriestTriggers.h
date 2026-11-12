@@ -320,4 +320,25 @@ public:
     bool IsActive() override;
 };
 
+// Old-AI out-of-combat re-buffs (Fortitude, Divine Spirit, Inner Fire, Shadow Protection) stand down while an enemy
+// player is within PRIEST_REBUFF_ENEMY_RANGE or a PvP fight runs: the priest spent its first seconds re-buffing (and
+// dropped Shadowform to do it), then got Pounced and stun-locked (feral vs priest bench). Not for legacy bots.
+constexpr float PRIEST_REBUFF_ENEMY_RANGE = 30.0f;
+bool PriestEnemyPlayerNear(PlayerbotAI* botAI);
+
+template <class BuffTriggerT>
+class PriestRebuffHold : public BuffTriggerT
+{
+public:
+    using BuffTriggerT::BuffTriggerT;
+
+    bool IsActive() override
+    {
+        if (!this->botAI->IsLegacyPvp() && PriestEnemyPlayerNear(this->botAI))
+            return false;
+
+        return BuffTriggerT::IsActive();
+    }
+};
+
 #endif

@@ -49,6 +49,10 @@ private:
     Player* master;
     ShapeshiftForm masterInShapeshiftForm;
     ShapeshiftForm botInShapeshiftForm;
+    uint32 lastPvpCombatMs = 0;  // getMSTime() the bot was last in PvP combat (no mounting right after it)
+    uint32 lastEnemySeenMs = 0;  // getMSTime() an enemy player was last visible within 60 yd
+    bool PvpMountHold();
+    bool NotePvpPresence();      // updates both timers; true when a visible enemy player is within 40 yd
     static std::unordered_map<uint32, PreferredMountCache> mountCache;
     float CalculateDismountDistance() const;
     float CalculateMountDistance() const;

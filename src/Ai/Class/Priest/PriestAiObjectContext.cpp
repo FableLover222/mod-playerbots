@@ -119,7 +119,7 @@ public:
         creators["pvp disc flash heal"] = &PriestTriggerFactoryInternal::pvp_disc_flash_heal;
         creators["pvp pain suppression self"] = &PriestTriggerFactoryInternal::pvp_pain_suppression_self;  // v52
         creators["pvp disc self pressure"] = &PriestTriggerFactoryInternal::pvp_disc_self_pressure;  // v54
-        creators["inner fire combat"] = &PriestTriggerFactoryInternal::inner_fire;                 // v54
+        creators["inner fire combat"] = &PriestTriggerFactoryInternal::inner_fire_combat;                 // v54
         creators["pvp desperate prayer"] = &PriestTriggerFactoryInternal::pvp_desperate_prayer;
         creators["pvp shadow emergency heal"] = &PriestTriggerFactoryInternal::pvp_shadow_emergency_heal;
         creators["pvp shadow word death cc break"] = &PriestTriggerFactoryInternal::pvp_shadow_word_death_cc_break;
@@ -158,18 +158,20 @@ private:
     {
         return new AbolishDiseaseAwareTrigger<PartyMemberCureDiseaseTrigger>(botAI);
     }
-    static Trigger* power_word_fortitude(PlayerbotAI* botAI) { return new PowerWordFortitudeTrigger(botAI); }
+    static Trigger* power_word_fortitude(PlayerbotAI* botAI) { return new PriestRebuffHold<PowerWordFortitudeTrigger>(botAI); }
     static Trigger* power_word_fortitude_on_party(PlayerbotAI* botAI)
     {
-        return new PowerWordFortitudeOnPartyTrigger(botAI);
+        return new PriestRebuffHold<PowerWordFortitudeOnPartyTrigger>(botAI);
     }
-    static Trigger* divine_spirit(PlayerbotAI* botAI) { return new DivineSpiritTrigger(botAI); }
-    static Trigger* divine_spirit_on_party(PlayerbotAI* botAI) { return new DivineSpiritOnPartyTrigger(botAI); }
-    static Trigger* inner_fire(PlayerbotAI* botAI) { return new InnerFireTrigger(botAI); }
+    static Trigger* divine_spirit(PlayerbotAI* botAI) { return new PriestRebuffHold<DivineSpiritTrigger>(botAI); }
+    static Trigger* divine_spirit_on_party(PlayerbotAI* botAI) { return new PriestRebuffHold<DivineSpiritOnPartyTrigger>(botAI); }
+    static Trigger* inner_fire(PlayerbotAI* botAI) { return new PriestRebuffHold<InnerFireTrigger>(botAI); }
+    // In combat (charges spent) Inner Fire stays a normal rotation buff.
+    static Trigger* inner_fire_combat(PlayerbotAI* botAI) { return new InnerFireTrigger(botAI); }
     static Trigger* power_infusion(PlayerbotAI* botAI) { return new PowerInfusionTrigger(botAI); }
     static Trigger* inner_focus(PlayerbotAI* botAI) { return new InnerFocusTrigger(botAI); }
-    static Trigger* shadow_protection_on_party(PlayerbotAI* botAI) { return new ShadowProtectionOnPartyTrigger(botAI); }
-    static Trigger* shadow_protection(PlayerbotAI* botAI) { return new ShadowProtectionTrigger(botAI); }
+    static Trigger* shadow_protection_on_party(PlayerbotAI* botAI) { return new PriestRebuffHold<ShadowProtectionOnPartyTrigger>(botAI); }
+    static Trigger* shadow_protection(PlayerbotAI* botAI) { return new PriestRebuffHold<ShadowProtectionTrigger>(botAI); }
     static Trigger* shackle_undead(PlayerbotAI* botAI) { return new ShackleUndeadTrigger(botAI); }
     static Trigger* feedback(PlayerbotAI* botAI) { return new FeedbackTrigger(botAI); }
     static Trigger* fear_ward_on_main_tank(PlayerbotAI* botAI) { return new FearWardOnMainTankTrigger(botAI); }
@@ -228,6 +230,7 @@ public:
         creators["mind blast"] = &PriestAiObjectContextInternal::mind_blast;
         creators["shadowform"] = &PriestAiObjectContextInternal::shadowform;
         creators["remove shadowform"] = &PriestAiObjectContextInternal::remove_shadowform;
+        creators["remove shadowform for buff"] = &PriestAiObjectContextInternal::remove_shadowform_for_buff;
         creators["holy nova"] = &PriestAiObjectContextInternal::holy_nova;
         creators["power word: fortitude"] = &PriestAiObjectContextInternal::power_word_fortitude;
         creators["power word: fortitude on party"] = &PriestAiObjectContextInternal::power_word_fortitude_on_party;
@@ -349,6 +352,7 @@ private:
     static Action* mind_blast(PlayerbotAI* botAI) { return new CastMindBlastAction(botAI); }
     static Action* shadowform(PlayerbotAI* botAI) { return new CastShadowformAction(botAI); }
     static Action* remove_shadowform(PlayerbotAI* botAI) { return new CastRemoveShadowformAction(botAI); }
+    static Action* remove_shadowform_for_buff(PlayerbotAI* botAI) { return new CastRemoveShadowformForBuffAction(botAI); }
     static Action* holy_nova(PlayerbotAI* botAI) { return new CastHolyNovaAction(botAI); }
     static Action* power_word_fortitude(PlayerbotAI* botAI) { return new CastPowerWordFortitudeAction(botAI); }
     static Action* power_word_fortitude_on_party(PlayerbotAI* botAI)

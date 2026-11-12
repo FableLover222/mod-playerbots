@@ -272,6 +272,17 @@ public:
     bool isUseful() override;
 };
 
+// Buff prerequisite (Inner Fire, Fortitude, Divine Spirit): never drops Shadowform while an enemy player is near or a PvP
+// fight runs (PriestEnemyPlayerNear) - the buff waits instead.
+class CastRemoveShadowformForBuffAction : public CastRemoveShadowformAction
+{
+public:
+    CastRemoveShadowformForBuffAction(PlayerbotAI* botAI) : CastRemoveShadowformAction(botAI) {}
+
+    std::string const getName() override { return "remove shadowform for buff"; }
+    bool isUseful() override;
+};
+
 // Dispersion (47585) carries SPELL_ATTR5_ALLOW_WHILE_STUNNED | ALLOW_WHILE_FLEEING: keep it usable under stun/fear.
 class CastDispersionAction : public CastBuffUsableWhileControlledAction
 {

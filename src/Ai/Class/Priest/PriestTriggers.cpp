@@ -552,3 +552,20 @@ bool PvpDiscSelfPressureTrigger::IsActive()
 
     return ai::pvp::FindPressuringMelee(botAI) != nullptr;
 }
+
+bool PriestEnemyPlayerNear(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    GuidVector const enemies = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest enemy players")->Get();
+    for (ObjectGuid const& guid : enemies)
+    {
+        Player* enemy = ObjectAccessor::GetPlayer(*bot, guid);
+        if (enemy && enemy->IsAlive() && enemy->IsInMap(bot) && bot->GetDistance(enemy) <= PRIEST_REBUFF_ENEMY_RANGE)
+            return true;
+    }
+
+    return false;
+}

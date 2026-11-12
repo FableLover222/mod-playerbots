@@ -88,7 +88,24 @@ bool CastFadeAction::isUseful()
     return bot->GetGroup() && !(target && target->IsPlayer());  // players have no threat
 }
 
-bool CastRemoveShadowformAction::isUseful() { return botAI->HasAura("shadowform", AI_VALUE(Unit*, "self target")); }
+// PvP (bench3, rogue vs shadow priest): the priest toggled Shadowform ~9 times a match for Renew / Flash Heal / Shield
+// (207 drops in 128 rounds: 99 "pvp shadow emergency heal", 89 Inner Fire, the rest heals at 40-100% health). In PvP the
+// form only drops when the priest or a group member in range is critical (PRIEST_SHADOWFORM_DROP_HEALTH).
+bool CastRemoveShadowformAction::isUseful()
+{
+    if (!botAI->HasAura("shadowform", AI_VALUE(Unit*, "self target")))
+        return false;
+
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+        return true;
+
+    constexpr float PRIEST_SHADOWFORM_DROP_HEALTH = 35.0f;
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, 40.0f, true))
+        if (member->GetHealthPct() < PRIEST_SHADOWFORM_DROP_HEALTH)
+            return true;
+
+    return false;
+}
 
 Unit* CastPowerWordShieldOnAlmostFullHealthBelowAction::GetTarget()
 {
@@ -243,4 +260,12 @@ bool CastPvpDiscSelfHealAction::isUseful()
         return false;
 
     return CastHealingSpellAction::isUseful();
+}
+
+bool CastRemoveShadowformForBuffAction::isUseful()
+{
+    if (!botAI->IsLegacyPvp() && PriestEnemyPlayerNear(botAI))
+        return false;
+
+    return CastRemoveShadowformAction::isUseful();
 }
