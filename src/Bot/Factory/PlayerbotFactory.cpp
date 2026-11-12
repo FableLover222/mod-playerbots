@@ -1340,6 +1340,19 @@ void PlayerbotFactory::InitConsumables()
                 items.push_back({itemId, 20});
                 break;
             }
+            // mod-bot-tactics PvP brain: Wound Poison (best rank for the level) and Crippling Poison, applied by the brain
+            // per matchup; the playerbots rogue AI (ImbueWithPoisonAction) still picks only Instant / Deadly
+            for (uint32 itemId : {43235u, 43234u, 22055u, 10922u, 10921u, 10920u, 10918u})  // Wound Poison VII .. I
+            {
+                ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+                if (!proto || proto->RequiredLevel > level)
+                    continue;
+                items.push_back({itemId, 20});
+                break;
+            }
+            if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(3775))  // Crippling Poison
+                if (proto->RequiredLevel <= level)
+                    items.push_back({3775, 20});
             break;
         }
         default:
@@ -4729,7 +4742,8 @@ void PlayerbotFactory::CleanupConsumables() // remove old consumables as part of
         INSTANT_POISON_IX, INSTANT_POISON_VIII, INSTANT_POISON_VII, INSTANT_POISON_VI, INSTANT_POISON_V,
         INSTANT_POISON_IV, INSTANT_POISON_III, INSTANT_POISON_II, INSTANT_POISON,
         DEADLY_POISON_IX, DEADLY_POISON_VIII, DEADLY_POISON_VII, DEADLY_POISON_VI, DEADLY_POISON_V,
-        DEADLY_POISON_IV, DEADLY_POISON_III, DEADLY_POISON_II, DEADLY_POISON
+        DEADLY_POISON_IV, DEADLY_POISON_III, DEADLY_POISON_II, DEADLY_POISON,
+        43235, 43234, 22055, 10922, 10921, 10920, 10918, 3775  // Wound Poison VII .. I, Crippling Poison (bot-tactics)
     };
 
     for (Item* item : items)
