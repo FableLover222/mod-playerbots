@@ -5,6 +5,7 @@
  */
 
 #include "GenericTriggers.h"
+#include "ArenaCoordValues.h"
 #include "PvpMovement.h"
 #include "PvpPeel.h"
 #include "PvpUtils.h"
@@ -405,7 +406,24 @@ bool ItemCountTrigger::IsActive() { return AI_VALUE2(uint32, "item count", item)
 
 bool InterruptSpellTrigger::IsActive()
 {
-    return SpellTrigger::IsActive() && botAI->IsInterruptableSpellCasting(GetTarget(), getName());
+    if (!SpellTrigger::IsActive() || !botAI->IsInterruptableSpellCasting(GetTarget(), getName()))
+        return false;
+
+    // PvP: against a healer-spec player the interrupt is saved for its heals, shields and control casts (bench, frost
+    // mage vs disc priest, old AI, dkret15: 9 of 32 rounds were 150 s draws; all 146 Counterspells came from this trigger,
+    // 71 on Holy Fire / Smite and none on a Penance channel, so the Holy school was never locked out for the heals).
+    // A damage cast still gets the interrupt when the bot is in danger.
+    constexpr float INTERRUPT_HEALER_DAMAGE_HEALTH = 35.0f;
+    Unit* target = GetTarget();
+    Player* caster = target ? target->ToPlayer() : nullptr;
+    if (botAI->IsLegacyPvp() || !caster || !ai::pvp::IsInPvpCombat(bot) || !ArenaKillTargetValue::IsHealerSpec(caster) ||
+        bot->GetHealthPct() < INTERRUPT_HEALER_DAMAGE_HEALTH)
+        return true;
+
+    Spell* spell = caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!spell)
+        spell = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+    return !spell || !ai::pvp::IsDamagingSpell(spell->m_spellInfo);
 }
 
 bool DeflectSpellTrigger::IsActive()
