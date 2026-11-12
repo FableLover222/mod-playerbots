@@ -8,6 +8,10 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "Strategy.h"
+#include "ArenaCoordValues.h"
+#include "Config.h"
+#include "PvpTrinketHold.h"
+#include "PvpUtils.h"
 
 class FindMaxThreatGapTargetStrategy : public FindTargetStrategy
 {
@@ -270,6 +274,94 @@ protected:
     float targetExpectedLifeTime;
 };
 
+namespace
+{
+constexpr float STICKY_RANGE = 40.0f;              // a kept target further away than this is dropped
+constexpr float STICKY_LOW_HEALTH = 35.0f;         // a candidate this low ...
+constexpr float STICKY_LOW_HEALTH_MARGIN = 20.0f;  // ... and this much lower than the kept target wins
+constexpr float STICKY_TRINKET_MARGIN = 10.0f;     // trinket down on the candidate, up on the kept target
+constexpr float STICKY_HEALER_KEPT_HEALTH = 70.0f; // kept non-healer above this for HEALER_SWAP_MS ...
+constexpr uint32 STICKY_HEALER_SWAP_MS = 15000;    // ... -> a free (not controlled) enemy healer may take over
+}  // namespace
+
+// Old-AI group PvP (arena / battleground / world fights): the strategies above re-rank every tick by absolute health and
+// "in reach", so a melee bot ping-ponged between two enemies (bench2, Fury+Disc vs mage+Holy paladin 2v2: ~30 target
+// switches a match, 238 of them by "dps assist"; matches averaged 171-180 s). Now the kept target stays unless it is no
+// longer worth hitting (dead, out of reach, immune / in our own breakable control) or the candidate is clearly better:
+// low health with a clear margin, its PvP trinket spent while the kept one has it, or a free enemy healer after the kept
+// target was held a while without progress. The margins are the hysteresis that stops the ping-pong.
+// Playerbots.PvpTargetStick = 0 turns it off (bench A/B only; default on).
+Unit* DpsTargetValue::KeepPvpTarget(Unit* found)
+{
+    static bool const stick = sConfigMgr->GetOption<bool>("Playerbots.PvpTargetStick", true, false);
+    if (!stick || botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+    {
+        keptGuid = ObjectGuid::Empty;
+        return found;
+    }
+
+    uint32 const now = getMSTime();
+    auto adopt = [&](Unit* unit) -> Unit*
+    {
+        ObjectGuid const guid = unit ? unit->GetGUID() : ObjectGuid::Empty;
+        if (guid != keptGuid)
+        {
+            keptGuid = guid;
+            keptSinceMs = now;
+        }
+        return unit;
+    };
+
+    bool const spellDamage = PlayerbotAI::IsCaster(bot);
+
+    // Arena: the team's kill target ("arena kill target", which ArenaTactics attacks) is the candidate, so ArenaTactics
+    // and "dps assist" no longer pull the bot two ways (bench 2v2 Arms+Disc vs Arcane+Holy: the warrior split its time
+    // 42/58 between the two enemies); a clearly lower enemy the pickers found still is.
+    if (bot->InArena())
+    {
+        Unit* kill = AI_VALUE(Unit*, "arena kill target");
+        if (kill && kill->IsAlive() && bot->IsValidAttackTarget(kill) &&
+            !ai::pvp::IsPoorPvpTargetFor(bot, kill, spellDamage) &&
+            !(found && found != kill && found->IsPlayer() && found->GetHealthPct() <= STICKY_LOW_HEALTH &&
+              kill->GetHealthPct() - found->GetHealthPct() >= STICKY_LOW_HEALTH_MARGIN))
+            found = kill;
+    }
+
+    Unit* kept = keptGuid ? botAI->GetUnit(keptGuid) : nullptr;
+    if (!kept || kept == found)
+        return adopt(found);
+
+    if (!kept->IsAlive() || !kept->IsInWorld() || !kept->IsInMap(bot) || !bot->IsValidAttackTarget(kept) ||
+        bot->GetDistance(kept) > STICKY_RANGE || !bot->CanSeeOrDetect(kept) ||
+        ai::pvp::IsPoorPvpTargetFor(bot, kept, spellDamage))
+        return adopt(found);
+
+    if (!found || !found->IsPlayer() || ai::pvp::IsPoorPvpTargetFor(bot, found, spellDamage))
+        return kept;
+
+    // a kept pet / totem never holds against an enemy player the pickers prefer
+    if (!kept->IsPlayer())
+        return adopt(found);
+
+    float const keptHealth = kept->GetHealthPct();
+    float const foundHealth = found->GetHealthPct();
+    if (foundHealth <= STICKY_LOW_HEALTH && keptHealth - foundHealth >= STICKY_LOW_HEALTH_MARGIN)
+        return adopt(found);
+
+    Player* keptPlayer = kept->ToPlayer();
+    Player* foundPlayer = found->ToPlayer();
+    if (keptPlayer && ai::pvp::PvpTrinketReady(keptPlayer) && !ai::pvp::PvpTrinketReady(foundPlayer) &&
+        foundHealth + STICKY_TRINKET_MARGIN < keptHealth)
+        return adopt(found);
+
+    if (ArenaKillTargetValue::IsHealerSpec(foundPlayer) && !ai::pvp::IsHardControlled(found) &&
+        !(keptPlayer && ArenaKillTargetValue::IsHealerSpec(keptPlayer)) && keptHealth > STICKY_HEALER_KEPT_HEALTH &&
+        getMSTimeDiff(keptSinceMs, now) >= STICKY_HEALER_SWAP_MS)
+        return adopt(found);
+
+    return kept;
+}
+
 Unit* DpsTargetValue::Calculate()
 {
     GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
@@ -286,16 +378,16 @@ Unit* DpsTargetValue::Calculate()
             // Caster find target strategy avoids casting spells on enemies
             // with too low health to ensure the effectiveness of casting
             CasterFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy, exclusions);
+            return KeepPvpTarget(TargetValue::FindTarget(&strategy, exclusions));
         }
         else if (PlayerbotAI::IsCombo(bot))
         {
             ComboFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy, exclusions);
+            return KeepPvpTarget(TargetValue::FindTarget(&strategy, exclusions));
         }
     }
     GeneralFindTargetSmartStrategy strategy(botAI, dps);
-    return TargetValue::FindTarget(&strategy, exclusions);
+    return KeepPvpTarget(TargetValue::FindTarget(&strategy, exclusions));
 }
 
 class FindMaxHpTargetStrategy : public FindTargetStrategy

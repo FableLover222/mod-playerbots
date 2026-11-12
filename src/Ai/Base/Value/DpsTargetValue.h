@@ -20,6 +20,12 @@ public:
     }
 
     Unit* Calculate() override;
+
+private:
+    // PvP target stickiness (KeepPvpTarget): the kept enemy and when it was adopted.
+    Unit* KeepPvpTarget(Unit* found);
+    ObjectGuid keptGuid;
+    uint32 keptSinceMs = 0;
 };
 
 class DpsAoeTargetValue : public RtiTargetValue

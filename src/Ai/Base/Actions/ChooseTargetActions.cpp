@@ -7,6 +7,7 @@
 #include "ChooseTargetActions.h"
 
 #include "Battleground.h"
+#include "Config.h"
 #include "ChooseRpgTargetAction.h"
 #include "Event.h"
 #include "LootObjectStack.h"
@@ -14,6 +15,7 @@
 #include "Playerbots.h"
 #include "PossibleRpgTargetsValue.h"
 #include "PvpTriggers.h"
+#include "PvpUtils.h"
 #include "PvpValues.h"
 #include "RtiTargetValue.h"
 #include "ServerFacade.h"
@@ -22,6 +24,20 @@ bool AttackEnemyPlayerAction::isUseful()
 {
     if (PlayerHasFlag::IsCapturingFlag(bot))
         return false;
+
+    // Old-AI group PvP: "enemy player target" never returns the bot's current victim, so with two enemies in range it
+    // always named the other one, and "enemy player near" (checked every tick since v103) made the bot attack it - then
+    // "dps assist" switched back (bench 2v2 Arms+Disc vs Arcane+Holy: 62 + 51 of ~165 warrior target switches in 16
+    // matches). While the bot already fights a worthwhile enemy player, choosing among players is the dps target's job
+    // (KeepPvpTarget stickiness); this action only picks up an enemy when the bot has none (or a pet / a poor target).
+    static bool const stick = sConfigMgr->GetOption<bool>("Playerbots.PvpTargetStick", true, false);
+    if (stick && !botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && !bot->duel)
+    {
+        Unit* victim = bot->GetVictim();
+        if (victim && victim->IsPlayer() && victim->IsAlive() && bot->IsValidAttackTarget(victim) &&
+            !ai::pvp::IsPoorPvpTargetFor(bot, victim, PlayerbotAI::IsCaster(bot)))
+            return false;
+    }
 
     return !sPlayerbotAIConfig.IsPvpProhibited(bot->GetZoneId(), bot->GetAreaId());
 }

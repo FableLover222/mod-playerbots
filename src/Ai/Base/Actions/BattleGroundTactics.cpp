@@ -5,6 +5,7 @@
  */
 
 #include "BattleGroundTactics.h"
+#include "Config.h"
 #include "ArenaCoordValues.h"
 #include "PvpUtils.h"
 #include "ArenaTeam.h"
@@ -5268,6 +5269,15 @@ bool ArenaTactics::Execute(Event /*event*/)
     if (kill && bot->GetVictim() && bot->GetVictim() != kill && urand(0, 99) < tunnelPct &&
         (botAI->IsLegacyPvp() || !ai::pvp::IsPoorPvpTarget(bot, bot->GetVictim(), PlayerbotAI::IsCaster(bot))))
         kill = bot->GetVictim();
+
+    // Old-AI arena (not legacy): the bot's dps target, which starts from this kill target and keeps it with hysteresis
+    // (DpsTargetValue::KeepPvpTarget), so ArenaTactics and "dps assist" attack the same enemy instead of pulling the bot
+    // back and forth. Playerbots.PvpTargetStick = 0 restores the plain kill target (bench A/B).
+    static bool const stick = sConfigMgr->GetOption<bool>("Playerbots.PvpTargetStick", true, false);
+    if (stick && kill && !botAI->IsLegacyPvp())
+        if (Unit* dps = AI_VALUE(Unit*, "dps target"))
+            if (dps->IsAlive() && dps->IsPlayer() && bot->IsValidAttackTarget(dps))
+                kill = dps;
 
     // Human master's target outranks the function (partner bots follow the player).
     if (botAI->GetMaster() && !GET_PLAYERBOT_AI(botAI->GetMaster()))
