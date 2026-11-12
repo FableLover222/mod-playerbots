@@ -12,6 +12,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PvpUtils.h"
+#include <algorithm>
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
@@ -28,6 +29,7 @@ constexpr uint32 SPELL_KIDNEY_SHOT_R1 = 408;
 constexpr uint32 SPELL_REPENTANCE = 20066;
 constexpr float TRINKET_HOLD_OVERRIDE_HEALTH = 30.0f;  // below this nothing is held
 constexpr float TRINKET_PREFERRED_MEMBER_PCT = 55.0f;  // a member this low: break a trap / polymorph / fear
+constexpr int32 TRINKET_SHORT_CONTROL_MS = 3000;     // a control with this little left is sat out (Pounce, short Maim)
 
 // The highest rank of the spell chain starting at `firstRank` that `player` knows, 0 when none.
 inline uint32 HighestKnownRank(Player* player, uint32 firstRank)
@@ -108,6 +110,8 @@ inline bool ShouldHoldPvpTrinket(PlayerbotAI* botAI, Player* bot)
 
     bool other = false;        // a control that is neither Repentance nor a held Cheap Shot
     bool held = false;
+    bool anyControl = false;
+    int32 longestMs = 0;       // longest stun / fear / incapacitate / charm left on the bot (-1: no timer)
     bool const healerNeeded = [&]()
     {
         if (!PlayerbotAI::IsHeal(bot))
@@ -122,6 +126,16 @@ inline bool ShouldHoldPvpTrinket(PlayerbotAI* botAI, Player* bot)
 
     ForEachPlayerControl(bot, [&](AuraEffect const* effect, Unit* caster)
     {
+        anyControl = true;
+        if (Aura const* aura = effect->GetBase())
+        {
+            int32 const left = aura->GetDuration();
+            if (left < 0 || longestMs < 0)
+                longestMs = -1;
+            else
+                longestMs = std::max(longestMs, left);
+        }
+
         uint32 const first = sSpellMgr->GetFirstSpellInChain(effect->GetId());
         if (first == SPELL_REPENTANCE && !healerNeeded)
         {
@@ -142,6 +156,16 @@ inline bool ShouldHoldPvpTrinket(PlayerbotAI* botAI, Player* bot)
 
         other = true;
     });
+
+    // 2026-11-12 (bench5, feral vs frost mage, 32 old-AI duels): the mage spent Every Man for Himself / the medallion on a
+    // 3 s Pounce, a short Maim or a Feral Charge / Nature's Grasp root (the "loss of control" trigger includes roots).
+    // Held now: a root or snare alone for a non-melee bot (Blink / Frost Nova / range answer it), and any control with at
+    // most TRINKET_SHORT_CONTROL_MS left. The 30% health override above still trinkets anything when it is lethal.
+    if (!anyControl)
+        return !PlayerbotAI::IsMelee(bot);
+
+    if (longestMs >= 0 && longestMs <= TRINKET_SHORT_CONTROL_MS)
+        return true;
 
     return held && !other;
 }
