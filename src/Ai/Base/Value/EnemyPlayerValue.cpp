@@ -48,6 +48,13 @@ bool NearestEnemyPlayersValue::AcceptUnit(Unit* unit)
 
 Unit* EnemyPlayerValue::Calculate()
 {
+    // A running duel: the opponent is always the enemy player target, at any range and regardless of the "weaker /
+    // targeting us" rules below (coordinator 2026-11-12: duel standoffs at 20+ yd ended as 150 s draws).
+    if (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS)
+        if (Player* opponent = bot->duel->Opponent)
+            if (opponent->IsAlive() && opponent->IsInWorld() && opponent->IsInMap(bot))
+                return opponent;
+
     bool controllingCannon = false;
     bool controllingVehicle = false;
     bool passenger = false;
