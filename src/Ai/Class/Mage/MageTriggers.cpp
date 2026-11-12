@@ -17,6 +17,9 @@
 #include "PvpBurst.h"
 #include "PvpUtils.h"
 #include <algorithm>
+#include <cstring>
+#include <mutex>
+#include <unordered_map>
 
 bool NoManaGemTrigger::IsActive()
 {
@@ -182,8 +185,66 @@ namespace
 {
 constexpr float MAGE_PVP_MELEE_RANGE = 8.0f;   // Frost Nova radius is 10 yd (12 with Arctic Reach)
 constexpr float MAGE_KITE_RANGE = 12.0f;       // walk out until the melee is this far away
-constexpr uint8 SPELLSTEAL_PVP_MIN_MANA = 25;  // Spellsteal costs 20% base mana
+constexpr uint8 SPELLSTEAL_PVP_MIN_MANA = 40;  // Spellsteal costs 20% base mana (was 25: the mage stole itself dry)
+constexpr uint32 SPELLSTEAL_PVP_INTERVAL_MS = 8000;
+constexpr float SPELLSTEAL_KILL_WINDOW_HEALTH = 35.0f;
+
+// Cheap, instantly recast heals / absorbs: stealing them costs the mage far more mana than the caster loses.
+bool IsCheapRecastBuff(SpellInfo const* info)
+{
+    static char const* const CHEAP[] = {"Power Word: Shield", "Renew", "Prayer of Mending", "Rejuvenation", "Regrowth",
+                                        "Lifebloom", "Riptide", "Earth Shield", "Sacred Shield", "Ice Barrier",
+                                        "Mana Shield", "Fire Ward", "Frost Ward", "Shadow Ward"};
+    char const* name = info ? info->SpellName[0] : nullptr;
+    if (!name)
+        return false;
+
+    for (char const* cheap : CHEAP)
+        if (!std::strcmp(name, cheap))
+            return true;
+
+    return false;
+}
+
+// A stealable high-value magic buff on `target`; cheap recasts only when `killWindow`.
+Aura* FindStealWorthyBuff(Unit* target, bool killWindow)
+{
+    for (auto const& applied : target->GetAppliedAuras())
+    {
+        AuraApplication const* app = applied.second;
+        Aura* aura = app && app->IsPositive() ? app->GetBase() : nullptr;
+        SpellInfo const* info = aura ? aura->GetSpellInfo() : nullptr;
+        if (!info || aura->IsPassive() || aura->IsRemoved() || info->Dispel != DISPEL_MAGIC ||
+            info->HasAttribute(SPELL_ATTR4_CANNOT_BE_STOLEN))
+            continue;
+
+        int32 const duration = aura->GetDuration();
+        if (duration >= 0 && duration < 3000)
+            continue;
+
+        if (ai::pvp::IsHighValueBuff(info) && (killWindow || !IsCheapRecastBuff(info)))
+            return aura;
+    }
+
+    return nullptr;
+}
+
+std::mutex g_spellstealLock;
+std::unordered_map<uint64, uint32> g_lastSpellstealMs;  // raw bot guid -> getMSTime() of the last PvP Spellsteal
 }  // namespace
+
+bool SpellstealPvpReady(Player* bot)
+{
+    std::lock_guard<std::mutex> lock(g_spellstealLock);
+    auto it = g_lastSpellstealMs.find(bot->GetGUID().GetRawValue());
+    return it == g_lastSpellstealMs.end() || getMSTimeDiff(it->second, getMSTime()) >= SPELLSTEAL_PVP_INTERVAL_MS;
+}
+
+void MarkSpellstealPvp(Player* bot)
+{
+    std::lock_guard<std::mutex> lock(g_spellstealLock);
+    g_lastSpellstealMs[bot->GetGUID().GetRawValue()] = getMSTime();
+}
 
 bool SpellstealTrigger::IsActive()
 {
@@ -194,8 +255,19 @@ bool SpellstealTrigger::IsActive()
         return TargetAuraDispelTrigger::IsActive();
 
     Unit* target = GetTarget();
-    return target && target->IsPlayer() && AI_VALUE2(uint8, "mana", "self target") >= SPELLSTEAL_PVP_MIN_MANA &&
-           ai::pvp::FindHighValueMagicBuff(target, true);
+    if (!target || !target->IsPlayer() || AI_VALUE2(uint8, "mana", "self target") < SPELLSTEAL_PVP_MIN_MANA)
+        return false;
+
+    // Bench (frost mage vs disc priest duels, old AI): 10 of 16 and 11 of 32 rounds were 150 s draws. The mage cast
+    // Spellsteal 17 times a round (20% base mana each) on the priest's Renew / Power Word: Shield / Prayer of Mending,
+    // which the priest recast at once, went out of mana by ~90 s with the priest at 40-90% and wanded on. Frost mirror:
+    // the same Ice Barrier / Mana Shield ping-pong. Now only a buff that is not a cheap recast (cooldowns, Pain
+    // Suppression, Power Infusion, Icy Veins, Innervate...) is worth it - a shield / HoT only on a target in its kill
+    // window - and at most one Spellsteal per SPELLSTEAL_PVP_INTERVAL_MS.
+    if (!SpellstealPvpReady(bot))
+        return false;
+
+    return FindStealWorthyBuff(target, target->GetHealthPct() < SPELLSTEAL_KILL_WINDOW_HEALTH) != nullptr;
 }
 
 bool MagePvpMeleeTrigger::IsActive()

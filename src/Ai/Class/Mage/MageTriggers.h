@@ -193,6 +193,10 @@ public:
 };
 
 // PvE: any magic buff on the target. PvP: only a buff worth the 20% base mana (ai::pvp::IsHighValueBuff).
+// PvP: at most one Spellsteal per 8 s per mage (CastSpellstealAction marks a successful cast).
+bool SpellstealPvpReady(Player* bot);
+void MarkSpellstealPvp(Player* bot);
+
 class SpellstealTrigger : public TargetAuraDispelTrigger
 {
 public:

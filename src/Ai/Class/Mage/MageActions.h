@@ -237,6 +237,7 @@ class CastSpellstealAction : public CastSpellAction
 {
 public:
     CastSpellstealAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "spellsteal") {}
+    bool Execute(Event event) override;
 };
 
 class CastCounterspellAction : public CastSpellAction

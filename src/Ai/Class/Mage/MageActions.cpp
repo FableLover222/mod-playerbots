@@ -319,3 +319,15 @@ bool CastEvocationAction::isUseful()
 }
 
 Unit* CastSlowOnPvpChaserAction::GetTarget() { return FindMageSlowTarget(botAI); }
+
+bool CastSpellstealAction::Execute(Event event)
+{
+    if (!CastSpellAction::Execute(event))
+        return false;
+
+    // PvP Spellsteal pacing (SpellstealTrigger): one per 8 s.
+    if (ai::pvp::IsInPvpCombat(bot))
+        MarkSpellstealPvp(bot);
+
+    return true;
+}
