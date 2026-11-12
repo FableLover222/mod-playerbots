@@ -2717,7 +2717,17 @@ bool SetFacingTargetAction::Execute(Event /*event*/)
     return true;
 }
 
-bool SetFacingTargetAction::isUseful() { return !AI_VALUE2(bool, "facing", "current target"); }
+bool SetFacingTargetAction::isUseful()
+{
+    // PvP casters: PlayerbotAI::CastSpell turns to the target itself for a cast that needs it, so a separate facing step
+    // (ACTION_MOVE + 7, above the mage kite / Blink / every spell) only burns ticks. Bench5 (feral vs frost mage, 32
+    // old-AI duels): 886 "set facing" against a cat orbiting behind the mage, 27 Frostbolts in 32 fights.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && PlayerbotAI::IsCaster(bot) &&
+        bot->getClass() != CLASS_HUNTER)
+        return false;
+
+    return !AI_VALUE2(bool, "facing", "current target");
+}
 
 bool SetFacingTargetAction::isPossible()
 {
