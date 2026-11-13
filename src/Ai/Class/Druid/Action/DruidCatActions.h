@@ -156,6 +156,10 @@ class CastDashAction : public CastBuffSpellAction
 {
 public:
     CastDashAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "dash") {}
+
+    // Cat Form only: out of form (shifted out by a poly / root break, or before re-shifting) Dash failed every
+    // "enemy out of melee" tick (bench feral duels: ~24 failed casts a run).
+    bool isUseful() override { return bot->GetShapeshiftForm() == FORM_CAT && CastBuffSpellAction::isUseful(); }
 };
 
 class CastRavageAction : public CastMeleeSpellAction

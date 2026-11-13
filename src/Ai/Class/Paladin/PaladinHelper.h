@@ -49,6 +49,13 @@ inline bool HasImmunityLockout(Unit* unit)
     return unit && (unit->HasAura(SPELL_FORBEARANCE) || unit->HasAura(SPELL_AVENGING_WRATH_MARKER));
 }
 
+// spell_pal_lay_on_hands::CheckCast: a self-cast fails TARGET_AURASTATE under Forbearance, the Avenging Wrath marker or
+// the immune shield marker (61988). Another target is not checked.
+inline bool LayOnHandsLockedOut(Unit* caster, Unit* target)
+{
+    return caster && target == caster && (HasImmunityLockout(target) || target->HasAura(61988));
+}
+
 static constexpr uint32 SPELL_BEACON_OF_LIGHT = 53563;
 static constexpr uint32 SPELL_SACRED_SHIELD = 53601;
 

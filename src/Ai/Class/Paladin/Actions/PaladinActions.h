@@ -9,6 +9,7 @@
 
 #include "AiObject.h"
 #include "GenericSpellActions.h"
+#include "PaladinHelper.h"
 
 // seals
 BUFF_ACTION(CastSealOfRighteousnessAction, "seal of righteousness");
@@ -114,12 +115,24 @@ class CastLayOnHandsAction : public CastHealingSpellAction
 {
 public:
     CastLayOnHandsAction(PlayerbotAI* botAI) : CastHealingSpellAction(botAI, "lay on hands") {}
+
+    // Self-cast under Forbearance / the immunity markers failed TARGET_AURASTATE every tick at critical health (bench
+    // Ret duels: ~7 failed Lay on Hands a match after Divine Shield, each costing a react delay). PvE and PvP.
+    bool isUseful() override
+    {
+        return !ai::paladin::LayOnHandsLockedOut(bot, GetTarget()) && CastHealingSpellAction::isUseful();
+    }
 };
 
 class CastLayOnHandsOnPartyAction : public HealPartyMemberAction
 {
 public:
     CastLayOnHandsOnPartyAction(PlayerbotAI* botAI) : HealPartyMemberAction(botAI, "lay on hands") {}
+
+    bool isUseful() override
+    {
+        return !ai::paladin::LayOnHandsLockedOut(bot, GetTarget()) && HealPartyMemberAction::isUseful();
+    }
 };
 
 class CastDivineProtectionAction : public CastBuffSpellAction
@@ -143,6 +156,12 @@ class CastDivineShieldAction : public CastBuffUsableWhileControlledAction
 {
 public:
     CastDivineShieldAction(PlayerbotAI* botAI) : CastBuffUsableWhileControlledAction(botAI, "divine shield") {}
+
+    // Under Forbearance / the Avenging Wrath marker the cast fails CASTER_AURASTATE (bench Ret duels: 11-17 a run).
+    bool isUseful() override
+    {
+        return !ai::paladin::HasImmunityLockout(bot) && CastBuffUsableWhileControlledAction::isUseful();
+    }
 };
 
 class CastHolyWrathAction : public CastMeleeSpellAction
