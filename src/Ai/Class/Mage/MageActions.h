@@ -300,7 +300,10 @@ public:
     CastDeepFreezeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "deep freeze") {}
     // Stays free of CanCastSpell (the Fingers of Frost "frozen" state), but in PvP it obeys the CC chain hold
     // (live 2026-11-08: Deep Freeze 0.5 s into the owner's Kidney Shot).
-    bool isPossible() override { return !IsWastedPvpControl(GetTarget()); }
+    // Not on cooldown though: skipping CanCastSpell also skipped the cooldown check, and Deep Freeze was cast and
+    // FAILED NOT_READY every tick its trigger fired (bench frost mage duels: ~700 failures a 64-duel run, each with a
+    // react delay). PvE and PvP.
+    bool isPossible() override;
 };
 
 class CastRemoveCurseAction : public CastCureSpellAction

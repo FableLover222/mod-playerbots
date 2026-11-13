@@ -255,7 +255,13 @@ bool CastBlinkBackAction::isPossible()
         return CastSpellAction::isPossible();
 
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
-    return spellId && !ai::spell::HasSpellOrCategoryCooldown(bot, spellId);
+    if (!spellId || ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+        return false;
+
+    // The stunned path skips CanCastSpell and the cast gate: an out-of-mana mage tried Blink every stunned tick and
+    // FAILED NO_POWER (bench frost mage duels: 83 a run).
+    SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+    return info && int32(bot->GetPower(POWER_MANA)) >= info->CalcPowerCost(bot, info->GetSchoolMask());
 }
 
 // ---- PvP round 2 ---------------------------------------------------------------------------------------------------
@@ -330,4 +336,15 @@ bool CastSpellstealAction::Execute(Event event)
         MarkSpellstealPvp(bot);
 
     return true;
+}
+
+bool CastDeepFreezeAction::isPossible()
+{
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    if (!spellId || ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+        return false;
+    if (SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId))
+        if (bot->GetGlobalCooldownMgr().HasGlobalCooldown(info))
+            return false;
+    return !IsWastedPvpControl(GetTarget());
 }
