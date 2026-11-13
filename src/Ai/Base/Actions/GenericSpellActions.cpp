@@ -231,6 +231,64 @@ namespace
         maxRange -= bot->GetLeewayBonusRange(target) > 0.0f ? MIN_MELEE_REACH : 2 * MIN_MELEE_REACH;
         return !bot->IsWithinMeleeRange(target, std::max(maxRange, 0.0f));
     }
+
+    // A non-melee spell on a unit beyond its max range: Spell::CheckRange(strict) for ranged / spell ranges
+    // (IsWithinCombatRange, range mods, no leeway). Rogue-agent trace (bench2, old AI, gate on): Judgement of Wisdom /
+    // Light ~900 OUT_OF_RANGE fails a run (Ret on a kiting target), Icy Touch 110, Savage Roar 103 (its range is
+    // checked against the current target), Death Coil 14, Faerie Fire (Feral) 9.
+    bool IsRangedSpellOutOfRange(Player* bot, uint32 spellId, Unit* target)
+    {
+        if (!spellId || !target || target == bot || bot->GetVehicleBase() == target || !target->IsInWorld() ||
+            !target->IsInMap(bot))
+            return false;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info || !info->RangeEntry || info->RangeEntry->ID == 1 || (info->RangeEntry->Flags & SPELL_RANGE_MELEE))
+            return false;
+
+        float maxRange = bot->GetSpellMaxRangeForTarget(target, info);
+        if (maxRange <= 0.0f)
+            return false;
+
+        bot->ApplySpellMod(info->Id, SPELLMOD_RANGE, maxRange);
+        return !bot->IsWithinCombatRange(target, maxRange);
+    }
+
+    // A death knight rune spell without the ready runes (Spell::CheckRuneCost, spell mods included; a ready death rune
+    // covers any missing blood / frost / unholy rune). CanCastSpell skips every power check, so Icy Touch / Scourge
+    // Strike / Plague Strike / Blood Strike / Bone Shield were cast and FAILED NO_POWER (rogue-agent trace: ~40 a run).
+    bool IsShortOfRunes(Player* bot, uint32 spellId)
+    {
+        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+        if (!info || info->PowerType != POWER_RUNE || !info->RuneCostID || bot->getClass() != CLASS_DEATH_KNIGHT ||
+            bot->GetCommandStatus(CHEAT_POWER))
+            return false;
+
+        SpellRuneCostEntry const* src = sSpellRuneCostStore.LookupEntry(info->RuneCostID);
+        if (!src || src->NoRuneCost())
+            return false;
+
+        int32 runeCost[NUM_RUNE_TYPES];
+        for (uint32 i = 0; i < RUNE_DEATH; ++i)
+        {
+            runeCost[i] = src->RuneCost[i];
+            bot->ApplySpellMod(info->Id, SPELLMOD_COST, runeCost[i]);
+        }
+        runeCost[RUNE_DEATH] = MAX_RUNES;
+
+        for (uint32 i = 0; i < MAX_RUNES; ++i)
+        {
+            RuneType const rune = bot->GetCurrentRune(i);
+            if (bot->GetRuneCooldown(i) == 0 && runeCost[rune] > 0)
+                --runeCost[rune];
+        }
+
+        for (uint32 i = 0; i < RUNE_DEATH; ++i)
+            if (runeCost[i] > 0)
+                runeCost[RUNE_DEATH] += runeCost[i];
+
+        return runeCost[RUNE_DEATH] > MAX_RUNES;
+    }
 }
 
 CastSpellAction::CastSpellAction(PlayerbotAI* botAI, std::string const spell)
@@ -336,17 +394,22 @@ bool CastSpellAction::isPossible()
     // Mutilate, ...) were cast and FAILED every tick while the bot was still closing in. Impossible instead: the engine
     // goes on to the alternatives / "reach melee" without a doomed cast (not for legacy bots, not for pet spells).
     // Likewise a spell the bot cannot pay for (CanCastSpell ignores the power cost): FAILED NO_POWER every tick.
-    // Playerbots.CastGate = 0 turns both gates off (bench A/B only; default on).
+    // Ranged / spell-range casts beyond max range and death knight rune spells without ready runes likewise (2026-11-12).
+    // Playerbots.CastGate = 0 turns all these gates off, Playerbots.CastGateRange = 0 only the range + rune gates
+    // (bench A/B only; default on).
     static bool const castGate = sConfigMgr->GetOption<bool>("Playerbots.CastGate", true, false);
+    static bool const castGateRange = sConfigMgr->GetOption<bool>("Playerbots.CastGateRange", true, false);
     if (castGate && !botAI->IsLegacyPvp())
     {
         uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
         Pet* pet = bot->GetPet();
         if (!(pet && pet->HasSpell(spellId)))
         {
-            char const* gate = IsMeleeSpellOutOfReach(bot, spellId, spellTarget) ? " melee out of reach"
-                               : IsShortOfPower(bot, spellId)                    ? " no power"
-                                                                                 : nullptr;
+            char const* gate = IsMeleeSpellOutOfReach(bot, spellId, spellTarget)  ? " melee out of reach"
+                               : castGateRange && IsRangedSpellOutOfRange(bot, spellId, spellTarget) ? " out of range"
+                               : IsShortOfPower(bot, spellId)                     ? " no power"
+                               : castGateRange && IsShortOfRunes(bot, spellId)    ? " no runes"
+                                                                                  : nullptr;
             if (gate)
             {
                 if (EngineTraceWants(bot))
