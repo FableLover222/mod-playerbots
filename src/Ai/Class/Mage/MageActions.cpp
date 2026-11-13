@@ -255,7 +255,9 @@ bool CastBlinkBackAction::isPossible()
         return CastSpellAction::isPossible();
 
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
-    if (!spellId || ai::spell::HasSpellOrCategoryCooldown(bot, spellId))
+    // Not every stun can be blinked out of (Spell::CheckCasterAuras: stuns of another mechanic, e.g. Deep Freeze):
+    // Blink failed STUNNED ~300 times a mage sweep run.
+    if (!spellId || ai::spell::HasSpellOrCategoryCooldown(bot, spellId) || ai::spell::CasterAurasBlock(bot, spellId))
         return false;
 
     // The stunned path skips CanCastSpell and the cast gate: an out-of-mana mage tried Blink every stunned tick and

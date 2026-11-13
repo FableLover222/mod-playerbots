@@ -62,6 +62,10 @@ std::string UpgradeToGroupIfAppropriate(
 namespace ai::spell
 {
     bool HasSpellOrCategoryCooldown(Player* bot, uint32 spellId);
+
+    // The bot's own state forbids the spell now (Spell::CheckCasterAuras: stunned by a stun the spell cannot break,
+    // silenced, pacified, confused, fleeing). For the actions that skip CanCastSpell while the bot is controlled.
+    bool CasterAurasBlock(Player* bot, uint32 spellId);
 }
 
 #endif

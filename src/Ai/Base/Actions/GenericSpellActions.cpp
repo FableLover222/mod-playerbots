@@ -289,6 +289,40 @@ namespace
 
         return runeCost[RUNE_DEATH] > MAX_RUNES;
     }
+
+    // A harmful spell Shadowform forbids (SpellInfo::CheckShapeshift): Smite (the alternative of Mind Flay) failed
+    // NOT_SHAPESHIFT ~150 times a Shadow priest bench run. CanCastSpell accepts NOT_SHAPESHIFT on purpose - druid
+    // spells and the priest's heals / buffs reach their form via a "caster form" / "remove shadowform" prerequisite,
+    // which needs isPossible - so only harmful spells in Shadowform are gated (they have no such prerequisite).
+    bool IsWrongShapeshift(Player* bot, uint32 spellId)
+    {
+        if (bot->GetShapeshiftForm() != FORM_SHADOW)
+            return false;
+        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+        return info && !info->IsPositive() && info->CheckShapeshift(FORM_SHADOW) != SPELL_CAST_OK;
+    }
+
+    // A pet spell the pet cannot cast now: on the pet's cooldown, pet stunned / feared / confused, silenced (for a
+    // silenceable spell) or short of the spell's power. Returns the trace reason or nullptr.
+    char const* PetSpellBlocked(Pet* pet, uint32 spellId)
+    {
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(spellId);
+        if (!info)
+            return nullptr;
+        if (!pet->IsAlive() || pet->HasUnitState(UNIT_STATE_CONTROLLED) || pet->HasUnitState(UNIT_STATE_STUNNED))
+            return " pet controlled";
+        if (pet->HasSpellCooldown(spellId))
+            return " pet cooldown";
+        if ((info->PreventionType & SPELL_PREVENTION_TYPE_SILENCE) && pet->HasUnitFlag(UNIT_FLAG_SILENCED))
+            return " pet silenced";
+        if (info->PowerType < MAX_POWERS)
+        {
+            int32 const cost = info->CalcPowerCost(pet, info->GetSchoolMask());
+            if (cost > 0 && int32(pet->GetPower(Powers(info->PowerType))) < cost)
+                return " pet no power";
+        }
+        return nullptr;
+    }
 }
 
 CastSpellAction::CastSpellAction(PlayerbotAI* botAI, std::string const spell)
@@ -403,12 +437,34 @@ bool CastSpellAction::isPossible()
     {
         uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
         Pet* pet = bot->GetPet();
-        if (!(pet && pet->HasSpell(spellId)))
+        if (pet && pet->HasSpell(spellId))
+        {
+            // Pet spells (Devour Magic, Spell Lock, ...) bypass CanCastSpell: cast while the pet's spell was on
+            // cooldown, the pet silenced / controlled or short of mana they FAILED every tick (bench Affliction /
+            // Demonology duels: Devour Magic 140 failures, Spell Lock 17 a run).
+            // PlayerbotAI::CastSpell casts it as the bot, so the bot's own state counts too: Devour Magic failed
+            // SILENCED (the warlock Counterspelled) and NOT_READY (the warlock's GCD) ~90 times a sweep run.
+            SpellInfo const* petInfo = sSpellMgr->GetSpellInfo(spellId);
+            char const* gate = !castGateRange ? nullptr
+                               : PetSpellBlocked(pet, spellId) ? PetSpellBlocked(pet, spellId)
+                               : ai::spell::CasterAurasBlock(bot, spellId) ? " caster controlled"
+                               : (ai::spell::HasSpellOrCategoryCooldown(bot, spellId) ||
+                                  (petInfo && bot->GetGlobalCooldownMgr().HasGlobalCooldown(petInfo))) ? " not ready"
+                                                                                                         : nullptr;
+            if (gate)
+            {
+                if (EngineTraceWants(bot))
+                    EngineTraceWrite(bot, ("GATE " + spell + gate).c_str());
+                return false;
+            }
+        }
+        else
         {
             char const* gate = IsMeleeSpellOutOfReach(bot, spellId, spellTarget)  ? " melee out of reach"
                                : castGateRange && IsRangedSpellOutOfRange(bot, spellId, spellTarget) ? " out of range"
                                : IsShortOfPower(bot, spellId)                     ? " no power"
                                : castGateRange && IsShortOfRunes(bot, spellId)    ? " no runes"
+                               : castGateRange && IsWrongShapeshift(bot, spellId) ? " wrong form"
                                                                                   : nullptr;
             if (gate)
             {
@@ -702,7 +758,7 @@ bool CastVehicleSpellAction::Execute(Event /*event*/)
 bool CastEveryManForHimselfAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
-    return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
+    return spellId && !HasSpellOrCategoryCooldown(bot, spellId) && !ai::spell::CasterAurasBlock(bot, spellId);
 }
 
 bool CastEveryManForHimselfAction::isUseful()
@@ -715,7 +771,7 @@ bool CastEveryManForHimselfAction::isUseful()
 bool CastWillOfTheForsakenAction::isPossible()
 {
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
-    return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
+    return spellId && !HasSpellOrCategoryCooldown(bot, spellId) && !ai::spell::CasterAurasBlock(bot, spellId);
 }
 
 bool CastBuffUsableWhileControlledAction::isPossible()
@@ -724,7 +780,7 @@ bool CastBuffUsableWhileControlledAction::isPossible()
         return CastBuffSpellAction::isPossible();
 
     uint32 spellId = AI_VALUE2(uint32, "spell id", spell);
-    return spellId && !HasSpellOrCategoryCooldown(bot, spellId);
+    return spellId && !HasSpellOrCategoryCooldown(bot, spellId) && !ai::spell::CasterAurasBlock(bot, spellId);
 }
 
 bool UseTrinketAction::Execute(Event /*event*/)

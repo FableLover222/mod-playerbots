@@ -11,6 +11,7 @@
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
+#include "Spell.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
 #include "Unit.h"
@@ -310,5 +311,18 @@ namespace ai::spell
         }
 
         return false;
+    }
+
+    bool CasterAurasBlock(Player* bot, uint32 spellId)
+    {
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+        if (!spellInfo || !bot->HasUnitFlag(UnitFlags(UNIT_FLAG_STUNNED | UNIT_FLAG_SILENCED | UNIT_FLAG_PACIFIED |
+                                                         UNIT_FLAG_CONFUSED | UNIT_FLAG_FLEEING)))
+            return false;
+
+        Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
+        SpellCastResult const result = spell->CheckCasterAuras(false);
+        delete spell;
+        return result != SPELL_CAST_OK;
     }
 }
