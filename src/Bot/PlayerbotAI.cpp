@@ -4604,6 +4604,41 @@ bool PlayerbotAI::IsInterruptableSpellCasting(Unit* target, std::string const sp
     return false;
 }
 
+namespace
+{
+// A minor debuff, not worth a magic dispel in PvP: every applied effect is a movement slow, a healing cut (Permafrost
+// chill) or a spell crit vulnerability (Winter's Chill), or an unused (0) DoT / healing cut. No control, no real DoT.
+bool IsMinorPvpDebuff(Aura const* aura)
+{
+    bool minor = false;
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        AuraEffect const* effect = aura->GetEffect(i);
+        if (!effect)
+            continue;
+        switch (effect->GetAuraType())
+        {
+            case SPELL_AURA_PERIODIC_DAMAGE:  // Frostfire Bolt: its DoT exists only with the glyph
+                if (effect->GetAmount())
+                    return false;
+                break;
+            case SPELL_AURA_MOD_HEALING_PCT:
+            case SPELL_AURA_MOD_DECREASE_SPEED:
+            case SPELL_AURA_MOD_SPEED_SLOW_ALL:
+            case SPELL_AURA_MOD_ATTACKER_SPELL_CRIT_CHANCE:
+                minor = true;
+                break;
+            case SPELL_AURA_DUMMY:
+            case SPELL_AURA_NONE:
+                break;
+            default:
+                return false;
+        }
+    }
+    return minor;
+}
+}  // namespace
+
 bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
 {
     if (!IsValidUnit(target) || !target->IsAlive())
@@ -4661,8 +4696,31 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
         if (!isPositiveSpell && !isFriend)
             continue;
 
+        // PvP (not legacy): a minor debuff (Winter's Chill, a Frostbolt / Cone of Cold chill, ...) on a ranged teammate
+        // is not worth a dispel. Bench frost mage vs Disc priest (old AI, 32 duels): Winter's Chill (always up) kept the
+        // self "dispel magic" trigger on, the priest cast Dispel Magic 20.6 times a duel (~2150 mana each; the random
+        // dispel mostly hit the chill), was out of mana most of the fight (Power Word: Shield / Flash Heal blocked
+        // "no power" ~2400 times) and lost 0-32. Melee keep slows dispelled (slows kite them).
+        if (isFriend && !IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && target->IsPlayer() &&
+            PlayerbotAI::IsRanged(target->ToPlayer(), true) && IsMinorPvpDebuff(aura))
+            continue;
+
         if (canDispel(spellInfo, dispelType))
+        {
+            if (EngineTraceWants(bot))
+            {
+                std::string effects;
+                for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+                    if (AuraEffect const* effect = aura->GetEffect(i))
+                        effects += " " + std::to_string(effect->GetAuraType()) + ":" + std::to_string(effect->GetAmount());
+                EngineTraceWrite(bot, ("DISPELLABLE " + std::to_string(spellInfo->Id) + " on " + target->GetName() +
+                                       " minor=" + std::to_string(IsMinorPvpDebuff(aura)) +
+                                       " ranged=" + std::to_string(target->IsPlayer() && IsRanged(target->ToPlayer(), true)) +
+                                       " pvp=" + std::to_string(ai::pvp::IsInPvpCombat(bot)) + effects)
+                                          .c_str());
+            }
             return true;
+        }
     }
 
     return false;
