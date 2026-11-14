@@ -162,6 +162,21 @@ public:
     bool IsActive() override { return FindIntimidatingShoutPeelTarget(botAI) != nullptr; }
 };
 
+// Owner request 2026-11-14: an enemy player (a rogue's Vanish) went into stealth next to the bot. Returns the AoE to
+// pull it out (Piercing Howl, Thunder Clap when the stance allows it, Demoralizing Shout; area spells ignore stealth)
+// or 0: last seen <= 3 s ago, last position + 2.5 yd/s since inside the radius, at most 2 tries 1.5 s apart per
+// disappearance. Also keeps the per-bot "last seen" memory, so call it every tick. NoteAntiStealthTry counts a try.
+uint32 FindAntiStealthAoe(PlayerbotAI* botAI);
+void NoteAntiStealthTry(Player* bot);
+
+class PvpAntiStealthAoeTrigger : public Trigger
+{
+public:
+    PvpAntiStealthAoeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp anti stealth aoe") {}
+
+    bool IsActive() override { return FindAntiStealthAoe(botAI) != 0; }
+};
+
 // Two or more unslowed enemy players around the bot: Piercing Howl slows them all.
 class PvpPiercingHowlTrigger : public Trigger
 {

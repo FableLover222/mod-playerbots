@@ -39,4 +39,7 @@ void GenericWarriorNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& tr
     triggers.push_back(new TriggerNode("vigilance", { NextAction("vigilance", 10.0f) }));
     triggers.push_back(new TriggerNode(
         "fear sleep sap", { NextAction("berserker rage", ACTION_EMERGENCY + 1) }));
+    // owner request 2026-11-14: an enemy Vanished / stealthed next to us - AoE it out (1-2 tries, see FindAntiStealthAoe)
+    triggers.push_back(new TriggerNode(
+        "pvp anti stealth aoe", { NextAction("pvp anti stealth aoe", ACTION_INTERRUPT + 2) }));
 }

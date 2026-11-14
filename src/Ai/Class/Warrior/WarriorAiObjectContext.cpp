@@ -114,6 +114,7 @@ public:
         creators["pvp disarm"] = &WarriorTriggerFactoryInternal::pvp_disarm;
         creators["pvp intimidating shout peel"] = &WarriorTriggerFactoryInternal::pvp_intimidating_shout_peel;
         creators["pvp piercing howl"] = &WarriorTriggerFactoryInternal::pvp_piercing_howl;
+        creators["pvp anti stealth aoe"] = &WarriorTriggerFactoryInternal::pvp_anti_stealth_aoe;
         creators["pvp spell reflection"] = &WarriorTriggerFactoryInternal::pvp_spell_reflection;
         creators["pvp rend"] = &WarriorTriggerFactoryInternal::pvp_rend;
         creators["pvp overpower"] = &WarriorTriggerFactoryInternal::pvp_overpower;
@@ -213,6 +214,7 @@ private:
         return new PvpIntimidatingShoutPeelTrigger(botAI);
     }
     static Trigger* pvp_piercing_howl(PlayerbotAI* botAI) { return new PvpPiercingHowlTrigger(botAI); }
+    static Trigger* pvp_anti_stealth_aoe(PlayerbotAI* botAI) { return new PvpAntiStealthAoeTrigger(botAI); }
     static Trigger* pvp_spell_reflection(PlayerbotAI* botAI) { return new PvpSpellReflectionTrigger(botAI); }
     static Trigger* pvp_rend(PlayerbotAI* botAI) { return new PvpRendTrigger(botAI); }
     static Trigger* pvp_overpower(PlayerbotAI* botAI) { return new PvpOverpowerTrigger(botAI); }
@@ -307,6 +309,7 @@ public:
         creators["pvp disarm"] = &WarriorAiObjectContextInternal::pvp_disarm;
         creators["intimidating shout on peel"] = &WarriorAiObjectContextInternal::intimidating_shout_on_peel;
         creators["pvp piercing howl"] = &WarriorAiObjectContextInternal::pvp_piercing_howl;
+        creators["pvp anti stealth aoe"] = &WarriorAiObjectContextInternal::pvp_anti_stealth_aoe;
         creators["pvp rend"] = &WarriorAiObjectContextInternal::pvp_rend;
         creators["pvp disarm burst"] = &WarriorAiObjectContextInternal::pvp_disarm_burst;
         creators["pvp intimidating shout self"] = &WarriorAiObjectContextInternal::pvp_intimidating_shout_self;
@@ -403,6 +406,7 @@ private:
     static Action* pvp_disarm(PlayerbotAI* botAI) { return new CastPvpDisarmAction(botAI); }
     static Action* intimidating_shout_on_peel(PlayerbotAI* botAI) { return new CastIntimidatingShoutPeelAction(botAI); }
     static Action* pvp_piercing_howl(PlayerbotAI* botAI) { return new CastPvpPiercingHowlAction(botAI); }
+    static Action* pvp_anti_stealth_aoe(PlayerbotAI* botAI) { return new CastPvpAntiStealthAoeAction(botAI); }
     static Action* pvp_rend(PlayerbotAI* botAI) { return new CastPvpRendAction(botAI); }
     static Action* pvp_disarm_burst(PlayerbotAI* botAI) { return new CastPvpDisarmBurstAction(botAI); }
     static Action* pvp_intimidating_shout_self(PlayerbotAI* botAI)

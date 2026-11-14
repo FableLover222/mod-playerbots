@@ -321,3 +321,15 @@ bool UsePvpHealingPotionAction::Execute(Event /*event*/)
 bool UsePvpHealingPotionAction::isPossible() { return FindPvpHealingPotion(botAI) != nullptr; }
 
 bool UsePvpHealingPotionAction::isUseful() { return bot->IsInCombat(); }
+
+bool CastPvpAntiStealthAoeAction::Execute(Event /*event*/)
+{
+    uint32 const spellId = FindAntiStealthAoe(botAI);
+    if (!spellId || !botAI->CastSpell(spellId, bot))
+        return false;
+
+    NoteAntiStealthTry(bot);
+    return true;
+}
+
+bool CastPvpAntiStealthAoeAction::isUseful() { return FindAntiStealthAoe(botAI) != 0; }

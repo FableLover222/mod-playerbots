@@ -10,9 +10,15 @@
 #include "WarriorPvpHelper.h"
 #include "GenericBuffUtils.h"
 #include "Item.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <mutex>
+#include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -374,6 +380,104 @@ Unit* FindIntimidatingShoutPeelTarget(PlayerbotAI* botAI)
     }
 
     return nullptr;
+}
+
+namespace
+{
+struct AntiStealthMemory
+{
+    struct Seen
+    {
+        float x = 0, y = 0, z = 0;
+        uint32 ms = 0;
+    };
+    std::unordered_map<uint64, Seen> seen;  // enemy players last seen by this bot
+    uint64 key = 0;                         // the disappearance being answered: enemy + ms it was last seen
+    uint32 seenMs = 0;
+    uint32 lastMs = 0;
+    uint8 tries = 0;
+};
+
+std::mutex antiStealthLock;
+std::unordered_map<uint64, AntiStealthMemory> antiStealthMemory;
+
+// Map update threads: the lock guards the outer map only, an entry is used by its own bot's thread alone.
+AntiStealthMemory& AntiStealthOf(Player* bot)
+{
+    std::lock_guard<std::mutex> lock(antiStealthLock);
+    return antiStealthMemory[bot->GetGUID().GetRawValue()];
+}
+}  // namespace
+
+uint32 FindAntiStealthAoe(PlayerbotAI* botAI)
+{
+    Player* bot = botAI->GetBot();
+    if (!ai::pvp::IsInPvpCombat(bot) || botAI->IsLegacyPvp())
+        return 0;
+
+    AntiStealthMemory& mem = AntiStealthOf(bot);
+    uint32 const now = getMSTime();
+    std::vector<Player*> players;
+    Acore::AnyPlayerInObjectRangeCheck check(bot, 40.0f, true);
+    Acore::PlayerListSearcher<Acore::AnyPlayerInObjectRangeCheck> searcher(bot, players, check);
+    Cell::VisitObjects(bot, searcher, 40.0f);
+
+    bool const canAct = !bot->HasUnitState(UNIT_STATE_LOST_CONTROL);
+    uint32 pick = 0;
+    for (Player* p : players)
+    {
+        if (p == bot || !bot->IsHostileTo(p))
+            continue;
+
+        uint64 const key = p->GetGUID().GetRawValue();
+        AntiStealthMemory::Seen& sn = mem.seen[key];
+        if (bot->CanSeeOrDetect(p))
+        {
+            sn.x = p->GetPositionX();
+            sn.y = p->GetPositionY();
+            sn.z = p->GetPositionZ();
+            sn.ms = now;
+            continue;
+        }
+        if (pick || !canAct || !sn.ms || !p->HasStealthAura())
+            continue;
+
+        uint32 const age = getMSTimeDiff(sn.ms, now);
+        if (age > 3000)
+            continue;
+        if (mem.key != key || mem.seenMs != sn.ms)
+        {
+            mem.key = key;
+            mem.seenMs = sn.ms;
+            mem.tries = 0;
+            mem.lastMs = 0;
+        }
+        if (mem.tries >= 2 || (mem.lastMs && getMSTimeDiff(mem.lastMs, now) < 1500))
+            continue;
+
+        float const d = bot->GetDistance(sn.x, sn.y, sn.z) + 2.5f * float(age) / 1000.0f;
+        uint32 const form = bot->GetShapeshiftForm();
+        for (char const* name : { "piercing howl", "thunder clap", "demoralizing shout" })
+        {
+            SpellInfo const* info = ReadyWarriorSpell(botAI, name);
+            if (!info || (info->Stances && !(form && (info->Stances & (1u << (form - 1))))))
+                continue;
+            float const radius = info->GetEffect(EFFECT_0).CalcRadius(bot);
+            if (radius > 0.0f && d <= radius)
+            {
+                pick = info->Id;
+                break;
+            }
+        }
+    }
+    return pick;
+}
+
+void NoteAntiStealthTry(Player* bot)
+{
+    AntiStealthMemory& mem = AntiStealthOf(bot);
+    ++mem.tries;
+    mem.lastMs = getMSTime();
 }
 
 bool PvpPiercingHowlTrigger::IsActive()

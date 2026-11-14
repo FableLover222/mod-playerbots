@@ -258,6 +258,16 @@ public:
     ActionThreatType getThreatType() override { return ActionThreatType::None; }
 };
 
+// An enemy just stealthed / Vanished next to the bot: the self-centred AoE FindAntiStealthAoe picks (WarriorTriggers.h).
+class CastPvpAntiStealthAoeAction : public Action
+{
+public:
+    CastPvpAntiStealthAoeAction(PlayerbotAI* botAI) : Action(botAI, "pvp anti stealth aoe") {}
+
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
 // Piercing Howl is a self-centred area slow: cast on the bot, whoever the current target is or wherever it stands.
 class CastPvpPiercingHowlAction : public CastSpellAction
 {

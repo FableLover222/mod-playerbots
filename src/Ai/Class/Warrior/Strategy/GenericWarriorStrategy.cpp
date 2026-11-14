@@ -38,6 +38,9 @@ void GenericWarriorStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         "enemy out of melee", { NextAction("reach melee", ACTION_HIGH + 1) }));
     triggers.push_back(new TriggerNode(
         "fear sleep sap", { NextAction("berserker rage", ACTION_EMERGENCY + 1) }));
+    // owner request 2026-11-14: an enemy Vanished / stealthed next to us - AoE it out (1-2 tries, see FindAntiStealthAoe)
+    triggers.push_back(new TriggerNode(
+        "pvp anti stealth aoe", { NextAction("pvp anti stealth aoe", ACTION_INTERRUPT + 2) }));
 }
 
 class WarriorAoeStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>
