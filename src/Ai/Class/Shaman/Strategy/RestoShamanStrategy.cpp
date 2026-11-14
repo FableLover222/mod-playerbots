@@ -86,6 +86,11 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void ShamanHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
+    // PvP (not legacy): the whole group (healer included) at 80%+ -> damage above the top-up heals.
+    triggers.push_back(new TriggerNode("pvp healer offense", { NextAction("flame shock", 12.4f),
+                                                               NextAction("earth shock", 12.3f),
+                                                               NextAction("lightning bolt", 12.2f) }));
+
     triggers.push_back(new TriggerNode("healer should attack", { NextAction("flame shock", ACTION_DEFAULT + 0.2f),
                                                                  NextAction("lava burst", ACTION_DEFAULT + 0.1f),
                                                                  NextAction("lightning bolt", ACTION_DEFAULT) }));

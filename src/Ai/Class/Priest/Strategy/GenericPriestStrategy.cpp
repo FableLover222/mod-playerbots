@@ -102,6 +102,12 @@ void PriestCcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void PriestHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
+    // PvP (not legacy): the whole group (healer included) at 80%+ -> damage above the top-up heals.
+    triggers.push_back(new TriggerNode("pvp healer offense", { NextAction("shadow word: pain", 12.5f),
+                                                               NextAction("holy fire", 12.4f),
+                                                               NextAction("mind blast", 12.3f),
+                                                               NextAction("smite", 12.2f) }));
+
     triggers.push_back(
         new TriggerNode("healer should attack",
                         {

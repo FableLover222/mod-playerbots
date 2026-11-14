@@ -85,6 +85,14 @@ void PaladinCcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void PaladinHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
+    // PvP (not legacy): the whole group (healer included) at 80%+ -> damage and control above the top-up heals.
+    triggers.push_back(new TriggerNode("pvp healer offense", { NextAction("hammer of wrath", 12.7f),
+                                                               NextAction("hammer of justice", 12.6f),
+                                                               NextAction("holy shock", 12.5f),
+                                                               NextAction("judgement of light", 12.4f),
+                                                               NextAction("exorcism", 12.3f),
+                                                               NextAction("consecration", 12.2f) }));
+
     triggers.push_back(
         new TriggerNode("healer should attack",
                         {

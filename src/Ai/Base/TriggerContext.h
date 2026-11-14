@@ -159,6 +159,7 @@ public:
         creators["pvp melee closing"] = &TriggerContext::pvp_melee_closing;
         creators["pvp stoneform burst"] = &TriggerContext::pvp_stoneform_burst;
         creators["pvp healer enemy too close"] = &TriggerContext::pvp_healer_enemy_too_close;
+        creators["pvp healer offense"] = &TriggerContext::pvp_healer_offense;
         creators["not facing target"] = &TriggerContext::not_facing_target;
         creators["far from master"] = &TriggerContext::far_from_master;
         creators["far from loot target"] = &TriggerContext::far_from_loot_target;
@@ -323,6 +324,7 @@ private:
     static Trigger* pvp_melee_closing(PlayerbotAI* botAI) { return new PvpMeleeClosingTrigger(botAI); }
     static Trigger* pvp_stoneform_burst(PlayerbotAI* botAI) { return new PvpStoneformBurstTrigger(botAI); }
     static Trigger* pvp_healer_enemy_too_close(PlayerbotAI* botAI) { return new PvpHealerEnemyTooCloseTrigger(botAI); }
+    static Trigger* pvp_healer_offense(PlayerbotAI* botAI) { return new PvpHealerOffenseTrigger(botAI); }
     static Trigger* not_facing_target(PlayerbotAI* botAI) { return new IsNotFacingTargetTrigger(botAI); }
     static Trigger* no_drink(PlayerbotAI* botAI) { return new NoDrinkTrigger(botAI); }
     static Trigger* no_food(PlayerbotAI* botAI) { return new NoFoodTrigger(botAI); }

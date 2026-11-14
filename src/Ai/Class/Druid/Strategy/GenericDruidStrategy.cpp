@@ -162,6 +162,11 @@ void DruidCcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void DruidHealerDpsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
+    // PvP (not legacy): the whole group (healer included) at 80%+ -> damage above the top-up heals.
+    triggers.push_back(new TriggerNode("pvp healer offense", { NextAction("cancel tree form", 12.6f),
+                                                               NextAction("moonfire", 12.5f),
+                                                               NextAction("wrath", 12.3f) }));
+
     triggers.push_back(
         new TriggerNode("healer should attack and not blanketing",
                         {

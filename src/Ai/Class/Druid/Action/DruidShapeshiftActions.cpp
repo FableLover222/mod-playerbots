@@ -6,6 +6,7 @@
 
 #include "DruidShapeshiftActions.h"
 #include "Playerbots.h"
+#include "PvpUtils.h"
 
 bool CastBearFormAction::isUseful()
 {
@@ -55,6 +56,12 @@ bool CastCancelDruidAction::isUseful() { return bot->HasAura(auraId); }
 bool CastTreeFormAction::isUseful()
 {
     constexpr uint32 SPELL_TREE_OF_LIFE = 33891;
+    // Solo PvP (not legacy, no group member near): the druid heals only itself and must also do damage - Tree of Life
+    // forbids Wrath / Moonfire, so it was shifted on for a heal and cancelled for the next Wrath (bench Resto druid
+    // duels: Tree of Life + cancel ~12 times a duel, a global cooldown each). Heals work in caster form.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) &&
+        botAI->GetNearGroupMemberCount(sPlayerbotAIConfig.SightDistance) <= 1)
+        return false;
     return GetTarget() && CastSpellAction::isUseful() && !bot->HasAura(SPELL_TREE_OF_LIFE);
 }
 

@@ -3884,7 +3884,12 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
     ObjectGuid oldSel = bot->GetSelectedUnit() ? bot->GetSelectedUnit()->GetGUID() : ObjectGuid();
     bot->SetSelection(target->GetGUID());
     WorldObject* faceTo = target;
-    if (!bot->HasInArc(CAST_ANGLE_IN_FRONT, faceTo) && (spellInfo->FacingCasterFlags & SPELL_FACING_FLAG_INFRONT))
+    // Holy Shock carries no facing flag, but spell_pal_holy_shock::CheckCast refuses an enemy outside the front arc:
+    // the bot never turned and it failed UNIT_NOT_INFRONT (bench Holy paladin duels: 68 a 16-duel run).
+    static SpellInfo const* const holyShock = sSpellMgr->GetSpellInfo(20473);
+    bool const scriptFacing = holyShock && spellInfo->IsRankOf(holyShock) && target != bot && bot->IsHostileTo(target);
+    if (!bot->HasInArc(CAST_ANGLE_IN_FRONT, faceTo) &&
+        ((spellInfo->FacingCasterFlags & SPELL_FACING_FLAG_INFRONT) || scriptFacing))
     {
         ServerFacade::instance().SetFacingTo(bot, faceTo);
         // failWithDelay = true;

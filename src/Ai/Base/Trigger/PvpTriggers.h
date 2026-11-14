@@ -223,4 +223,15 @@ public:
     bool IsActive() override;
 };
 
+// Old-AI PvP healer offense (not legacy): a healer spec whose group (itself included) is all at or above
+// PVP_HEALER_OFFENSE_HEALTH, with a worthwhile enemy player as its current target. The class healer-dps strategies put
+// their damage / control spells on it above the top-up heals (PvE untouched: needs PvP combat).
+class PvpHealerOffenseTrigger : public Trigger
+{
+public:
+    PvpHealerOffenseTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp healer offense") {}
+
+    bool IsActive() override;
+};
+
 #endif

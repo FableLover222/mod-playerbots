@@ -553,3 +553,29 @@ bool PvpStoneformBurstTrigger::IsActive()
     uint8 const aiming = ai::pvp::CountEnemiesTargeting(bot, bot, AI_VALUE(GuidVector, "nearest enemy players"));
     return (aiming >= 2) || (aiming >= 1 && health < 50.0f);
 }
+
+namespace
+{
+constexpr float PVP_HEALER_OFFENSE_HEALTH = 80.0f;  // every group member (the healer included) at or above this
+constexpr float PVP_HEALER_OFFENSE_MANA = 20.0f;    // the healer keeps this much mana for heals
+}  // namespace
+
+// Bench (old AI, 8 duels each vs Arms / Frost mage): Holy paladin, Resto druid and Holy priest lost 0-8 .. 1-7, dealing
+// 1-1.5k damage a duel vs the mage: the healer-dps nodes (ACTION_DEFAULT) never outranked the "almost full" top-up heals
+// (10.x) under steady pressure.
+bool PvpHealerOffenseTrigger::IsActive()
+{
+    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot) || !PlayerbotAI::IsHeal(bot, true))
+        return false;
+
+    if (bot->getPowerType() == POWER_MANA && bot->GetPowerPct(POWER_MANA) < PVP_HEALER_OFFENSE_MANA)
+        return false;
+
+    for (Player* member : ai::pvp::GroupMembersInRange(bot, sPlayerbotAIConfig.SightDistance, true))
+        if (member->IsAlive() && member->GetHealthPct() < PVP_HEALER_OFFENSE_HEALTH)
+            return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return target && target->IsAlive() && target->IsPlayer() && bot->IsValidAttackTarget(target) &&
+           !ai::pvp::IsPoorPvpTarget(bot, target, true);
+}
