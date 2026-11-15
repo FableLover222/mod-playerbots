@@ -2726,6 +2726,17 @@ bool SetFacingTargetAction::isUseful()
         bot->getClass() != CLASS_HUNTER)
         return false;
 
+    // PvP melee: facing matters only for swings in reach - out of reach the chase turns the bot, CastSpell turns it for a
+    // spell, and a mounted bot must close in and get off. Live report 2026-11-14: a mounted rogue kept turning to a
+    // player strafing round it and never closed in or dismounted; bench circle repro (target circling at 5 yd): "set
+    // facing" took 445 of 884 rogue ticks, "reach melee" 92.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot) && !PlayerbotAI::IsCaster(bot))
+    {
+        Unit* target = AI_VALUE(Unit*, "current target");
+        if (bot->IsMounted() || (target && !bot->IsWithinMeleeRange(target)))
+            return false;
+    }
+
     return !AI_VALUE2(bool, "facing", "current target");
 }
 

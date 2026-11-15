@@ -11,6 +11,7 @@
 #include "BattlegroundEY.h"
 #include "BattlegroundWS.h"
 #include "DBCStores.h"
+#include "Engine.h"
 #include "Event.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
@@ -118,6 +119,15 @@ bool CheckMountStateAction::Execute(Event /*event*/)
         shouldDismount = (distanceToTarget <= dismountDistance + combatReach);
         shouldMount = (distanceToTarget > mountDistance + combatReach);
 
+        if (bot->IsMounted() && EngineTraceWants(bot))
+        {
+            char text[200];
+            snprintf(text, sizeof(text), "mount: target %s dist %.1f dismount at %.1f combat %d moving %d/%d",
+                     currentTarget->GetName().c_str(), distanceToTarget, dismountDistance + combatReach,
+                     bot->IsInCombat() ? 1 : 0, bot->isMoving() ? 1 : 0, currentTarget->isMoving() ? 1 : 0);
+            EngineTraceWrite(bot, text);
+        }
+
         // v102 PvP opener (world PvP / BG / FFA, enemy player or its pet as target). A ranged bot out of combat no
         // longer stops and dismounts at SpellDistance + 2 and opens a tick (or several) later: it stays mounted
         // and its first spell drops the mount in CastSpell (WantsAutoDismount), like a player's auto dismount.
@@ -127,6 +137,12 @@ bool CheckMountStateAction::Execute(Event /*event*/)
         if (enemyPlayer && enemyPlayer != bot && !bot->IsFlying() && bot->IsValidAttackTarget(currentTarget))
         {
             pvpApproach = true;
+            // Melee in combat with an enemy player this close: off the mount now. At the PvE threshold (melee + 2 yd,
+            // ~6 yd) a player strafing round a mounted bot kept it mounted the whole fight (live report 2026-11-14).
+            constexpr float PVP_MELEE_DISMOUNT_RANGE = 15.0f;
+            if (bot->IsMounted() && bot->IsInCombat() && PlayerbotAI::IsMelee(bot) &&
+                distanceToTarget <= PVP_MELEE_DISMOUNT_RANGE + combatReach)
+                shouldDismount = true;
             if (shouldDismount && bot->IsMounted() && !PlayerbotAI::IsMelee(bot) && !bot->IsInCombat() &&
                 distanceToTarget > sPlayerbotAIConfig.MeleeDistance + combatReach)
                 keepMountForOpener = true;

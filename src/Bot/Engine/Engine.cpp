@@ -1049,9 +1049,10 @@ struct EngineTrace
 
     bool Wants(Player* bot) const
     {
-        // arena bots, bench duels (bot vs bot duel bench diagnostics) and, with EngineTraceWorld, PvE instance combat
+        // arena bots, bench duels (bot vs bot duel bench diagnostics), bench world rounds (FFA flag) and, with
+        // EngineTraceWorld, PvE instance combat
         return !specs.empty() &&
-               (bot->InArena() || (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS) ||
+               (bot->InArena() || (bot->duel && bot->duel->State == DUEL_STATE_IN_PROGRESS) || bot->IsFFAPvP() ||
                 (world && bot->IsInCombat() && bot->GetMap()->IsDungeon() && !bot->InBattleground())) &&
                specs.count(uint32(bot->getClass()) * 16 + AiFactory::GetPlayerSpecTab(bot));
     }
