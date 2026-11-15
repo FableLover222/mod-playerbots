@@ -137,7 +137,11 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount)
         }
 
         // Local change (owner request 2026-11-09): an enemy player is only picked when the odds roll says so.
-        if (unit->IsPlayer() && !ai::pvp::worldodds::ShouldEngage(botAI, bot, unit))
+        // (2026-11-16) nor one the bot is vetoed from (a war-band it belonged to just hunted him / it was released
+        // from a band: SafeHub.h TargetVetoed), unless he is attacking it or its group - as in EnemyPlayerValue.
+        if (unit->IsPlayer() && ((ai::pvp::safehub::TargetVetoed(bot, unit->ToPlayer()) &&
+                                  !ai::pvp::safehub::IsAttackingBotOrGroup(unit, bot)) ||
+                                 !ai::pvp::worldodds::ShouldEngage(botAI, bot, unit)))
             continue;
 
         bool inactiveGrindStatus = botAI->rpgInfo.GetStatus() != RPG_WANDER_RANDOM && botAI->rpgInfo.GetStatus() != RPG_IDLE;

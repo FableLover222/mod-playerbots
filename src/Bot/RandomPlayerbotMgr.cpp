@@ -1710,6 +1710,13 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
         LOG_INFO("playerbots", "Bot {} remove from group since leader is random bot.", bot->GetName().c_str());
     }
 
+    // Local change (2026-11-16): never in the middle of a fight. Randomize clears every spell cooldown and re-rolls
+    // the gear, Refresh sets full health and mana: a free bot fighting a real player in the open world (a war-band
+    // member just released after its suppressed updates ran out) got both mid-fight. The events stay due: the next
+    // update does them.
+    if (bot->IsInCombat())
+        return false;
+
     // only randomize and teleport idle bots
     bool idleBot = false;
     if (TravelTarget* target = botAI->GetAiObjectContext()->GetValue<TravelTarget*>("travel target")->Get())

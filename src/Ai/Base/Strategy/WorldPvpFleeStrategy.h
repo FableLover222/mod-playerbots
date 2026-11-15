@@ -31,9 +31,9 @@ public:
     bool IsActive() override { return ai::pvp::worldodds::UpdateFlee(botAI, bot); }
 };
 
-// One class escape per second while fleeing (Vanish / Sprint, Ice Block / Frost Nova / Blink, Feign Death /
-// Disengage, Divine Shield / Hand of Freedom, Travel Form, Ghost Wolf, Psychic Scream, Howl of Terror / Death Coil,
-// Intimidating Shout, Escape Artist), and the mount once out of combat with nobody close.
+// One class escape per second while fleeing (Vanish / Sprint, Ice Block / Frost Nova / Blink (melee or rooted),
+// Feign Death / Disengage, Divine Shield / Hand of Freedom, Travel Form, Ghost Wolf, Psychic Scream, Howl of Terror /
+// Death Coil, Intimidating Shout, Escape Artist), and the mount once out of combat with nobody close.
 class WorldPvpEscapeAction : public Action
 {
 public:
@@ -80,7 +80,9 @@ public:
                     return true;
                 if (melee && Cast("frost nova", bot))
                     return true;
-                if (enemy && state.nearestDistance < 15.0f)
+                // Blink only breaks a melee's reach or a root / snare (2026-11-16: it went out at 15 yd from any
+                // enemy - a caster too - and the mage ran instead of fighting)
+                if (enemy && (melee || (slowed && state.nearestDistance < 15.0f)))
                 {
                     bot->SetFacingTo(enemy->GetAngle(bot));  // Blink goes the way the bot faces: away
                     if (Cast("blink", bot))

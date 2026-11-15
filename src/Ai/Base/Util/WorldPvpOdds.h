@@ -130,7 +130,7 @@ inline float PlayerWeight(Player* bot, Player* player)
 
 // Weighted count of `bot`'s enemies (players of the other team and their pets) or friends within `radius` of
 // `center`. Map thread of `bot` (= of `center`).
-inline float SideWeight(Player* bot, WorldObject* center, float radius, bool enemies)
+inline float SideWeight(Player* bot, WorldObject* center, float radius, bool enemies, uint32* count = nullptr)
 {
     std::list<Player*> players;
     Acore::AnyPlayerInObjectRangeCheck check(center, radius, true, true);
@@ -142,6 +142,8 @@ inline float SideWeight(Player* bot, WorldObject* center, float radius, bool ene
     {
         if ((player->GetTeamId() != bot->GetTeamId()) != enemies)
             continue;
+        if (count && player->IsAlive())
+            ++*count;
         total += PlayerWeight(bot, player);
         if (Pet* pet = player->GetPet())
             if (pet->IsAlive() && pet->IsInMap(center) && center->IsWithinDist(pet, radius))
@@ -212,13 +214,19 @@ inline bool ShouldEngage(PlayerbotAI* botAI, Player* bot, Unit* target)
             return it->second.engage;
     }
 
-    float const enemies = SideWeight(bot, player, config.radius, true);
-    float const allies = SideWeight(bot, bot, config.radius, false);
+    uint32 enemyCount = 0, allyCount = 0;
+    float const enemies = SideWeight(bot, player, config.radius, true, &enemyCount);
+    float const allies = SideWeight(bot, bot, config.radius, false, &allyCount);
     float const deficit = enemies - allies;
-    uint32 const chance = deficit < 0.5f   ? config.chanceEven
-                          : deficit < 1.5f ? config.chanceDown1
-                          : deficit < 2.5f ? config.chanceDown2
-                                           : config.chanceDown3;
+    uint32 chance = deficit < 0.5f   ? config.chanceEven
+                    : deficit < 1.5f ? config.chanceDown1
+                    : deficit < 2.5f ? config.chanceDown2
+                                     : config.chanceDown3;
+    // (2026-11-16) No fight it would run from at once: the weights make a bot 5 levels over a group of 5 count them
+    // as 2 (Down1, 35%), but the flee rule counts heads - FleeCount+ of them on it -> it ran (live: a level 79 mage
+    // jumped a level 74 player and his 4 companions, then fled with its escapes).
+    if (config.fleeEnable && config.fleeCount && enemyCount >= config.fleeCount && enemyCount > allyCount)
+        chance = std::min(chance, config.chanceDown3);
     bool const engage = chance >= 100 || urand(1, 100) <= chance;
     detail::Store(key, now, config.rollCacheMs, engage);
 
