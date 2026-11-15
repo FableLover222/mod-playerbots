@@ -6,6 +6,7 @@
 
 #include "RogueTriggers.h"
 #include "GenericTriggers.h"
+#include "ImbueAction.h"
 #include "Playerbots.h"
 #include "PvpUtils.h"
 #include "ServerFacade.h"
@@ -758,3 +759,22 @@ bool RoguePveHemorrhageTrigger::IsActive()
     return RogueTargetLasts(botAI, bot, target, 8.0f);
 }
 // ---- end PvE rotation --------------------------------------------------------------------------------------------
+
+bool PvpMainHandPoisonTrigger::IsActive()
+{
+    constexpr float PVP_POISON_CLEAR = 15.0f;  // nobody this close while the poison goes on
+    if (bot->IsInCombat() || bot->IsNonMeleeSpellCast(false, false, true) || bot->IsMounted() || bot->GetVehicle())
+        return false;
+
+    Item* const weapon = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
+    uint32 const enchant = PoisonItemEnchant(PvpMainHandPoison(botAI));
+    if (!weapon || !enchant || weapon->GetEnchantmentId(TEMP_ENCHANTMENT_SLOT) == enchant)
+        return false;
+
+    for (ObjectGuid const& guid : AI_VALUE(GuidVector, "nearest enemy players"))
+        if (Player* enemy = ObjectAccessor::GetPlayer(*bot, guid))
+            if (enemy->IsAlive() && enemy->IsInMap(bot) && bot->GetDistance(enemy) < PVP_POISON_CLEAR)
+                return false;
+
+    return true;
+}

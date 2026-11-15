@@ -9,7 +9,15 @@
 
 #include "Action.h"
 
+class Item;
 class PlayerbotAI;
+
+// Old-AI rogue in PvP (not legacy; battleground / arena / duel / an enemy player in sight): the main-hand poison it
+// wants now - Wound Poison (-50% healing) against every class but a rogue or a hunter (no self healing: Instant hits
+// harder), Wound by default with no enemy known yet. nullptr = no PvP opinion (PvE rules) or no such poison carried.
+Item* PvpMainHandPoison(PlayerbotAI* botAI);
+// The temporary enchant a poison item puts on a weapon (0 = not a weapon poison).
+uint32 PoisonItemEnchant(Item* poison);
 
 class ImbueWithPoisonAction : public Action
 {

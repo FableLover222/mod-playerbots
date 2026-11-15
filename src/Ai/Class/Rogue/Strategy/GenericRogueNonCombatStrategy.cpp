@@ -40,6 +40,8 @@ void GenericRogueNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& trig
                                        { NextAction("sprint", ACTION_EMERGENCY + 1) }));
     triggers.push_back(new TriggerNode("enemy flagcarrier near",
                                        { NextAction("sprint", ACTION_EMERGENCY + 2) }));
+    // Old-AI PvP: Wound Poison on the main hand (Instant vs a rogue / hunter), above the PvE Instant on an empty one.
+    triggers.push_back(new TriggerNode("pvp main hand poison", { NextAction("use pvp poison on main hand", ACTION_HIGH + 1) }));
     triggers.push_back(
         new TriggerNode("main hand weapon no enchant",
                         { NextAction("use instant poison on main hand", ACTION_HIGH) }));

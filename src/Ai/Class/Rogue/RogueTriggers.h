@@ -138,6 +138,15 @@ public:
     virtual bool IsActive();
 };
 
+// Old-AI PvP, out of combat: the main hand lacks the PvP poison (PvpMainHandPoison: Wound, Instant vs a rogue /
+// hunter) and no enemy player is close enough to catch the 3 s application.
+class PvpMainHandPoisonTrigger : public Trigger
+{
+public:
+    PvpMainHandPoisonTrigger(PlayerbotAI* botAI) : Trigger(botAI, "pvp main hand poison", 3) {}
+    bool IsActive() override;
+};
+
 class TricksOfTheTradeOnMainTankTrigger : public BuffOnMainTankTrigger
 {
 public:

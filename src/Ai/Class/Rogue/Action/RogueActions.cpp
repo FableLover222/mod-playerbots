@@ -5,6 +5,7 @@
  */
 
 #include "RogueActions.h"
+#include "ImbueAction.h"
 #include "Event.h"
 #include "ObjectGuid.h"
 #include "Player.h"
@@ -126,6 +127,14 @@ bool UseDeadlyPoisonAction::Execute(Event /*event*/)
 
 bool UseInstantPoisonAction::Execute(Event /*event*/)
 {
+    // PvP: an empty main hand gets the PvP poison (Wound, Instant vs a rogue / hunter). Bench world rounds vs a Holy
+    // priest: the rogue filled its empty main hand in combat with Instant Poison here, never Wound.
+    if (Item* const pvpPoison = PvpMainHandPoison(botAI))
+    {
+        Item* const weapon = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
+        return UseItem(pvpPoison, ObjectGuid::Empty, weapon);
+    }
+
     std::vector<Item*> const items =
         AI_VALUE2(std::vector<Item*>, "inventory items", "Instant Poison");
     for (Item* const item : items)
@@ -159,3 +168,15 @@ bool UseInstantPoisonOffHandAction::Execute(Event /*event*/)
 }
 
 Unit* CastGougeOnPvpTargetAction::GetTarget() { return FindRogueGougeTarget(botAI); }
+
+bool UsePvpMainHandPoisonAction::Execute(Event /*event*/)
+{
+    Item* const poison = PvpMainHandPoison(botAI);
+    if (!poison || !bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND))
+        return false;
+
+    if (bot->isMoving())
+        bot->StopMoving();
+    botAI->ImbueItem(poison, EQUIPMENT_SLOT_MAINHAND);
+    return bot->IsNonMeleeSpellCast(false, false, true);
+}

@@ -85,6 +85,7 @@ public:
             &RogueTriggerFactoryInternal::main_hand_weapon_no_enchant;
         creators["off hand weapon no enchant"] =
             &RogueTriggerFactoryInternal::off_hand_weapon_no_enchant;
+        creators["pvp main hand poison"] = &RogueTriggerFactoryInternal::pvp_main_hand_poison;
         creators["tricks of the trade on main tank"] =
             &RogueTriggerFactoryInternal::tricks_of_the_trade_on_main_tank;
         creators["adrenaline rush"] = &RogueTriggerFactoryInternal::adrenaline_rush;
@@ -138,6 +139,7 @@ private:
     static Trigger* no_stealth(PlayerbotAI* botAI) { return new NoStealthTrigger(botAI); }
     static Trigger* stealth(PlayerbotAI* botAI) { return new StealthTrigger(botAI); }
     static Trigger* sprint(PlayerbotAI* botAI) { return new SprintTrigger(botAI); }
+    static Trigger* pvp_main_hand_poison(PlayerbotAI* botAI) { return new PvpMainHandPoisonTrigger(botAI); }
     static Trigger* main_hand_weapon_no_enchant(PlayerbotAI* botAI)
     {
         return new MainHandWeaponNoEnchantTrigger(botAI);
@@ -229,6 +231,7 @@ public:
             &RogueAiObjectContextInternal::tricks_of_the_trade_on_main_tank;
         creators["use instant poison on main hand"] =
             &RogueAiObjectContextInternal::use_instant_poison;
+        creators["use pvp poison on main hand"] = &RogueAiObjectContextInternal::use_pvp_poison;
         creators["use deadly poison on off hand"] =
             &RogueAiObjectContextInternal::use_deadly_poison;
         creators["use instant poison on off hand"] =
@@ -301,6 +304,7 @@ private:
     {
         return new CastTricksOfTheTradeOnMainTankAction(botAI);
     }
+    static Action* use_pvp_poison(PlayerbotAI* botAI) { return new UsePvpMainHandPoisonAction(botAI); }
     static Action* use_instant_poison(PlayerbotAI* botAI)
     {
         return new UseInstantPoisonAction(botAI);

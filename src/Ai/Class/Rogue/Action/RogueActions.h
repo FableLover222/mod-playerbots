@@ -183,6 +183,15 @@ public:
     bool isPossible() override { return true; }
 };
 
+// Old-AI PvP: the main-hand poison PvpMainHandPoison asks for (Wound Poison; Instant vs a rogue / hunter).
+class UsePvpMainHandPoisonAction : public Action
+{
+public:
+    UsePvpMainHandPoisonAction(PlayerbotAI* botAI) : Action(botAI, "use pvp poison on main hand") {}
+
+    bool Execute(Event event) override;
+};
+
 class FanOfKnivesAction : public CastMeleeSpellAction
 {
 public:

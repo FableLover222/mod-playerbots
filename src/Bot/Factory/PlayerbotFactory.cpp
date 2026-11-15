@@ -1341,7 +1341,7 @@ void PlayerbotFactory::InitConsumables()
                 break;
             }
             // mod-bot-tactics PvP brain: Wound Poison (best rank for the level) and Crippling Poison, applied by the brain
-            // per matchup; the playerbots rogue AI (ImbueWithPoisonAction) still picks only Instant / Deadly
+            // per matchup; the playerbots rogue AI puts Wound Poison on the main hand in PvP (PvpMainHandPoison)
             for (uint32 itemId : {43235u, 43234u, 22055u, 10922u, 10921u, 10920u, 10918u})  // Wound Poison VII .. I
             {
                 ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
