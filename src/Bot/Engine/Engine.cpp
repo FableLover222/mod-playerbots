@@ -505,17 +505,28 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
         Player* bot = botAI->GetBot();
         static SpellInfo const* gcdProbe = sSpellMgr->GetSpellInfo(133);
         Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-        char state[256];
+        char state[320];
         snprintf(state, sizeof(state),
-                 "STATE spec=%u:%u combat=%d gcd=%d cast=%d autorepeat=%d moving=%d target=%s d=%.1f los=%d facing=%d",
+                 "STATE spec=%u:%u combat=%d gcd=%d cast=%d autorepeat=%d moving=%d target=%s d=%.1f los=%d facing=%d hp=%.0f mana=%.0f thp=%.0f",
                  uint32(bot->getClass()), uint32(AiFactory::GetPlayerSpecTab(bot)), bot->IsInCombat() ? 1 : 0,
                  gcdProbe && bot->GetGlobalCooldownMgr().HasGlobalCooldown(gcdProbe) ? 1 : 0,
                  bot->IsNonMeleeSpellCast(false, false, true) ? 1 : 0,
                  bot->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL) ? 1 : 0, bot->isMoving() ? 1 : 0,
                  target ? target->GetName().c_str() : "-", target ? bot->GetDistance(target) : -1.0f,
                  target && bot->IsWithinLOSInMap(target) ? 1 : 0,
-                 target && bot->HasInArc(CAST_ANGLE_IN_FRONT, target) ? 1 : 0);
+                 target && bot->HasInArc(CAST_ANGLE_IN_FRONT, target) ? 1 : 0, bot->GetHealthPct(),
+                 bot->getPowerType() == POWER_MANA ? bot->GetPowerPct(POWER_MANA) : -1.0f,
+                 target ? target->GetHealthPct() : -1.0f);
         EngineTraceWrite(bot, state);
+        {
+            // lock probe (trace only): silence aura and the remaining cooldown (ms / 100) of Greater Heal / Smite / Mind Blast
+            // rank 1 - a school lockout (Counterspell) shows as a cooldown on every spell of that school
+            char lock[96];
+            snprintf(lock, sizeof(lock), "LOCK sil=%d gh=%u sm=%u mb=%u", bot->HasAuraType(SPELL_AURA_MOD_SILENCE) ? 1 : 0,
+                     bot->GetSpellCooldownDelay(2060) / 100, bot->GetSpellCooldownDelay(585) / 100,
+                     bot->GetSpellCooldownDelay(8092) / 100);
+            EngineTraceWrite(bot, lock);
+        }
     }
 
     if (sPlayerbotAIConfig.LogValuesPerTick)
