@@ -37,6 +37,8 @@ public:
     void SetItemSetBonus(bool apply) { enable_item_set_bonus_ = apply; }
     void SetPvpSpec(bool isPvp) { pvpSpec_ = isPvp; }
     void SetExcludeResilience(bool exclude) { exclude_resilience_ = exclude; }
+    // PvP gear: tank trees weigh stats like their class's damage tree (see WeightTab)
+    void SetPvpOffense(bool offense) { pvpOffense_ = offense; }
 
     // Read access for diagnostics (e.g. the `calc` chat command)
     StatsCollector const* GetCollector() const { return collector_.get(); }
@@ -44,6 +46,7 @@ public:
 
     private:
     void GenerateWeights(Player* player);
+    int WeightTab() const;
     void GenerateBasicWeights(Player* player);
     void GenerateAdditionalWeights(Player* player);
 
@@ -78,6 +81,7 @@ private:
     float stats_weights_[STATS_TYPE_MAX];
     bool pvpSpec_ = false;
     bool exclude_resilience_ = false;
+    bool pvpOffense_ = false;
 };
 
 #endif

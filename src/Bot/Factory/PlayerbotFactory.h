@@ -128,7 +128,8 @@ public:
     void InitFood();
     void InitMounts();
     void InitBags(bool destroyOld = true);
-    void ApplyEnchantAndGemsNew(bool destroyOld = true);
+    // pvpOffense: PvP gear (arena roster, duel bench) - tank trees gem and enchant like their damage tree
+    void ApplyEnchantAndGemsNew(bool destroyOld = true, bool pvpOffense = false);
     void InitInstanceQuests();
     void UnbindInstance();
     void InitKeyring();

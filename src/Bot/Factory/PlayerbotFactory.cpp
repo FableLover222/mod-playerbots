@@ -5463,7 +5463,7 @@ void PlayerbotFactory::ApplyEnchantTemplate(uint8 spec)
     // const SpellItemEnchantmentEntry* a = sSpellItemEnchantmentStore.LookupEntry(1);
 }
 
-void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/)
+void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffense)
 {
     std::vector<uint32> curCount = GetCurrentGemsCount();
     uint8 jewelersCount = 0;
@@ -5504,6 +5504,7 @@ void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/)
         availableGems.push_back(enchantGem);
     }
     StatsWeightCalculator calculator(bot);
+    calculator.SetPvpOffense(pvpOffense);
     for (uint8 slot = 0; slot < EQUIPMENT_SLOT_END; ++slot)
     {
         if (slot == EQUIPMENT_SLOT_TABARD || slot == EQUIPMENT_SLOT_BODY)
