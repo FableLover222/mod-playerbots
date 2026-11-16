@@ -16,7 +16,10 @@ void GenericHunterNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& tri
 {
     NonCombatStrategy::InitTriggers(triggers);
 
-    triggers.push_back(new TriggerNode("trueshot aura", { NextAction("trueshot aura", 2.0f) }));
+    // Trueshot Aura (MM talent, +10% attack power, lasts until death): at 2.0 nearly every other non-combat action won
+    // and most MM bots fought without it (unused-abilities audit 2026-11-17: 0 casts in 3224 MM duel bot-matches, the
+    // aura saved on ~30% of the talented live hunters). Same band as the mage / warlock armors.
+    triggers.push_back(new TriggerNode("trueshot aura", { NextAction("trueshot aura", 19.0f) }));
     triggers.push_back(new TriggerNode("often", { NextAction("apply stone", 1.0f),
                                                   NextAction("apply oil", 1.0f) }));
     triggers.push_back(new TriggerNode("low ammo", { NextAction("say::low ammo", ACTION_NORMAL) }));
