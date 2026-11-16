@@ -40,6 +40,10 @@ public:
     bool IsWastedPvpControl(Unit* spellTarget);
 
 protected:
+    // True when the prerequisites walk the bot into range first: isPossible then skips the cast gate's out-of-range
+    // test, which would otherwise make the action IMPOSSIBLE and its "reach" prerequisite would never be pushed.
+    virtual bool ReachesTargetFirst() const { return false; }
+
     std::string spell;
     float range;
 };
@@ -232,6 +236,12 @@ public:
             Action::getPrerequisites()
         );
     }
+
+protected:
+    // A corpse 30-60 yd away (the target value accepts up to 2x spell distance) must be walked to, not given up on:
+    // live 2026-11-16 Violet Hold, the tank died at a portal and the priest / shaman logged "resurrection - IMPOSSIBLE"
+    // for 7 minutes without moving.
+    bool ReachesTargetFirst() const override { return true; }
 };
 
 class CurePartyMemberAction : public CastSpellAction, public PartyMemberActionNameSupport

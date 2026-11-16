@@ -461,7 +461,8 @@ bool CastSpellAction::isPossible()
         else
         {
             char const* gate = IsMeleeSpellOutOfReach(bot, spellId, spellTarget)  ? " melee out of reach"
-                               : castGateRange && IsRangedSpellOutOfRange(bot, spellId, spellTarget) ? " out of range"
+                               : castGateRange && !ReachesTargetFirst() &&
+                                         IsRangedSpellOutOfRange(bot, spellId, spellTarget) ? " out of range"
                                : IsShortOfPower(bot, spellId)                     ? " no power"
                                : castGateRange && IsShortOfRunes(bot, spellId)    ? " no runes"
                                : castGateRange && IsWrongShapeshift(bot, spellId) ? " wrong form"
