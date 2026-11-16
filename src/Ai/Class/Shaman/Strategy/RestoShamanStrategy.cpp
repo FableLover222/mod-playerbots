@@ -37,6 +37,9 @@ void RestoShamanStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     // Nature's Swiftness -> instant Healing Wave on a critical party member (same pattern as resto druid)
     triggers.push_back(new TriggerNode("party member critical health", { NextAction("nature's swiftness", 26.0f) }));
     triggers.push_back(new TriggerNode("nature's swiftness active", { NextAction("healing wave on party", 25.5f) }));
+    // Tidal Force (talent; +60% crit on the next three heals) ahead of the low-health heals: never cast before
+    // (unused-abilities audit 2026-11-17: no shaman code knew the spell).
+    triggers.push_back(new TriggerNode("party member low health", { NextAction("tidal force", 19.5f) }));
     triggers.push_back(new TriggerNode("party member low health", { NextAction("riptide on party", 19.0f),
                                                                     NextAction("healing wave on party", 18.0f),
                                                                     NextAction("lesser healing wave on party", 17.0f) }));

@@ -147,6 +147,13 @@ public:
         CastBuffSpellAction(botAI, "nature's swiftness") {}
 };
 
+// Tidal Force (Restoration talent 55198): +60% crit on the next three heals, 3 min cooldown.
+class CastTidalForceAction : public CastBuffSpellAction
+{
+public:
+    CastTidalForceAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "tidal force") {}
+};
+
 CC_ACTION(CastShamanHexAction, "hex");
 
 class CastFeralSpiritAction : public CastSpellAction

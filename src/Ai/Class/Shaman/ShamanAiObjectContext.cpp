@@ -419,6 +419,7 @@ public:
         creators["nature resistance totem"] = &ShamanAiObjectContextInternal::nature_resistance_totem;
         creators["grounding totem"] = &ShamanAiObjectContextInternal::grounding_totem;
         creators["nature's swiftness"] = &ShamanAiObjectContextInternal::natures_swiftness;
+        creators["tidal force"] = &ShamanAiObjectContextInternal::tidal_force;
         creators["hex"] = &ShamanAiObjectContextInternal::hex;
         creators["set strength of earth totem"] = &ShamanAiObjectContextInternal::set_strength_of_earth_totem;
         creators["set stoneskin totem"] = &ShamanAiObjectContextInternal::set_stoneskin_totem;
@@ -532,6 +533,7 @@ private:
     static Action* nature_resistance_totem(PlayerbotAI* botAI) { return new CastNatureResistanceTotemAction(botAI); }
     static Action* grounding_totem(PlayerbotAI* botAI) { return new CastGroundingTotemAction(botAI); }
     static Action* natures_swiftness(PlayerbotAI* botAI) { return new CastShamanNaturesSwiftnessAction(botAI); }
+    static Action* tidal_force(PlayerbotAI* botAI) { return new CastTidalForceAction(botAI); }
     static Action* hex(PlayerbotAI* botAI) { return new CastShamanHexAction(botAI); }
     static Action* set_strength_of_earth_totem(PlayerbotAI* botAI) { return new SetStrengthOfEarthTotemAction(botAI); }
     static Action* set_stoneskin_totem(PlayerbotAI* botAI) { return new SetStoneskinTotemAction(botAI); }
