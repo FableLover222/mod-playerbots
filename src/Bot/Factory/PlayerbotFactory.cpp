@@ -1003,6 +1003,7 @@ void PlayerbotFactory::Randomize(bool incremental)
     pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Potions");
     LOG_DEBUG("playerbots", "Initializing potions...");
     InitPotions();
+    InitBandages();
     if (pmo)
         pmo->finish();
 
@@ -1114,6 +1115,7 @@ void PlayerbotFactory::Refresh()
     InitReagents();
     InitConsumables();
     InitPotions();
+    InitBandages();
     InitPet();
     InitPetTalents();
     InitSkills();
@@ -4459,6 +4461,36 @@ void PlayerbotFactory::InitPotions()
         if (Item* newItem = StoreNewItemInInventorySlot(bot, itemId, urand(maxCount / 2, maxCount)))
             newItem->AddToUpdateQueueOf(bot);
     }
+}
+
+// First Aid bandages of the bot's skill (owner 2026-11-17: bots should bandage like WotLK players - in a CC window, after
+// a fight, while the enemy kites out of range). The best bandage the First Aid skill allows (Heavy Frostweave at 400),
+// unless the bags already hold 5 of it (an old low-level bandage does not count); no map / zone-bound ones
+// (battleground bandages).
+void PlayerbotFactory::InitBandages()
+{
+    if (!bot->HasSkill(SKILL_FIRST_AID))
+        return;
+    uint16 const skill = bot->GetSkillValue(SKILL_FIRST_AID);
+    uint32 bestId = 0;
+    uint32 bestRank = 0;
+    for (auto const& [itemId, proto] : *sObjectMgr->GetItemTemplateStore())
+    {
+        if (proto.Class != ITEM_CLASS_CONSUMABLE || proto.SubClass != ITEM_SUBCLASS_BANDAGE ||
+            proto.RequiredSkill != SKILL_FIRST_AID || proto.RequiredSkillRank > skill || proto.RequiredLevel > bot->GetLevel() ||
+            proto.Area || proto.Map || proto.Bonding != NO_BIND || proto.Spells[0].SpellId <= 0)
+            continue;
+        if (!bestId || proto.RequiredSkillRank > bestRank)
+        {
+            bestId = itemId;
+            bestRank = proto.RequiredSkillRank;
+        }
+    }
+    if (!bestId || bot->HasItemCount(bestId, 5))
+        return;
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(bestId);
+    if (Item* newItem = StoreNewItemInInventorySlot(bot, bestId, std::min<uint32>(20, proto->GetMaxStackSize())))
+        newItem->AddToUpdateQueueOf(bot);
 }
 
 std::vector<uint32> PlayerbotFactory::GetCurrentGemsCount()

@@ -122,6 +122,7 @@ public:
     void InitReagents();
     void InitConsumables();
     void InitPotions();
+    void InitBandages();
     // specNo >= 0: the glyphs of that premade (no signature-talent guess); -1: the PvP premade of an active PvP talent
     // group (see ActivePvpSpecPremade), else the premade guessed from the talents.
     void InitGlyphs(bool increment = false, int specNo = -1);
