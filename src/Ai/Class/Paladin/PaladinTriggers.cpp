@@ -114,6 +114,11 @@ bool AuraMasteryTrigger::IsActive()
     return target && target->IsAlive() && target->GetHealthPct() < AURA_MASTERY_HEAL_PUSH_HEALTH;
 }
 
+HolyShieldTrigger::HolyShieldTrigger(PlayerbotAI* botAI)
+    : BuffTrigger(botAI, "holy shield", 1, false, false, ai::paladin::HOLY_SHIELD_REFRESH_MS)
+{
+}
+
 bool SealTrigger::IsActive()
 {
     Unit* target = GetTarget();

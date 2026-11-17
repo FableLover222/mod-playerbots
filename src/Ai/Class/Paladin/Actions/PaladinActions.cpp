@@ -14,6 +14,11 @@
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 
+CastHolyShieldAction::CastHolyShieldAction(PlayerbotAI* botAI)
+    : CastBuffSpellAction(botAI, "holy shield", false, ai::paladin::HOLY_SHIELD_REFRESH_MS)
+{
+}
+
 namespace
 {
 constexpr float HAND_OF_PROTECTION_KILL_TARGET_HEALTH = 25.0f;
