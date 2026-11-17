@@ -587,6 +587,11 @@ public:
     static void SetAiPaused(ObjectGuid guid, bool on);
     static void ClearAllAiPaused();
     bool IsAiPaused() const;
+    // Local (mod-bot-tactics PvP brain): while the brain drives a bot the engine does not run, so its queued chat
+    // commands wait. HasDueChatCommands() tells the brain to hand the bot back for a tick so they run; the hook sees
+    // each command as it is handled (bot's map thread) so the brain can follow it (attack = its focus, follow ...).
+    bool HasDueChatCommands();
+    static void (*chatCommandHook)(Player* bot, Player* owner, std::string const& command);
     // Local (mod-bot-tactics fight recorder): last action executed by the engine and the trigger that pushed it.
     // Written on the bot's map thread; read by the recorder on the world thread (never concurrent).
     std::string lastExecAction;
