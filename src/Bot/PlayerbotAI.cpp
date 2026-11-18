@@ -3541,6 +3541,9 @@ bool PlayerbotAI::CanCastSpell(std::string const name, Unit* target, Item* itemT
 
 bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell, Item* itemTarget, Item* castItem)
 {
+    if (ai::pvp::DuelNoSpell(bot, spellid))
+        return false;
+
     if (!spellid)
     {
         if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
@@ -3823,7 +3826,7 @@ bool PlayerbotAI::CastSpell(std::string const name, Unit* target, Item* itemTarg
 
 bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
 {
-    if (!spellId)
+    if (!spellId || ai::pvp::DuelNoSpell(bot, spellId))
         return false;
 
     if (!target)

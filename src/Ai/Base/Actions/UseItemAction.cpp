@@ -13,6 +13,7 @@
 #include "LootObjectStack.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotTextMgr.h"
+#include "PvpUtils.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
@@ -157,6 +158,10 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
         return false;
 
     if (bot->IsNonMeleeSpellCast(false))
+        return false;
+
+    // Hotfix 2026-11-18 (owner): no potion / healthstone / bandage (consumables) in a duel
+    if (item->GetTemplate()->Class == ITEM_CLASS_CONSUMABLE && ai::pvp::DuelNoConsumables(bot))
         return false;
 
     // Uses the server refuses while the action would report success (a low-health bot then re-"drinks" every tick
@@ -548,9 +553,15 @@ bool UseItemAction::isPossible() { return getName() == "use" || AI_VALUE2(uint32
 
 bool UseSpellItemAction::isUseful() { return AI_VALUE2(bool, "spell cast useful", getName()); }
 
-bool UseHealingPotion::isUseful() { return AI_VALUE2(bool, "combat", "self target"); }
+bool UseHealingPotion::isUseful()
+{
+    return !ai::pvp::DuelNoConsumables(bot) && AI_VALUE2(bool, "combat", "self target");
+}
 
-bool UseManaPotion::isUseful() { return AI_VALUE2(bool, "combat", "self target"); }
+bool UseManaPotion::isUseful()
+{
+    return !ai::pvp::DuelNoConsumables(bot) && AI_VALUE2(bool, "combat", "self target");
+}
 
 bool UseHearthStone::Execute(Event event)
 {

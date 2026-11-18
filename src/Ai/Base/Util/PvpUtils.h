@@ -80,6 +80,37 @@ inline bool NoTrinketVsSapOn()
 
 // `unit` is held by a Sap that must be sat out.
 inline bool SapMustBeSatOut(Unit const* unit) { return IsSapped(unit) && NoTrinketVsSapOn(); }
+
+// Hotfix 2026-11-18 (owner): no potions / healthstones / bandages (any consumable) and no Lay on Hands in a duel (duel
+// only: arena, BG and world unchanged). Configs BotTactics.NoDuelPotions / BotTactics.NoDuelLoH (default 1, re-read every 5 s).
+inline bool CachedBoolOption(std::atomic<uint32>& nextMs, std::atomic<bool>& value, char const* key)
+{
+    uint32 const now = uint32(GameTime::GetGameTimeMS().count());
+    if (now >= nextMs.load(std::memory_order_relaxed))
+    {
+        value.store(sConfigMgr->GetOption<bool>(key, true, false), std::memory_order_relaxed);
+        nextMs.store(now + 5000, std::memory_order_relaxed);
+    }
+    return value.load(std::memory_order_relaxed);
+}
+
+inline bool DuelNoConsumables(Player const* bot)
+{
+    static std::atomic<uint32> nextMs{0};
+    static std::atomic<bool> value{true};
+    return bot && bot->duel && CachedBoolOption(nextMs, value, "BotTactics.NoDuelPotions");
+}
+
+inline bool DuelNoSpell(Player const* bot, uint32 spellId)
+{
+    // Lay on Hands, ranks 1-5
+    if (!bot || !bot->duel || (spellId != 633 && spellId != 2800 && spellId != 10310 && spellId != 27154 && spellId != 48788))
+        return false;
+
+    static std::atomic<uint32> nextMs{0};
+    static std::atomic<bool> value{true};
+    return CachedBoolOption(nextMs, value, "BotTactics.NoDuelLoH");
+}
 }  // namespace ai::pvp
 
 // ---- Paladin / Death Knight PvP helpers -------------------------------------------------------------------------
