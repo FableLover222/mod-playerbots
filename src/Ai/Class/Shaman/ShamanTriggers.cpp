@@ -18,6 +18,7 @@
 #include "Unit.h"
 #include <ctime>
 #include <mutex>
+#include <set>
 #include <unordered_map>
 
 bool MainHandWeaponNoImbueTrigger::IsActive()
@@ -990,15 +991,52 @@ bool IsPvpElementalMasteryReady(PlayerbotAI* botAI)
     return ai::pvp::BurstWindowOpen(botAI);
 }
 
+namespace
+{
+// Hotfix 2026-11-18 (owner): in the open world (non-instanced map) and in duels Heroism / Bloodlust only when the group
+// faces at least BotTactics.Heroism.WorldMinEnemies (default 3; 0 = off) hostile units in combat with the bot or its group
+// within 40 yd (players and mobs). Dungeons, raids, battlegrounds and arenas are unchanged.
+bool HeroismEnoughEnemies(Player* bot)
+{
+    if (!bot->duel && (!bot->GetMap() || bot->GetMap()->Instanceable()))
+        return true;
+
+    uint32 const minEnemies = sConfigMgr->GetOption<uint32>("BotTactics.Heroism.WorldMinEnemies", 3, false);
+    if (!minEnemies)
+        return true;
+
+    if (bot->duel)
+        return false;  // one opponent
+
+    std::set<ObjectGuid> seen;
+    auto add = [&](Player* member)
+    {
+        for (Unit* attacker : member->getAttackers())
+            if (attacker && attacker->IsAlive() && bot->IsWithinDist(attacker, 40.0f))
+                seen.insert(attacker->GetGUID());
+    };
+    add(bot);
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (Player* member = ref->GetSource(); member && member != bot && member->IsAlive() && bot->IsWithinDist(member, 40.0f))
+                add(member);
+
+    return seen.size() >= minEnemies;
+}
+}  // namespace
+
 bool HeroismTrigger::IsActive()
 {
-    return BoostTrigger::IsActive() && !botAI->HasAura("exhaustion", bot) && ai::pvp::BurstWindowOpen(botAI);
+    return BoostTrigger::IsActive() && !botAI->HasAura("exhaustion", bot) && ai::pvp::BurstWindowOpen(botAI) &&
+           HeroismEnoughEnemies(bot);
 }
 
 bool BloodlustTrigger::IsActive()
 {
-    return BoostTrigger::IsActive() && !botAI->HasAura("sated", bot) && ai::pvp::BurstWindowOpen(botAI);
+    return BoostTrigger::IsActive() && !botAI->HasAura("sated", bot) && ai::pvp::BurstWindowOpen(botAI) &&
+           HeroismEnoughEnemies(bot);
 }
+
 
 bool PvpElementalFrostShockFollowUpTrigger::IsActive()
 {
