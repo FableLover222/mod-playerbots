@@ -101,6 +101,16 @@ inline bool DuelNoConsumables(Player const* bot)
     return bot && bot->duel && CachedBoolOption(nextMs, value, "BotTactics.NoDuelPotions");
 }
 
+// `proto` may not be used by `bot` in a duel: potions / injectors and any other consumable, except bandages (everyone) and
+// the healthstone of a warlock (its own class item)
+inline bool DuelNoItem(Player const* bot, ItemTemplate const* proto)
+{
+    if (!DuelNoConsumables(bot) || !proto || proto->Class != ITEM_CLASS_CONSUMABLE || proto->SubClass == ITEM_SUBCLASS_BANDAGE)
+        return false;
+
+    return !(bot->getClass() == CLASS_WARLOCK && proto->Name1.find("Healthstone") != std::string::npos);
+}
+
 inline bool DuelNoSpell(Player const* bot, uint32 spellId)
 {
     // Lay on Hands, ranks 1-5

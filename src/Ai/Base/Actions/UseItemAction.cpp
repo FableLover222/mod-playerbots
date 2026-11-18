@@ -160,8 +160,8 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
     if (bot->IsNonMeleeSpellCast(false))
         return false;
 
-    // Hotfix 2026-11-18 (owner): no potion / healthstone / bandage (consumables) in a duel
-    if (item->GetTemplate()->Class == ITEM_CLASS_CONSUMABLE && ai::pvp::DuelNoConsumables(bot))
+    // Hotfix 2026-11-18 (owner): no potion / injector / healthstone in a duel (bandages and a warlock's healthstone are fine)
+    if (ai::pvp::DuelNoItem(bot, item->GetTemplate()))
         return false;
 
     // Uses the server refuses while the action would report success (a low-health bot then re-"drinks" every tick
