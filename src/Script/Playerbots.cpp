@@ -613,6 +613,14 @@ public:
                 break;
         }
 
+        // BG R1: plan quality of each side for this match (Playerbots.BgDisciplineMin / Max); it scales the class
+        // roles, the score strategy and the brain's objective focus (all default off)
+        data.allianceDiscipline = BGTactics::RollBgDiscipline();
+        data.hordeDiscipline = BGTactics::RollBgDiscipline();
+        if (!bg->isArena())
+            LOG_INFO("playerbots", "bg: discipline inst={} type={} alliance={} horde={}", bg->GetInstanceID(),
+                     uint32(bgType), data.allianceDiscipline, data.hordeDiscipline);
+
         BGTactics::SetBotStrategies(bg->GetInstanceID(), data);
     }
 

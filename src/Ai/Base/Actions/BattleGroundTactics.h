@@ -65,6 +65,10 @@ struct BGStrategyData
 {
     uint8 allianceStrategy = 0;
     uint8 hordeStrategy = 0;
+    // BG R1: plan quality of each side for this match (0-100, rolled at match start, see BGTactics::RollBgDiscipline)
+    uint8 allianceDiscipline = 70;
+    uint8 hordeDiscipline = 70;
+    uint32 nextEvalMs[2] = {0, 0};  // Playerbots.BgScoreStrategy: next score-driven strategy check per team
 };
 
 struct AVNodePositionData
@@ -106,6 +110,18 @@ public:
     static void SetBotStrategies(uint32 instanceId, BGStrategyData const& data);
     static void ClearBotStrategies(uint32 instanceId);
     static uint8 GetWsgDefenderCount(Battleground* bg, TeamId teamId);
+    // BG R1 (all default off; conf value = team mask: 1 Alliance side, 2 Horde side, 3 both; the BG bench overrides
+    // per bot through BgSideConf keys bg.class_roles / bg.score_strategy / bg.discipline)
+    static bool BgClassRolesOn(Player* bot);     // Playerbots.BgClassRoles
+    static bool BgScoreStrategyOn(Player* bot);  // Playerbots.BgScoreStrategy
+    static uint8 RollBgDiscipline();             // Playerbots.BgDisciplineMin / Max
+    static uint8 GetBgDiscipline(Battleground* bg, TeamId teamId, Player* asker = nullptr);
+    static uint32 BgClassDefenderScore(Player* player);
+    static char const* BgClassName(uint8 cls);
+    // bots of the asker's side: non-healers by defender suitability (best defender first), then the healers
+    static std::vector<ObjectGuid> BgClassOrder(Battleground* bg, Player* asker, uint32& healers);
+    static void ReevaluateBgStrategy(Battleground* bg, Player* asker);
+    uint32 GetBgRole(Battleground* bg);
     static bool ShouldYieldWsgTactics(PlayerbotAI* botAI);
 
     BGTactics(PlayerbotAI* botAI, std::string const name = "bg tactics")

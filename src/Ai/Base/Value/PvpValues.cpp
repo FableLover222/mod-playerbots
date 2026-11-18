@@ -188,8 +188,42 @@ WsgTeamAssignment WsgTeamAssignmentValue::Calculate()
     uint32 attackerQuota = std::min<uint32>(targetAttackers, teamSize - defenderQuota);
     std::vector<ObjectGuid> defenders;
     std::vector<ObjectGuid> attackers;
+    // BG R1 (Playerbots.BgClassRoles): defenders = the best base holders (stealth / tanky / pet classes), attackers =
+    // the most mobile classes (they pick the flag up), escorts = healers first. Off: by level / gear as before.
+    // BgClassOrder already mixes in the bots that ignore the plan this match (discipline).
+    std::vector<ObjectGuid> escortPool = bots;
+    bool classRoles = BGTactics::BgClassRolesOn(bot);
+    if (classRoles)
+    {
+        uint32 healerCount = 0;
+        std::vector<ObjectGuid> order = BGTactics::BgClassOrder(bg, bot, healerCount);
+        std::vector<ObjectGuid> dps;
+        std::vector<ObjectGuid> heal;
+        for (uint32 i = 0; i < order.size(); ++i)
+            if (std::find(bots.begin(), bots.end(), order[i]) != bots.end())
+                (i + healerCount >= order.size() ? heal : dps).push_back(order[i]);
+        for (ObjectGuid const& guid : dps)
+            if (defenders.size() < defenderQuota)
+                defenders.push_back(guid);
+        for (auto itr = dps.rbegin(); itr != dps.rend(); ++itr)
+            if (attackers.size() < attackerQuota && std::find(defenders.begin(), defenders.end(), *itr) == defenders.end())
+                attackers.push_back(*itr);
+        for (ObjectGuid const& guid : heal)  // a side of (almost) only healers
+        {
+            if (defenders.size() < defenderQuota)
+                defenders.push_back(guid);
+            else if (attackers.size() < attackerQuota)
+                attackers.push_back(guid);
+        }
+        escortPool = heal;
+        escortPool.insert(escortPool.end(), dps.begin(), dps.end());
+    }
     bool strongestDefenders = strategy == WS_STRATEGY_OFFENSIVE;
-    if (strongestDefenders)
+    if (classRoles)
+    {
+        // filled above
+    }
+    else if (strongestDefenders)
         defenders.assign(bots.begin(), bots.begin() + defenderQuota);
     else
         attackers.assign(bots.begin(), bots.begin() + attackerQuota);
@@ -205,7 +239,7 @@ WsgTeamAssignment WsgTeamAssignmentValue::Calculate()
     ObjectGuid baseGuard = defenders.empty() ? ObjectGuid::Empty : defenders.front();
     _escortGuids.clear();
     if (friendlyCarrier)
-        for (ObjectGuid const& guid : bots)
+        for (ObjectGuid const& guid : escortPool)
         {
             if (_escortGuids.size() >= 2)
                 break;
@@ -296,6 +330,20 @@ WsgTeamAssignment WsgTeamAssignmentValue::Calculate()
         assignment.CommittedAttack = false;
     if (assignment.CommittedAttack)
         assignment.Returner = false;
+    if (classRoles)
+    {
+        uint8 kind = assignment.Defender ? 0 : assignment.Escort ? 1 : assignment.Attacker ? 2 : 3;
+        if (kind != _loggedRole || _loggedInstance != bg->GetInstanceID())
+        {
+            static char const* const names[] = {"defender", "escort", "attacker", "midfield"};
+            _loggedRole = kind;
+            _loggedInstance = bg->GetInstanceID();
+            LOG_INFO("playerbots", "bg: role {} ({}) bot={} inst={} team={} discipline={}{}", names[kind],
+                     BGTactics::BgClassName(bot->getClass()), bot->GetName(), bg->GetInstanceID(),
+                     bot->GetTeamId() == TEAM_ALLIANCE ? "A" : "H",
+                     BGTactics::GetBgDiscipline(bg, bot->GetTeamId(), bot), PlayerbotAI::IsHeal(bot) ? " healer" : "");
+        }
+    }
     assignment.Valid = true;
     return assignment;
 }

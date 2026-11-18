@@ -63,6 +63,9 @@ public:
 
 private:
     std::vector<ObjectGuid> _escortGuids;
+    // BG R1 telemetry: the class-aware role last logged (and for which battleground)
+    uint8 _loggedRole = 255;
+    uint32 _loggedInstance = 0;
 };
 
 class WsgSupportTargetValue : public CalculatedValue<ObjectGuid>
@@ -76,6 +79,13 @@ class BgRoleValue : public ManualSetValue<uint32>
 {
 public:
     BgRoleValue(PlayerbotAI* botAI) : ManualSetValue<uint32>(botAI, 0, "bg role") {}
+};
+
+// BG R1: instance id of the battleground the class-aware role was last logged for (BGTactics::GetBgRole)
+class BgRoleLoggedValue : public ManualSetValue<uint32>
+{
+public:
+    BgRoleLoggedValue(PlayerbotAI* botAI) : ManualSetValue<uint32>(botAI, 0, "bg role logged") {}
 };
 
 class BgMastersValue : public SingleCalculatedValue<std::vector<CreatureData const*>>, public Qualified

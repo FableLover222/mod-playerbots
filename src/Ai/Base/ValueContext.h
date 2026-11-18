@@ -265,6 +265,7 @@ public:
         creators["arena type"] = &ValueContext::arena_type;
         creators["arena kill target"] = &ValueContext::arena_kill_target;
         creators["bg role"] = &ValueContext::bg_role;
+        creators["bg role logged"] = &ValueContext::bg_role_logged;
         creators["wsg team assignment"] = &ValueContext::wsg_team_assignment;
         creators["wsg support target"] = &ValueContext::wsg_support_target;
         creators["wsg follow carrier"] = &ValueContext::wsg_follow_carrier;
@@ -519,6 +520,7 @@ private:
 
     static UntypedValue* bg_master(PlayerbotAI* botAI) { return new BgMasterValue(botAI); }
     static UntypedValue* bg_role(PlayerbotAI* botAI) { return new BgRoleValue(botAI); }
+    static UntypedValue* bg_role_logged(PlayerbotAI* botAI) { return new BgRoleLoggedValue(botAI); }
     static UntypedValue* wsg_route(PlayerbotAI* botAI) { return new WsgRouteStateValue(botAI); }
     static UntypedValue* wsg_team_assignment(PlayerbotAI* botAI) { return new WsgTeamAssignmentValue(botAI); }
     static UntypedValue* wsg_support_target(PlayerbotAI* botAI) { return new WsgSupportTargetValue(botAI); }

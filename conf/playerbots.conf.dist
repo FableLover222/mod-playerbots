@@ -1853,6 +1853,20 @@ Playerbots.PvpProhibitedAreaIds = "976,35,392,2268,4161,4010,4317,4312,3649,3887
 # Improve reaction speeds in battlegrounds and arenas (may cause lag)
 Playerbots.FastReactInBG = 1
 
+# BG R1 (battleground plan, all off by default). Value = team mask: 0 off, 1 Alliance side, 2 Horde side, 3 both.
+# BgClassRoles: class-aware roles instead of random ones (stealth / tanky / pet classes defend, healers escort the
+#   flag carrier / go with the attack group, mobile classes attack and carry); the random "far node" / "chase" rolls
+#   then shrink with the side's discipline.
+# BgScoreStrategy: WSG / AB sides re-check offensive / balanced / defensive against the score every 30-60 s.
+Playerbots.BgClassRoles = 0
+Playerbots.BgScoreStrategy = 0
+
+# Plan quality ("discipline", 0-100) each side rolls per match between Min and Max (two dice: mostly the middle,
+# some sloppy matches, few tight ones). 100 = premade, 0 = nobody follows the plan. It scales the two switches above
+# and the brain's objective focus (BotTactics.Brain.Params bg.focus). Logged per match ("bg: discipline ...").
+Playerbots.BgDisciplineMin = 35
+Playerbots.BgDisciplineMax = 95
+
 #
 #
 ####################################################################################################

@@ -6,7 +6,12 @@
 
 #include "BattleGroundTactics.h"
 #include "Config.h"
+#include "AiFactory.h"
 #include "ArenaCoordValues.h"
+#if __has_include("BgSideConf.h")
+#include "BgSideConf.h"  // BG bench: per-side overrides of the BG R1 switches
+#define BG_R1_SIDECONF 1
+#endif
 #include "PvpUtils.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
@@ -42,6 +47,7 @@
 #include "Vehicle.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -1492,6 +1498,293 @@ uint8 BGTactics::GetBotStrategyForTeam(Battleground* bg, TeamId teamId)
     return teamId == TEAM_ALLIANCE ? itr->second.allianceStrategy : itr->second.hordeStrategy;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// BG R1 (Fable): class-aware roles, score-driven strategy, match discipline. Everything is off by default.
+//   Playerbots.BgClassRoles    0 off, 1 Alliance side, 2 Horde side, 3 both
+//   Playerbots.BgScoreStrategy 0 off, 1 Alliance side, 2 Horde side, 3 both
+//   Playerbots.BgDisciplineMin / Max (default 35 / 95): each side rolls a plan quality per match (two dice, so most
+//   matches land in the middle, a few are sloppy, a few tight). The new behaviours are scaled by it: a bot follows its
+//   class role only with that chance, the random "silly" rolls shrink with it, strategy checks are missed without it.
+// The BG bench can override all three per bot (BgSideConf: bg.class_roles, bg.score_strategy, bg.discipline).
+// ---------------------------------------------------------------------------------------------------------------
+namespace
+{
+    struct BgR1Config
+    {
+        std::atomic<uint32> loadedMs{0};
+        std::atomic<uint32> classRoles{0};
+        std::atomic<uint32> scoreStrategy{0};
+        std::atomic<uint32> discMin{35};
+        std::atomic<uint32> discMax{95};
+    };
+    BgR1Config bgR1Config;
+
+    void BgR1Refresh()
+    {
+        uint32 now = getMSTime();
+        uint32 last = bgR1Config.loadedMs.load(std::memory_order_relaxed);
+        if (last && getMSTimeDiff(last, now) < 5000)
+            return;
+        bgR1Config.loadedMs = now ? now : 1;
+        bgR1Config.classRoles = sConfigMgr->GetOption<uint32>("Playerbots.BgClassRoles", 0, false);
+        bgR1Config.scoreStrategy = sConfigMgr->GetOption<uint32>("Playerbots.BgScoreStrategy", 0, false);
+        uint32 lo = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("Playerbots.BgDisciplineMin", 35, false));
+        uint32 hi = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("Playerbots.BgDisciplineMax", 95, false));
+        bgR1Config.discMin = std::min(lo, hi);
+        bgR1Config.discMax = std::max(lo, hi);
+    }
+
+    uint32 BgR1Hash(uint32 a, uint32 b, uint32 salt)
+    {
+        uint32 h = (a ^ (b << 16)) * 2654435761u + salt * 40503u;
+        h ^= h >> 15;
+        h *= 2246822519u;
+        h ^= h >> 13;
+        return h;
+    }
+}
+
+char const* BGTactics::BgClassName(uint8 cls)
+{
+    switch (cls)
+    {
+        case CLASS_WARRIOR: return "warrior";
+        case CLASS_PALADIN: return "paladin";
+        case CLASS_HUNTER: return "hunter";
+        case CLASS_ROGUE: return "rogue";
+        case CLASS_PRIEST: return "priest";
+        case CLASS_DEATH_KNIGHT: return "deathknight";
+        case CLASS_SHAMAN: return "shaman";
+        case CLASS_MAGE: return "mage";
+        case CLASS_WARLOCK: return "warlock";
+        case CLASS_DRUID: return "druid";
+        default: return "?";
+    }
+}
+
+bool BGTactics::BgClassRolesOn(Player* bot)
+{
+    if (!bot)
+        return false;
+    BgR1Refresh();
+    bool on = (bgR1Config.classRoles.load(std::memory_order_relaxed) & (bot->GetTeamId() == TEAM_ALLIANCE ? 1u : 2u)) != 0;
+#ifdef BG_R1_SIDECONF
+    on = BgSideConf::GetBool(bot->GetGUID(), "bg.class_roles", on);
+#endif
+    return on;
+}
+
+bool BGTactics::BgScoreStrategyOn(Player* bot)
+{
+    if (!bot)
+        return false;
+    BgR1Refresh();
+    bool on = (bgR1Config.scoreStrategy.load(std::memory_order_relaxed) & (bot->GetTeamId() == TEAM_ALLIANCE ? 1u : 2u)) != 0;
+#ifdef BG_R1_SIDECONF
+    on = BgSideConf::GetBool(bot->GetGUID(), "bg.score_strategy", on);
+#endif
+    return on;
+}
+
+uint8 BGTactics::RollBgDiscipline()
+{
+    BgR1Refresh();
+    uint32 lo = bgR1Config.discMin.load(std::memory_order_relaxed);
+    uint32 hi = bgR1Config.discMax.load(std::memory_order_relaxed);
+    // two dice: a mixed pug most of the time, sometimes sloppy, rarely premade-tight
+    return static_cast<uint8>((urand(lo, hi) + urand(lo, hi)) / 2);
+}
+
+uint8 BGTactics::GetBgDiscipline(Battleground* bg, TeamId teamId, Player* asker)
+{
+    uint8 discipline = 70;
+    if (bg)
+    {
+        std::lock_guard<std::mutex> lock(bgStrategiesMutex);
+        auto itr = bgStrategies.find(bg->GetInstanceID());
+        if (itr != bgStrategies.end())
+            discipline = teamId == TEAM_ALLIANCE ? itr->second.allianceDiscipline : itr->second.hordeDiscipline;
+    }
+#ifdef BG_R1_SIDECONF
+    if (asker)
+        discipline = static_cast<uint8>(std::clamp(BgSideConf::GetInt(asker->GetGUID(), "bg.discipline", discipline), 0, 100));
+#else
+    (void)asker;
+#endif
+    return discipline;
+}
+
+// How well a (non-healer) class holds a base / node: stealth and tanky specs first, pet classes next, the mobile
+// classes (druid, enhancement shaman, warrior, death knight) last - those run flags and lead the attack.
+uint32 BGTactics::BgClassDefenderScore(Player* player)
+{
+    if (!player)
+        return 0;
+    if (PlayerbotAI::IsTank(player))
+        return 80;
+    uint8 tab = AiFactory::GetPlayerSpecTab(player);
+    switch (player->getClass())
+    {
+        case CLASS_ROGUE: return 90;
+        case CLASS_HUNTER: return 85;
+        case CLASS_WARLOCK: return 75;
+        case CLASS_MAGE: return tab == 2 ? 65 : 55;
+        case CLASS_PRIEST: return 50;
+        case CLASS_SHAMAN: return tab == 0 ? 45 : 20;
+        case CLASS_DRUID: return tab == 0 ? 40 : 10;
+        case CLASS_PALADIN: return 35;
+        case CLASS_DEATH_KNIGHT: return 30;
+        case CLASS_WARRIOR: return 25;
+        default: return 40;
+    }
+}
+
+std::vector<ObjectGuid> BGTactics::BgClassOrder(Battleground* bg, Player* asker, uint32& healers)
+{
+    healers = 0;
+    std::vector<ObjectGuid> order;
+    if (!bg || !asker)
+        return order;
+    TeamId teamId = asker->GetTeamId();
+    uint8 discipline = GetBgDiscipline(bg, teamId, asker);
+    std::vector<std::pair<uint32, ObjectGuid>> dps;
+    std::vector<ObjectGuid> heal;
+    for (auto const& [guid, player] : bg->GetPlayers())
+    {
+        if (!player || !player->IsInWorld() || player->GetTeamId() != teamId || !player->GetSession() ||
+            !player->GetSession()->IsHeadless())
+            continue;
+        // the same answer for every bot that asks, all match: this player follows the plan or does his own thing
+        uint32 h = BgR1Hash(guid.GetCounter(), bg->GetInstanceID(), 7);
+        if (h % 100 >= discipline)
+            dps.emplace_back(100 - ((h >> 8) % 100), guid);
+        else if (PlayerbotAI::IsHeal(player))
+            heal.push_back(guid);
+        else
+            dps.emplace_back(100 - BgClassDefenderScore(player), guid);
+    }
+    std::sort(dps.begin(), dps.end());
+    std::sort(heal.begin(), heal.end());
+    for (auto const& entry : dps)
+        order.push_back(entry.second);
+    for (ObjectGuid const& guid : heal)
+        order.push_back(guid);
+    healers = static_cast<uint32>(heal.size());
+    return order;
+}
+
+// "bg role" (0-9) for AB / EotS / AV. Off: the random number rolled at join. On: the rank in BgClassOrder, so the
+// low numbers (= defenders in selectObjective) are the stealth / tanky / pet classes and the healers get the highest
+// numbers (= they go with the attack group, the biggest one).
+uint32 BGTactics::GetBgRole(Battleground* bg)
+{
+    uint32 stored = context->GetValue<uint32>("bg role")->Get();
+    if (!bg || !BgClassRolesOn(bot))
+        return stored;
+    uint32 healers = 0;
+    std::vector<ObjectGuid> order = BgClassOrder(bg, bot, healers);
+    auto itr = std::find(order.begin(), order.end(), bot->GetGUID());
+    if (itr == order.end())
+        return stored;
+    uint32 idx = static_cast<uint32>(itr - order.begin());
+    uint32 count = static_cast<uint32>(order.size());
+    uint32 role = std::min<uint32>(9, idx * 10 / count);
+    if (role != stored || context->GetValue<uint32>("bg role logged")->Get() != bg->GetInstanceID())
+    {
+        context->GetValue<uint32>("bg role")->Set(role);
+        context->GetValue<uint32>("bg role logged")->Set(bg->GetInstanceID());
+        uint8 discipline = GetBgDiscipline(bg, bot->GetTeamId(), bot);
+        bool freelance = BgR1Hash(bot->GetGUID().GetCounter(), bg->GetInstanceID(), 7) % 100 >= discipline;
+        char const* kind = freelance ? "freelance" : idx >= count - healers ? "support" : role < 3 ? "defender" : "attacker";
+        LOG_INFO("playerbots", "bg: role {} ({}) bot={} role={} inst={} team={} discipline={}", kind,
+                 BgClassName(bot->getClass()), bot->GetName(), role, bg->GetInstanceID(),
+                 bot->GetTeamId() == TEAM_ALLIANCE ? "A" : "H", discipline);
+    }
+    return role;
+}
+
+// Score-driven strategy (WSG / AB): every 30-60 s a side looks at the score and changes between offensive / balanced /
+// defensive. A sloppy side misses checks (late rotations): each check happens only with the discipline chance.
+void BGTactics::ReevaluateBgStrategy(Battleground* bg, Player* asker)
+{
+    if (!bg || !asker || bg->GetStatus() != STATUS_IN_PROGRESS || !BgScoreStrategyOn(asker))
+        return;
+    BattlegroundTypeId bgType = bg->GetBgTypeID(true);
+    if (bgType != BATTLEGROUND_WS && bgType != BATTLEGROUND_AB)
+        return;
+    TeamId teamId = asker->GetTeamId();
+    uint32 now = getMSTime();
+    uint8 current = 0;
+    {
+        std::lock_guard<std::mutex> lock(bgStrategiesMutex);
+        auto itr = bgStrategies.find(bg->GetInstanceID());
+        if (itr == bgStrategies.end())
+            return;
+        uint32& next = itr->second.nextEvalMs[teamId == TEAM_ALLIANCE ? 0 : 1];
+        if (next && static_cast<int32>(now - next) < 0)  // not due yet
+            return;
+        bool first = !next;
+        next = now + urand(30000, 60000);
+        if (!next)
+            next = 1;
+        if (first)  // the opening keeps the rolled strategy
+            return;
+        current = teamId == TEAM_ALLIANCE ? itr->second.allianceStrategy : itr->second.hordeStrategy;
+    }
+    uint8 discipline = GetBgDiscipline(bg, teamId, asker);
+    char const* side = teamId == TEAM_ALLIANCE ? "A" : "H";
+    if (urand(0, 99) >= discipline)
+    {
+        LOG_INFO("playerbots", "bg: strategy check missed inst={} team={} discipline={}", bg->GetInstanceID(), side,
+                 discipline);
+        return;
+    }
+    uint32 own = bg->GetTeamScore(teamId);
+    uint32 enemy = bg->GetTeamScore(bg->GetOtherTeamId(teamId));
+    uint32 bases = 0;
+    uint8 wanted = current;
+    if (bgType == BATTLEGROUND_WS)
+    {
+        // behind: push; ahead and one flag from the win: hold; else balanced
+        if (own < enemy)
+            wanted = WS_STRATEGY_OFFENSIVE;
+        else if (own > enemy && own >= 2)
+            wanted = WS_STRATEGY_DEFENSIVE;
+        else
+            wanted = WS_STRATEGY_BALANCED;
+    }
+    else
+    {
+        BattlegroundAB* ab = static_cast<BattlegroundAB*>(bg);
+        for (uint32 nodeId : AB_AttackObjectives)
+        {
+            uint8 state = ab->GetCapturePointInfo(nodeId)._state;
+            if (state == (teamId == TEAM_ALLIANCE ? BG_AB_NODE_STATE_ALLY_OCCUPIED : BG_AB_NODE_STATE_HORDE_OCCUPIED))
+                ++bases;
+        }
+        // "hold three": three bases win on points; fewer than two (or two while behind) must attack
+        if (bases >= 4 || (bases == 3 && own >= enemy))
+            wanted = AB_STRATEGY_DEFENSIVE;
+        else if (bases <= 1 || (bases == 2 && own < enemy))
+            wanted = AB_STRATEGY_OFFENSIVE;
+        else
+            wanted = AB_STRATEGY_BALANCED;
+    }
+    if (wanted == current)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(bgStrategiesMutex);
+        auto itr = bgStrategies.find(bg->GetInstanceID());
+        if (itr == bgStrategies.end())
+            return;
+        (teamId == TEAM_ALLIANCE ? itr->second.allianceStrategy : itr->second.hordeStrategy) = wanted;
+    }
+    static char const* const names[] = {"balanced", "offensive", "defensive"};
+    LOG_INFO("playerbots", "bg: strategy {} -> {} inst={} team={} map={} score={}-{} bases={} discipline={}",
+             names[current % 3], names[wanted % 3], bg->GetInstanceID(), side, bgType == BATTLEGROUND_WS ? "WSG" : "AB",
+             own, enemy, bases, discipline);
+}
+
 uint8 BGTactics::GetWsgDefenderCount(Battleground* bg, TeamId teamId)
 {
     if (!bg)
@@ -2160,7 +2453,7 @@ bool BGTactics::selectObjective(bool reset)
         {
             BattlegroundAV* av = static_cast<BattlegroundAV*>(bg);
             TeamId team = bot->GetTeamId();
-            uint8 role = context->GetValue<uint32>("bg role")->Get();
+            uint8 role = GetBgRole(bg);
             AVBotStrategy strategyHorde = static_cast<AVBotStrategy>(GetBotStrategyForTeam(bg, TEAM_HORDE));
             AVBotStrategy strategyAlliance = static_cast<AVBotStrategy>(GetBotStrategyForTeam(bg, TEAM_ALLIANCE));
             AVBotStrategy strategy = (team == TEAM_ALLIANCE) ? strategyAlliance : strategyHorde;
@@ -2538,6 +2831,7 @@ bool BGTactics::selectObjective(bool reset)
             Position target;
             TeamId team = bot->GetTeamId();
 
+            ReevaluateBgStrategy(bg, bot);
             BattlegroundWS* warsong = static_cast<BattlegroundWS*>(bg);
             TeamId enemyTeam = bg->GetOtherTeamId(team);
             uint8 ownFlagState = warsong->GetFlagState(team);
@@ -2702,7 +2996,15 @@ bool BGTactics::selectObjective(bool reset)
             BattlegroundAB* ab = static_cast<BattlegroundAB*>(bg);
             TeamId team = bot->GetTeamId();
 
-            uint8 role = context->GetValue<uint32>("bg role")->Get();
+            ReevaluateBgStrategy(bg, bot);
+            uint8 role = GetBgRole(bg);
+            // BG R1: with class roles on, the random rolls below scale with the side's discipline of this match
+            // (a tight side almost never runs to the far node / chases, a sloppy one still does)
+            bool planOn = BgClassRolesOn(bot);
+            uint32 sloppy = planOn ? 100 - std::min<uint32>(100, GetBgDiscipline(bg, team, bot)) : 100;
+            uint32 sillyPct = planOn ? 20 * sloppy / 100 : 20;
+            uint32 chasePct = planOn ? 5 * sloppy / 100 : 5;
+            uint32 defendPct = planOn ? 100 - 15 * sloppy / 100 : 85;
             ABBotStrategy strategyHorde = static_cast<ABBotStrategy>(GetBotStrategyForTeam(bg, TEAM_HORDE));
             ABBotStrategy strategyAlliance = static_cast<ABBotStrategy>(GetBotStrategyForTeam(bg, TEAM_ALLIANCE));
             ABBotStrategy strategy = (team == TEAM_ALLIANCE) ? strategyAlliance : strategyHorde;
@@ -2718,17 +3020,21 @@ bool BGTactics::selectObjective(bool reset)
                 defendersProhab = 2;
 
             bool isDefender = role < defendersProhab;
-            bool isSilly = urand(0, 99) < 20;
+            bool isSilly = urand(0, 99) < sillyPct;
+            if (planOn && isSilly)
+                LOG_INFO("playerbots", "bg: sloppy far node bot={} inst={}", bot->GetName(), bg->GetInstanceID());
 
             BgObjective = nullptr;
 
             // --- PRIORITY 1: Nearby enemy (rare aggressive impulse)
-            if (urand(0, 99) < 5)
+            if (urand(0, 99) < chasePct)
             {
                 if (Unit* enemy = AI_VALUE(Unit*, "enemy player target"))
                 {
                     if (bot->GetDistance(enemy) < 500.0f)
                     {
+                        if (planOn)
+                            LOG_INFO("playerbots", "bg: sloppy chase bot={} inst={}", bot->GetName(), bg->GetInstanceID());
                         pos.Set(enemy->GetPositionX(), enemy->GetPositionY(), enemy->GetPositionZ(), bot->GetMapId());
                         posMap["bg objective"] = pos;
                         break;
@@ -2774,7 +3080,7 @@ bool BGTactics::selectObjective(bool reset)
             }
 
             // --- PRIORITY 3: Defender logic ---
-            if (isDefender && urand(0, 99) < 85)
+            if (isDefender && urand(0, 99) < defendPct)
             {
                 float closestDist = FLT_MAX;
                 for (uint32 nodeId : AB_AttackObjectives)
@@ -2864,7 +3170,10 @@ bool BGTactics::selectObjective(bool reset)
         {
             BattlegroundEY* eyeOfTheStormBG = (BattlegroundEY*)bg;
             TeamId team = bot->GetTeamId();
-            uint8 role = context->GetValue<uint32>("bg role")->Get();
+            uint8 role = GetBgRole(bg);
+            // BG R1: the random chase roll scales with the side's discipline while class roles are on
+            uint32 eyChasePct =
+                BgClassRolesOn(bot) ? 20 * (100 - std::min<uint32>(100, GetBgDiscipline(bg, team, bot))) / 100 : 20;
 
             EYBotStrategy strategyHorde = static_cast<EYBotStrategy>(GetBotStrategyForTeam(bg, TEAM_HORDE));
             EYBotStrategy strategyAlliance = static_cast<EYBotStrategy>(GetBotStrategyForTeam(bg, TEAM_ALLIANCE));
@@ -2991,7 +3300,7 @@ bool BGTactics::selectObjective(bool reset)
             }
 
             // --- PRIORITY 3: Random nearby enemy (20%) ---
-            if (!foundObjective && urand(0, 99) < 20)
+            if (!foundObjective && urand(0, 99) < eyChasePct)
             {
                 if (Unit* enemy = AI_VALUE(Unit*, "enemy player target"))
                 {
@@ -3879,7 +4188,8 @@ bool BGTactics::resetObjective()
 
     // Change role if allowed by odds and not carrying flag
     bool isWarsong = bg->GetBgTypeID(true) == BATTLEGROUND_WS;
-    if (!isWarsong && urand(0, 99) < oddsToChangeRole && !isCarryingFlag)
+    // BG R1: with class roles on the role is the class rank (GetBgRole), no random re-roll
+    if (!isWarsong && urand(0, 99) < oddsToChangeRole && !isCarryingFlag && !BgClassRolesOn(bot))
         context->GetValue<uint32>("bg role")->Set(urand(0, 9));
 
     // Reset objective position
