@@ -6,11 +6,16 @@
 
 #include "ShamanActions.h"
 #include "Action.h"
+#include "AttackersValue.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
 #include "PlayerbotAI.h"
 #include "PvpBurst.h"
 #include "Playerbots.h"
 #include "ShamanTriggers.h"
 #include "TotemsShamanStrategy.h"
+#include <list>
 
 namespace
 {
@@ -69,11 +74,30 @@ bool CastThunderstormAction::isUseful()
     if (!CastSpellAction::isUseful())
         return false;
 
-    if (botAI->IsLegacyPvp() || !ai::pvp::IsInPvpCombat(bot))
+    // v47 PvP (not legacy): only to knock back an enemy melee player within 10 yd, never for mana.
+    if (!botAI->IsLegacyPvp() && ai::pvp::IsInPvpCombat(bot))
+        return ai::pvp::FindEnemyMeleePlayerNear(bot, AI_VALUE(GuidVector, "nearest enemy players"),
+                                                 THUNDERSTORM_MELEE_RANGE) != nullptr;
+
+    if (!IsBlocked(bot, SPELL_GLYPH_OF_THUNDERSTORM))
         return true;
 
-    return ai::pvp::FindEnemyMeleePlayerNear(bot, AI_VALUE(GuidVector, "nearest enemy players"),
-                                             THUNDERSTORM_MELEE_RANGE) != nullptr;
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    if (!spellId || bot->HasSpellCooldown(spellId))
+        return false;
+
+    // With nothing in the 10 yard blast there is nothing to knock away, and the spell still gives its mana back.
+    constexpr float blastRadius = 10.0f;
+    std::list<Unit*> units;
+    Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, blastRadius);
+    Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, units, check);
+    Cell::VisitObjects(bot, searcher, blastRadius);
+    for (Unit* unit : units)
+    {
+        if (AttackersValue::IsPossibleTarget(unit, bot, blastRadius))
+            return false;
+    }
+    return true;
 }
 
 // Will only cast Lava Burst if Flame Shock is on the target
