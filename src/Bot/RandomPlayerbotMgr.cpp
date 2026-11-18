@@ -51,6 +51,8 @@
 #include <iomanip>
 #include <random>
 #include <set>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 struct GuidClassRaceInfo
@@ -1700,6 +1702,24 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
         }
 
         return false;
+    }
+
+    // Talents left broken by a re-level (two specs stacked without the capstone, unspent points): rebuild them, at
+    // most once an hour per bot (world thread only).
+    if (sPlayerbotAIConfig.AutoPickTalents && !bot->IsInCombat() && !bot->InArena())
+    {
+        static std::unordered_map<uint32, time_t> lastTalentRepair;
+        time_t const now = time(nullptr);
+        auto it = lastTalentRepair.find(botId);
+        std::string why;
+        if ((it == lastTalentRepair.end() || now - it->second >= HOUR) &&
+            PlayerbotFactory::TalentsNeedRepair(bot, &why))
+        {
+            lastTalentRepair[botId] = now;
+            PlayerbotFactory::RepairTalents(bot);
+            LOG_INFO("playerbots", "Talent repair: bot {} (level {}, class {}): {}", bot->GetName(), bot->GetLevel(),
+                     bot->getClass(), why);
+        }
     }
 
     // leave group if leader is rndbot

@@ -42,6 +42,10 @@
 #include "Trainer.h"
 #include "World.h"
 #include <array>
+#include <map>
+#include <string>
+#include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -918,7 +922,11 @@ void PlayerbotFactory::Randomize(bool incremental)
     if (!incremental || !sPlayerbotAIConfig.EquipAndSpecPersistence ||
         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
     {
-        uint32 specIndex = InitTalentsTree();
+        // reset: a new spec is rolled here. With EquipAndSpecPersistence the old talents were not reset above, and
+        // GiveLevel only resets them when the new level has fewer points. A re-level upwards (level brackets: a
+        // bot bounced 30 -> 75 -> 30 -> 75) then stacked the new spec's template on the old spec's points: hybrid
+        // builds without their capstone (Elemental 50/16 without Thunderstorm, live 2026-11-17).
+        uint32 specIndex = InitTalentsTree(false, true, true);
         sRandomPlayerbotMgr.SetValue(bot->GetGUID().GetCounter(), "specNo", specIndex + 1);
     }
     if (botAI)
@@ -1003,6 +1011,7 @@ void PlayerbotFactory::Randomize(bool incremental)
     pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Potions");
     LOG_DEBUG("playerbots", "Initializing potions...");
     InitPotions();
+    InitBandages();
     if (pmo)
         pmo->finish();
 
@@ -1114,6 +1123,7 @@ void PlayerbotFactory::Refresh()
     InitReagents();
     InitConsumables();
     InitPotions();
+    InitBandages();
     InitPet();
     InitPetTalents();
     InitSkills();
@@ -2016,6 +2026,121 @@ bool PlayerbotFactory::RefillPvpSpecTalents(Player* bot)
         factory.InitGlyphs(false, premade);  // new glyph slots
         bot->UpdatePlayerSetting(PVP_SPEC_SETTING, PVP_SET_LEVEL, level);
     }
+    return true;
+}
+
+// Row of the 51-point talents (Thunderstorm, Bladestorm, ...).
+constexpr uint32 CAPSTONE_ROW = 10;
+
+// The template InitTalentsTree(increment) would use for the bot's current talents: the tree with the most points
+// (feral druid without Thick Hide = cat).
+static uint32 IncrementSpecTab(Player* bot)
+{
+    uint32 specTab = AiFactory::GetPlayerSpecTab(bot);
+    if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20 &&
+        !bot->HasAura(SPELL_DRUID_THICK_HIDE))
+        specTab = 3;
+    return specTab;
+}
+
+bool PlayerbotFactory::TalentsNeedRepair(Player* bot, std::string* why)
+{
+    if (!bot || bot->GetLevel() < 10)
+        return false;
+    if (uint32 freePoints = bot->GetFreeTalentPoints())
+    {
+        if (why)
+            *why = std::to_string(freePoints) + " unspent talent points";
+        return true;
+    }
+    if (ActivePvpSpecPremade(bot) >= 0)
+        return false;  // the PvP talent group is rebuilt by RefillPvpSpecTalents / the PvP loadout
+
+    std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(bot);
+    uint32 budget = tabs[0] + tabs[1] + tabs[2];
+    if (!budget)
+        return false;
+    uint32 const cls = bot->getClass();
+    uint32 const specTab = IncrementSpecTab(bot);
+    if (specTab >= MAX_SPECNO)
+        return false;
+    uint32 const specIndex = sPlayerbotAIConfig.RandomClassSpecIndex[cls][specTab];
+    if (specIndex >= MAX_SPECNO)
+        return false;
+
+    // (class, tab page, row, col) -> talent
+    static std::map<std::tuple<uint32, uint32, uint32, uint32>, TalentEntry const*> const talentAt = []()
+    {
+        std::map<std::tuple<uint32, uint32, uint32, uint32>, TalentEntry const*> out;
+        for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
+        {
+            TalentEntry const* t = sTalentStore.LookupEntry(i);
+            TalentTabEntry const* tab = t ? sTalentTabStore.LookupEntry(t->TalentTab) : nullptr;
+            if (!tab || !tab->ClassMask)
+                continue;
+            for (uint32 c = 1; c < MAX_CLASSES; ++c)
+                if (tab->ClassMask & (1 << (c - 1)))
+                    out[{c, tab->tabpage, t->Row, t->Col}] = t;
+        }
+        return out;
+    }();
+
+    // Walk the premade link the way InitTalentsByTemplate does, with the bot's points as the budget, and note the
+    // capstone (last row) talents the template reaches.
+    int startLevel = bot->GetLevel();
+    while (startLevel > 1 && startLevel < 80 &&
+           sPlayerbotAIConfig.ParsedSpecLinkOrder[cls][specIndex][startLevel].size() == 0)
+        startLevel--;
+    std::unordered_map<uint32, uint32> planned;  // talent id -> rank
+    std::vector<TalentEntry const*> capstones;
+    for (int level = startLevel; level <= 80 && budget; level++)
+    {
+        for (std::vector<uint32> const& p : sPlayerbotAIConfig.ParsedSpecLinkOrder[cls][specIndex][level])
+        {
+            uint32 tab = p[0], row = p[1], col = p[2], rank = p[3];
+            if (IsAboveTalentExpansionLimit(bot, row, col))
+                continue;
+            auto it = talentAt.find({cls, tab, row, col});
+            if (it == talentAt.end())
+                continue;
+            uint32& have = planned[it->second->TalentID];
+            if (rank <= have)
+                continue;
+            if (rank - have > budget)
+            {
+                budget = 0;
+                break;
+            }
+            budget -= rank - have;
+            have = rank;
+            if (row == CAPSTONE_ROW)
+                capstones.push_back(it->second);
+            if (!budget)
+                break;
+        }
+    }
+    for (TalentEntry const* t : capstones)
+    {
+        if (t->RankID[0] && !bot->HasTalent(t->RankID[0], bot->GetActiveSpec()))
+        {
+            if (why)
+                *why = "capstone talent " + std::to_string(t->RankID[0]) + " of premade " +
+                       std::to_string(specIndex) + " missing";
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PlayerbotFactory::RepairTalents(Player* bot)
+{
+    if (!bot || RefillPvpSpecTalents(bot))
+        return bot != nullptr;
+    PlayerbotFactory factory(bot, bot->GetLevel());
+    uint32 specIndex = factory.InitTalentsTree(true, true, true);  // same tree, clean rebuild (as on level-up)
+    sRandomPlayerbotMgr.SetValue(bot->GetGUID().GetCounter(), "specNo", specIndex + 1);
+    factory.InitAvailableSpells();
+    factory.InitGlyphs(true);
     return true;
 }
 
@@ -4459,6 +4584,36 @@ void PlayerbotFactory::InitPotions()
         if (Item* newItem = StoreNewItemInInventorySlot(bot, itemId, urand(maxCount / 2, maxCount)))
             newItem->AddToUpdateQueueOf(bot);
     }
+}
+
+// First Aid bandages of the bot's skill (owner 2026-11-17: bots should bandage like WotLK players - in a CC window, after
+// a fight, while the enemy kites out of range). The best bandage the First Aid skill allows (Heavy Frostweave at 400),
+// unless the bags already hold 5 of it (an old low-level bandage does not count); no map / zone-bound ones
+// (battleground bandages).
+void PlayerbotFactory::InitBandages()
+{
+    if (!bot->HasSkill(SKILL_FIRST_AID))
+        return;
+    uint16 const skill = bot->GetSkillValue(SKILL_FIRST_AID);
+    uint32 bestId = 0;
+    uint32 bestRank = 0;
+    for (auto const& [itemId, proto] : *sObjectMgr->GetItemTemplateStore())
+    {
+        if (proto.Class != ITEM_CLASS_CONSUMABLE || proto.SubClass != ITEM_SUBCLASS_BANDAGE ||
+            proto.RequiredSkill != SKILL_FIRST_AID || proto.RequiredSkillRank > skill || proto.RequiredLevel > bot->GetLevel() ||
+            proto.Area || proto.Map || proto.Bonding != NO_BIND || proto.Spells[0].SpellId <= 0)
+            continue;
+        if (!bestId || proto.RequiredSkillRank > bestRank)
+        {
+            bestId = itemId;
+            bestRank = proto.RequiredSkillRank;
+        }
+    }
+    if (!bestId || bot->HasItemCount(bestId, 5))
+        return;
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(bestId);
+    if (Item* newItem = StoreNewItemInInventorySlot(bot, bestId, std::min<uint32>(20, proto->GetMaxStackSize())))
+        newItem->AddToUpdateQueueOf(bot);
 }
 
 std::vector<uint32> PlayerbotFactory::GetCurrentGemsCount()

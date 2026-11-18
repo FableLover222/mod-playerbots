@@ -96,6 +96,12 @@ public:
     // Level-up / maintenance while the PvP talent group is active: refills it with its PvP premade (and re-applies
     // its glyphs when the level changed) instead of the PvE template. False (nothing done) otherwise.
     static bool RefillPvpSpecTalents(Player* bot);
+    // Active talent group broken for the bot's level: unspent points, or a capstone (51-point) talent that the
+    // premade of its main tree reaches with its points is missing (a re-level that stacked two specs). why: reason.
+    static bool TalentsNeedRepair(Player* bot, std::string* why = nullptr);
+    // Rebuilds the active talent group: the PvP premade when the PvP group is active, else the premade of the main
+    // tree (InitTalentsTree(increment, reset), as on level-up), plus trainer ranks, spells and missing glyphs.
+    static bool RepairTalents(Player* bot);
     // Set by a module: puts a bot with an active PvP talent group back on its PvE group before Randomize re-rolls
     // talents. Randomize activates group 0 itself if the hook is unset or did not.
     static void (*beforeRespecHook)(Player* bot, char const* why);
@@ -122,6 +128,7 @@ public:
     void InitReagents();
     void InitConsumables();
     void InitPotions();
+    void InitBandages();
     // specNo >= 0: the glyphs of that premade (no signature-talent guess); -1: the PvP premade of an active PvP talent
     // group (see ActivePvpSpecPremade), else the premade guessed from the talents.
     void InitGlyphs(bool increment = false, int specNo = -1);

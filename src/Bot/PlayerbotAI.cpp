@@ -749,6 +749,17 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
         pmo->finish();
 }
 
+void (*PlayerbotAI::chatCommandHook)(Player* bot, Player* owner, std::string const& command) = nullptr;
+
+bool PlayerbotAI::HasDueChatCommands()
+{
+    time_t const now = time(nullptr);
+    for (ChatCommandHolder& cmd : chatCommands)
+        if (!cmd.GetTime() || now >= cmd.GetTime())
+            return true;
+    return false;
+}
+
 void PlayerbotAI::HandleCommands()
 {
     ExternalEventHelper helper(aiObjectContext);
@@ -776,6 +787,9 @@ void PlayerbotAI::HandleCommands()
             it = chatCommands.erase(it);
             continue;
         }
+
+        if (chatCommandHook)
+            chatCommandHook(bot, owner, command);
 
         if (!helper.ParseChatCommand(command, owner) && it->GetType() == CHAT_MSG_WHISPER)
         {
