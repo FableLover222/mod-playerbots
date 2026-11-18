@@ -104,6 +104,10 @@ inline void ForEachPlayerControl(Player* bot, Visit visit)
 // Nothing is held below 30% health, outside PvP or for legacy bots.
 inline bool ShouldHoldPvpTrinket(PlayerbotAI* botAI, Player* bot)
 {
+    // Hotfix 2026-11-18 (owner): never against a Sap, any class, any state (legacy bots included)
+    if (SapMustBeSatOut(bot))
+        return true;
+
     if (!botAI || !bot || botAI->IsLegacyPvp() || !IsInPvpCombat(bot) ||
         bot->GetHealthPct() < TRINKET_HOLD_OVERRIDE_HEALTH)
         return false;

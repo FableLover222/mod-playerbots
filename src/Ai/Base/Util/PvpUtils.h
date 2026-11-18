@@ -53,6 +53,35 @@ inline Spell* GetHarmfulCastAt(Unit* caster, Unit* target)
 inline bool IsUnderPhysicalAttack(Unit* unit) { return unit && !unit->getAttackers().empty(); }
 }  // namespace ai::pvp
 
+// Hotfix 2026-11-18 (owner): a Sap is never broken - no PvP trinket / Every Man for Himself, no free native breaker
+// (Berserker Rage ...): the bot waits it out. Config BotTactics.NoTrinketVsSap (default 1; re-read every 5 s).
+#include <atomic>
+#include "Config.h"
+#include "GameTime.h"
+namespace ai::pvp
+{
+inline bool IsSapped(Unit const* unit)
+{
+    return unit && (unit->HasAura(2070) || unit->HasAura(6770) || unit->HasAura(11297) || unit->HasAura(51724));
+}
+
+inline bool NoTrinketVsSapOn()
+{
+    static std::atomic<uint32> nextReadMs{0};
+    static std::atomic<bool> value{true};
+    uint32 const now = uint32(GameTime::GetGameTimeMS().count());
+    if (now >= nextReadMs.load(std::memory_order_relaxed))
+    {
+        value.store(sConfigMgr->GetOption<bool>("BotTactics.NoTrinketVsSap", true, false), std::memory_order_relaxed);
+        nextReadMs.store(now + 5000, std::memory_order_relaxed);
+    }
+    return value.load(std::memory_order_relaxed);
+}
+
+// `unit` is held by a Sap that must be sat out.
+inline bool SapMustBeSatOut(Unit const* unit) { return IsSapped(unit) && NoTrinketVsSapOn(); }
+}  // namespace ai::pvp
+
 // ---- Paladin / Death Knight PvP helpers -------------------------------------------------------------------------
 #include "SpellAuraEffects.h"
 

@@ -669,7 +669,7 @@ bool PvpBerserkerRageBreaksControl(PlayerbotAI* botAI)
 
 bool PvpBerserkerRageTrigger::IsActive()
 {
-    if (!ArmsPvpActive(botAI) || botAI->HasAura("berserker rage", bot))
+    if (!ArmsPvpActive(botAI) || botAI->HasAura("berserker rage", bot) || ai::pvp::SapMustBeSatOut(bot))
         return false;
 
     // No rage cost; known and off cooldown. ReadyPvpSpell checks no control state.
