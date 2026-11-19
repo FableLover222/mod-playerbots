@@ -134,8 +134,10 @@ bool TryClaim(Player* bot, Unit* caster)
         Spell* cast = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
         if (!cast)
             cast = caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-        LOG_INFO("playerbots", "[PveInterrupt] {} claims {} casting {} ({} ms left)", bot->GetName(), caster->GetName(),
-                 cast ? cast->GetSpellInfo()->Id : 0, cast ? cast->GetCastTimeRemaining() : 0);
+        LOG_INFO("playerbots", "[PveInterrupt] {} claims {} casting {} ({} ms left, own target {})", bot->GetName(),
+                 caster->GetName(),
+                 cast ? cast->GetSpellInfo()->Id : 0, cast ? cast->GetCastTimeRemaining() : 0,
+                 bot->GetTarget() == caster->GetGUID());
     }
     return true;
 }
