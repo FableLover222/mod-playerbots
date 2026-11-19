@@ -12,6 +12,7 @@
 #include <unordered_set>
 
 #include "Config.h"
+#include "Log.h"
 #include "Creature.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
@@ -128,7 +129,14 @@ bool TryClaim(Player* bot, Unit* caster)
 
     // Re-claiming for the same bot keeps the original start, so a bot that keeps failing hands the cast on after the window.
     if (it == claims.end() || it->second.bot != bot->GetGUID() || getMSTimeDiff(it->second.sinceMs, now) > CLAIM_WINDOW_MS)
+    {
         claims[caster->GetGUID()] = {bot->GetGUID(), now};
+        Spell* cast = caster->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (!cast)
+            cast = caster->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+        LOG_INFO("playerbots", "[PveInterrupt] {} claims {} casting {} ({} ms left)", bot->GetName(), caster->GetName(),
+                 cast ? cast->GetSpellInfo()->Id : 0, cast ? cast->GetCastTimeRemaining() : 0);
+    }
     return true;
 }
 }  // namespace
