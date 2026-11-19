@@ -26,6 +26,15 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("rotate grobbulus", ACTION_RAID + 1) }
     ));
 
+    // Pull gate (Playerbots.Naxx.PullGate.Enable): gather inside the room before the pull, rescue locked-out bots
+    triggers.push_back(new TriggerNode("naxx pull gate hold",
+        { NextAction("naxx pull gate hold", ACTION_RAID + 3) }
+    ));
+
+    triggers.push_back(new TriggerNode("naxx locked out",
+        { NextAction("naxx locked out", ACTION_RAID + 3) }
+    ));
+
     // Heigan the Unclean
     triggers.push_back(new TriggerNode("heigan melee",
         { NextAction("heigan dance melee", ACTION_RAID + 1) }

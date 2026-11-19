@@ -2914,3 +2914,14 @@ Playerbots.PveInterrupt.Enable = 1
 # Comma list of creature entries that DPS bots attack first (below a raid icon / master order). Default: Onyx
 # Blaze Mistress 10 and 25 player. Empty = none.
 Playerbots.PvePriorityTargets = 30681,30998
+
+###################################################################################################
+# Naxxramas pull gate (Heigan)
+# Heigan's entrance door closes on engage and stays closed (as on retail). With the gate on, bots gather at a
+# staging point inside the room and do not approach Heigan until every living group member is inside the room
+# (or TimeoutSec has passed). Bots that end up outside after the pull are moved inside after 8 s (bots only).
+# Revert: Enable = 0. Needs a restart.
+Playerbots.Naxx.PullGate.Enable = 0
+Playerbots.Naxx.PullGate.RescueOutside = 1
+Playerbots.Naxx.PullGate.TimeoutSec = 120
+Playerbots.Naxx.PullGate.HoldRadius = 42

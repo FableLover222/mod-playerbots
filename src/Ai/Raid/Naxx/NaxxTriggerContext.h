@@ -9,6 +9,7 @@
 
 #include "NamedObjectContext.h"
 #include "NaxxTriggers.h"
+#include "NaxxPullGate.h"
 
 class RaidNaxxTriggerContext : public NamedObjectContext<Trigger>
 {
@@ -21,6 +22,8 @@ public:
         creators["grobbulus cloud"] = &RaidNaxxTriggerContext::grobbulus_cloud;
         creators["heigan melee"] = &RaidNaxxTriggerContext::heigan_melee;
         creators["heigan ranged"] = &RaidNaxxTriggerContext::heigan_ranged;
+        creators["naxx pull gate hold"] = &RaidNaxxTriggerContext::naxx_pull_gate_hold;
+        creators["naxx locked out"] = &RaidNaxxTriggerContext::naxx_locked_out;
 
         creators["thaddius phase pet"] = &RaidNaxxTriggerContext::thaddius_phase_pet;
         creators["thaddius phase pet lose aggro"] = &RaidNaxxTriggerContext::thaddius_phase_pet_lose_aggro;
@@ -58,6 +61,8 @@ private:
     static Trigger* grobbulus_cloud(PlayerbotAI* botAI) { return new GrobbulusCloudTrigger(botAI); }
     static Trigger* heigan_melee(PlayerbotAI* botAI) { return new HeiganMeleeTrigger(botAI); }
     static Trigger* heigan_ranged(PlayerbotAI* botAI) { return new HeiganRangedTrigger(botAI); }
+    static Trigger* naxx_pull_gate_hold(PlayerbotAI* botAI) { return new NaxxPullGateHoldTrigger(botAI); }
+    static Trigger* naxx_locked_out(PlayerbotAI* botAI) { return new NaxxLockedOutTrigger(botAI); }
 
     static Trigger* thaddius_phase_pet(PlayerbotAI* botAI) { return new ThaddiusPhasePetTrigger(botAI); }
     static Trigger* thaddius_phase_pet_lose_aggro(PlayerbotAI* botAI) { return new ThaddiusPhasePetLoseAggroTrigger(botAI); }
