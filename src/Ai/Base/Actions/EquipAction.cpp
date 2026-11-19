@@ -352,6 +352,10 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
         if (itemTemplate->InventoryType == INVTYPE_NON_EQUIP)
             continue;
 
+        // companion PvP mirror pieces are worn only by the set swap (bot-tactics PvpMirror)
+        if (PlayerbotFactory::equipLockHook && PlayerbotFactory::equipLockHook(bot, item))
+            continue;
+
         // Playerbots.GearMaxItemLevel also holds for upgrades the owner's companions pick up on their own
         // (alt bot on its master's account); an explicit `e <item>` is not affected.
         if (uint32 const ilvlCap = PlayerbotFactory::GearMaxItemLevel())

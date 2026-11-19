@@ -5619,6 +5619,8 @@ void PlayerbotFactory::ApplyEnchantTemplate(uint8 spec)
 }
 
 bool (*PlayerbotFactory::autoEnchantHook)(Player* bot, bool force, std::string& report) = nullptr;
+bool (*PlayerbotFactory::pvpGearHook)(Player* bot, std::string const& args, std::string& report) = nullptr;
+bool (*PlayerbotFactory::equipLockHook)(Player* bot, Item* item) = nullptr;
 
 // keepExisting: only empty enchant / socket slots are filled, nothing already on the item is replaced (the owner's
 // companions: bot-tactics CompanionGear). onlySlot >= 0: only that equipment slot is looked at.

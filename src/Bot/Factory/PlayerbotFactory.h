@@ -142,6 +142,11 @@ public:
     // Set by a module: the `autoenchant [force]` whisper of a companion (report = the answer to the owner).
     // Returns false when the module does not handle this bot (the action then runs a plain pass itself).
     static bool (*autoEnchantHook)(Player* bot, bool force, std::string& report);
+    // Set by a module: the `pvpgear [sync|status]` whisper (report = the answer to the owner). false = not handled.
+    static bool (*pvpGearHook)(Player* bot, std::string const& args, std::string& report);
+    // Set by a module: true = the auto-equip-upgrade logic must not wear this bag item (companion PvP mirror pieces
+    // are worn only by the PvE<->PvP set swap).
+    static bool (*equipLockHook)(Player* bot, Item* item);
     void InitInstanceQuests();
     void UnbindInstance();
     void InitKeyring();

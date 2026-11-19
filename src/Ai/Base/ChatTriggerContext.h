@@ -68,6 +68,7 @@ public:
         creators["autogear"] = &ChatTriggerContext::autogear;
         creators["autogear bis"] = &ChatTriggerContext::autogear_bis;
         creators["autoenchant"] = &ChatTriggerContext::autoenchant;
+        creators["pvpgear"] = &ChatTriggerContext::pvpgear;
         creators["equip upgrade"] = &ChatTriggerContext::equip_upgrade;
         creators["attack"] = &ChatTriggerContext::attack;
         creators["pull"] = &ChatTriggerContext::pull;
@@ -233,6 +234,7 @@ private:
     static Trigger* autogear(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "autogear"); }
     static Trigger* autogear_bis(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "autogear bis"); }
     static Trigger* autoenchant(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "autoenchant"); }
+    static Trigger* pvpgear(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "pvpgear"); }
     static Trigger* equip_upgrade(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "equip upgrade"); }
     static Trigger* co(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "co"); }
     static Trigger* nc(PlayerbotAI* botAI) { return new ChatCommandTrigger(botAI, "nc"); }

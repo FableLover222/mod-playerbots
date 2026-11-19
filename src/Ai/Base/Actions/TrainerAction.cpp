@@ -737,6 +737,17 @@ bool AutoGearAction::Execute(Event event)
     return true;
 }
 
+bool PvpGearAction::Execute(Event event)
+{
+    std::string param = event.getParam();
+    std::transform(param.begin(), param.end(), param.begin(), [](unsigned char c) { return std::tolower(c); });
+    std::string report;
+    if (!PlayerbotFactory::pvpGearHook || !PlayerbotFactory::pvpGearHook(bot, param, report))
+        report = "PvP gear mirror is not available for me.";
+    botAI->TellMaster(report);
+    return true;
+}
+
 // `autoenchant [force]`: enchant + gem what the bot wears. Without `force` nothing already on an item is replaced.
 bool AutoEnchantAction::Execute(Event event)
 {

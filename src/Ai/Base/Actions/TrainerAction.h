@@ -61,6 +61,14 @@ public:
     bool Execute(Event event) override;
 };
 
+// `pvpgear [sync|status]`: the companion PvP gear mirror (bot-tactics PvpMirror) through PlayerbotFactory::pvpGearHook.
+class PvpGearAction : public Action
+{
+public:
+    PvpGearAction(PlayerbotAI* botAI) : Action(botAI, "pvpgear") {}
+    bool Execute(Event event) override;
+};
+
 class BisGearAction : public Action
 {
 public:
