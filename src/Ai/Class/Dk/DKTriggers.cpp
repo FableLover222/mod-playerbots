@@ -8,6 +8,7 @@
 #include "GenericTriggers.h"
 #include "Pet.h"
 #include "Playerbots.h"
+#include "PveInterrupt.h"
 #include "PvpUtils.h"
 #include "SharedDefines.h"
 #include "SpellAuraEffects.h"
@@ -666,14 +667,15 @@ Unit* FindDkInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
     };
 
     Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
-    if (stops(target))
+    // PvE: a listed dangerous cast is answered by one bot only (shared claim, see PveInterrupt.h).
+    if (stops(target) && ai::pve::ClaimCurrentTarget(botAI, target, spell))
         return target;
 
     GuidVector const attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
     for (ObjectGuid const& guid : attackers)
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (unit != target && stops(unit))
+        if (unit != target && stops(unit) && ai::pve::ClaimCurrentTarget(botAI, unit, spell))
             return unit;
     }
 
