@@ -54,6 +54,13 @@ public:
     bool Execute(Event event) override;
 };
 
+class AutoEnchantAction : public Action
+{
+public:
+    AutoEnchantAction(PlayerbotAI* botAI) : Action(botAI, "autoenchant") {}
+    bool Execute(Event event) override;
+};
+
 class BisGearAction : public Action
 {
 public:

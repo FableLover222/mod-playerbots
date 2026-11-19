@@ -736,3 +736,21 @@ bool AutoGearAction::Execute(Event event)
 
     return true;
 }
+
+// `autoenchant [force]`: enchant + gem what the bot wears. Without `force` nothing already on an item is replaced.
+bool AutoEnchantAction::Execute(Event event)
+{
+    std::string param = event.getParam();
+    std::transform(param.begin(), param.end(), param.begin(), [](unsigned char c) { return std::tolower(c); });
+    bool const force = param.find("force") != std::string::npos;
+
+    std::string report;
+    if (!PlayerbotFactory::autoEnchantHook || !PlayerbotFactory::autoEnchantHook(bot, force, report))
+    {
+        PlayerbotFactory factory(bot, bot->GetLevel());
+        factory.ApplyEnchantAndGemsNew(true, false, !force);
+        report = force ? "Enchants and gems redone." : "Empty enchant and gem slots filled.";
+    }
+    botAI->TellMaster(report);
+    return true;
+}

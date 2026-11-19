@@ -10,6 +10,7 @@
 #include "ItemPackets.h"
 #include "ItemUsageValue.h"
 #include "ItemVisitors.h"
+#include "PlayerbotFactory.h"
 #include "Playerbots.h"
 #include "StatsWeightCalculator.h"
 #include <utility>
@@ -350,6 +351,14 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
         //Pre-filter non-equipable items
         if (itemTemplate->InventoryType == INVTYPE_NON_EQUIP)
             continue;
+
+        // Playerbots.GearMaxItemLevel also holds for upgrades the owner's companions pick up on their own
+        // (alt bot on its master's account); an explicit `e <item>` is not affected.
+        if (uint32 const ilvlCap = PlayerbotFactory::GearMaxItemLevel())
+            if (itemTemplate->ItemLevel > ilvlCap && botAI->GetMaster() &&
+                botAI->GetMaster()->GetSession()->GetAccountId() == bot->GetSession()->GetAccountId() &&
+                !sRandomPlayerbotMgr.IsRandomBot(bot))
+                continue;
 
         int32 randomProperty = item->GetItemRandomPropertyId();
         uint32 itemId = item->GetTemplate()->ItemId;

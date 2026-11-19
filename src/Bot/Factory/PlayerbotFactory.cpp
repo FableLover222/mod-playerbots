@@ -5618,7 +5618,11 @@ void PlayerbotFactory::ApplyEnchantTemplate(uint8 spec)
     // const SpellItemEnchantmentEntry* a = sSpellItemEnchantmentStore.LookupEntry(1);
 }
 
-void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffense)
+bool (*PlayerbotFactory::autoEnchantHook)(Player* bot, bool force, std::string& report) = nullptr;
+
+// keepExisting: only empty enchant / socket slots are filled, nothing already on the item is replaced (the owner's
+// companions: bot-tactics CompanionGear). onlySlot >= 0: only that equipment slot is looked at.
+void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffense, bool keepExisting, int8 onlySlot)
 {
     std::vector<uint32> curCount = GetCurrentGemsCount();
     uint8 jewelersCount = 0;
@@ -5664,6 +5668,8 @@ void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffen
     {
         if (slot == EQUIPMENT_SLOT_TABARD || slot == EQUIPMENT_SLOT_BODY)
             continue;
+        if (onlySlot >= 0 && slot != uint8(onlySlot))
+            continue;
         Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
         if (!item || !item->GetOwner())
             continue;
@@ -5672,8 +5678,11 @@ void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffen
             continue;
         int32 bestEnchantId = -1;
         float bestScore = 0;
+        bool const skipEnchant = keepExisting && item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT) != 0;
         for (uint32 const& enchantSpell : enchantSpellIdCache)
         {
+            if (skipEnchant)
+                break;
             SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(enchantSpell);
             if (!spellInfo)
                 continue;
@@ -5754,6 +5763,8 @@ void PlayerbotFactory::ApplyEnchantAndGemsNew(bool /*destroyOld*/, bool pvpOffen
             // The buckle socket takes any gem the meta check below lets through.
             bool const isPrismatic = !socketColor && hasPrismaticSocket && socketIndex == firstPrismatic;
             if (!socketColor && !isPrismatic)
+                continue;
+            if (keepExisting && item->GetEnchantmentId(EnchantmentSlot(enchant_slot)) != 0)
                 continue;
 
             int32 enchantIdChosen = -1;

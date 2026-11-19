@@ -120,6 +120,7 @@ ChatCommandHandlerStrategy::ChatCommandHandlerStrategy(PlayerbotAI* botAI) : Pas
     supported.push_back("remove glyph");
     supported.push_back("autogear");
     supported.push_back("autogear bis");
+    supported.push_back("autoenchant");
     supported.push_back("equip upgrade");
     supported.push_back("chat");
     supported.push_back("home");

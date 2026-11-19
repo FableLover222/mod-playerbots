@@ -136,7 +136,12 @@ public:
     void InitMounts();
     void InitBags(bool destroyOld = true);
     // pvpOffense: PvP gear (arena roster, duel bench) - tank trees gem and enchant like their damage tree
-    void ApplyEnchantAndGemsNew(bool destroyOld = true, bool pvpOffense = false);
+    // keepExisting: fill only empty enchant / socket slots; onlySlot >= 0: only that equipment slot.
+    void ApplyEnchantAndGemsNew(bool destroyOld = true, bool pvpOffense = false, bool keepExisting = false,
+                                int8 onlySlot = -1);
+    // Set by a module: the `autoenchant [force]` whisper of a companion (report = the answer to the owner).
+    // Returns false when the module does not handle this bot (the action then runs a plain pass itself).
+    static bool (*autoEnchantHook)(Player* bot, bool force, std::string& report);
     void InitInstanceQuests();
     void UnbindInstance();
     void InitKeyring();
