@@ -182,6 +182,14 @@ Unit* FindInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
         if (!bot->IsWithinLOSInMap(unit) || !botAI->CanCastSpell(spell, unit))
             continue;
 
+        // Range of the interrupt itself: a melee interrupt (Kick, Pummel, Mind Freeze) needs the caster in melee range,
+        // so a bot standing far from the caster does not hold the claim for a cast it cannot reach.
+        uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+        float const reach = info ? info->GetMaxRange(false, bot) : 0.0f;
+        if (reach > 0.0f && (reach <= 6.0f ? !bot->IsWithinMeleeRange(unit) : bot->GetDistance(unit) > reach))
+            continue;
+
         if (TryClaim(bot, unit))
             return unit;
     }
