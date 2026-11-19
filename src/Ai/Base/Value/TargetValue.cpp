@@ -8,6 +8,7 @@
 #include "CombatManager.h"
 #include "LastMovementValue.h"
 #include "ObjectGuid.h"
+#include "PveInterrupt.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
 #include "ScriptedCreature.h"
@@ -146,6 +147,10 @@ void FindTargetStrategy::GetPlayerCount(Unit* creature, uint32* tankCount, uint3
 
 bool FindTargetStrategy::IsHighPriority(Unit* attacker)
 {
+    // PvE kill priority (Playerbots.PvePriorityTargets); a raid icon / RTI order is answered before the pickers run.
+    if (ai::pve::IsPriorityTarget(botAI->GetBot(), attacker))
+        return true;
+
     if (Group* group = botAI->GetBot()->GetGroup())
     {
         ObjectGuid guid = group->GetTargetIcon(7);

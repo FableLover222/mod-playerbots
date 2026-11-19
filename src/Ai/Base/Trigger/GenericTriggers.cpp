@@ -9,6 +9,7 @@
 #include "PvpMovement.h"
 #include "PvpPeel.h"
 #include "PvpUtils.h"
+#include "PveInterrupt.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "GenericBuffUtils.h"
@@ -407,6 +408,10 @@ bool ItemCountTrigger::IsActive() { return AI_VALUE2(uint32, "item count", item)
 bool InterruptSpellTrigger::IsActive()
 {
     if (!SpellTrigger::IsActive() || !botAI->IsInterruptableSpellCasting(GetTarget(), getName()))
+        return false;
+
+    // PvE: a listed dangerous cast is answered by one bot only (the claim is shared with "<spell> on enemy healer").
+    if (!ai::pve::ClaimCurrentTarget(botAI, GetTarget()))
         return false;
 
     // PvP: against a healer-spec player the interrupt is saved for its heals, shields and control casts (bench, frost

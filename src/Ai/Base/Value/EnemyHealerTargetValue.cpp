@@ -6,6 +6,7 @@
 
 #include "EnemyHealerTargetValue.h"
 #include "Playerbots.h"
+#include "PveInterrupt.h"
 #include "ServerFacade.h"
 
 Unit* EnemyHealerTargetValue::Calculate()
@@ -35,5 +36,6 @@ Unit* EnemyHealerTargetValue::Calculate()
             return unit;
     }
 
-    return nullptr;
+    // PvE: a listed dangerous cast (Conjure Flame Orb ...) by any attacker, one bot per cast.
+    return ai::pve::FindInterruptTarget(botAI, qualifier);
 }

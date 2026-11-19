@@ -2893,3 +2893,24 @@ Playerbots.TargetPosRecalcDistance = 0.1
 
 # Allow bots to be summoned near innkeepers
 Playerbots.SummonAtInnkeepersEnabled = 1
+
+#
+# PvE dangerous-cast interrupts and kill priority
+#
+# Bots with an interrupt ready (Kick, Pummel, Counterspell, Wind Shear, Mind Freeze, Strangulate, Spell Lock,
+# Silencing Shot, Silence, Shield Bash) interrupt a hostile creature casting one of the spells below even when it is
+# not their target, without switching their damage target. Only ONE bot answers each cast. PvE only: never in
+# arenas, battlegrounds, duels or against players. The target must be within 30 yards and in line of sight.
+# Read at startup.
+#
+# Default 1 = on, 0 = off (stock behaviour: only the current target is interrupted).
+Playerbots.PveInterrupt.Enable = 1
+
+# Comma list of spell ids that must be interrupted. Empty = none. The default covers Obsidian Sanctum (57753
+# Conjure Flame Orb), Naxxramas 10/25 healers and volleys, Eye of Eternity, and the level-80 heroics' healers,
+# volleys, chain lightnings and sleep; see PveInterrupt.cpp for the annotated list.
+# Playerbots.PveInterruptSpells = 57753,28306,54337,...
+
+# Comma list of creature entries that DPS bots attack first (below a raid icon / master order). Default: Onyx
+# Blaze Mistress 10 and 25 player. Empty = none.
+Playerbots.PvePriorityTargets = 30681,30998
