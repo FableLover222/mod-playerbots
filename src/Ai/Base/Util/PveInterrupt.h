@@ -33,8 +33,9 @@ bool IsDangerousCaster(Unit* caster);
 Unit* FindInterruptTarget(PlayerbotAI* botAI, std::string const& spell);
 
 // Coordination for a caster the bot already targets (InterruptSpellTrigger): false when another bot holds the claim.
-// A caster that is not a listed dangerous caster is never held back (stock behaviour).
-bool ClaimCurrentTarget(PlayerbotAI* botAI, Unit* caster);
+// A caster that is not a listed dangerous caster is never held back (stock behaviour); for a listed one the bot must
+// also be able to answer it (range, cooldown) so it does not block the bots that can.
+bool ClaimCurrentTarget(PlayerbotAI* botAI, Unit* caster, std::string const& spell);
 
 // Kill priority: the unit's creature entry is in Playerbots.PvePriorityTargets, in a PvE fight.
 bool IsPriorityTarget(Player* bot, Unit* unit);

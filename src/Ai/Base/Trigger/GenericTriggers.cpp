@@ -411,7 +411,7 @@ bool InterruptSpellTrigger::IsActive()
         return false;
 
     // PvE: a listed dangerous cast is answered by one bot only (the claim is shared with "<spell> on enemy healer").
-    if (!ai::pve::ClaimCurrentTarget(botAI, GetTarget()))
+    if (!ai::pve::ClaimCurrentTarget(botAI, GetTarget(), getName()))
         return false;
 
     // PvP: against a healer-spec player the interrupt is saved for its heals, shields and control casts (bench, frost

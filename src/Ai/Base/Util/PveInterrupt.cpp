@@ -160,6 +160,27 @@ bool IsDangerousCaster(Unit* caster)
     return false;
 }
 
+namespace
+{
+// The bot can answer `unit`'s cast with `spell` right now: the interrupt is known, off cooldown, accepted for this cast,
+// the caster is in line of sight and inside the spell's own range (a melee interrupt - Kick, Pummel, Mind Freeze - needs
+// melee range). A bot that cannot must not hold the claim, or the bots that can would be told to stand down.
+bool CanAnswer(PlayerbotAI* botAI, Unit* unit, std::string const& spell)
+{
+    Player* bot = botAI->GetBot();
+    if (bot->GetDistance(unit) > MAX_RANGE || !botAI->IsInterruptableSpellCasting(unit, spell))
+        return false;
+
+    if (!bot->IsWithinLOSInMap(unit) || !botAI->CanCastSpell(spell, unit))
+        return false;
+
+    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
+    SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
+    float const reach = info ? info->GetMaxRange(false, bot) : 0.0f;
+    return reach <= 0.0f || (reach <= 6.0f ? bot->IsWithinMeleeRange(unit) : bot->GetDistance(unit) <= reach);
+}
+}  // namespace
+
 Unit* FindInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
 {
     Settings const& conf = Conf();
@@ -171,39 +192,20 @@ Unit* FindInterruptTarget(PlayerbotAI* botAI, std::string const& spell)
     for (ObjectGuid const guid : attackers)
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !IsDangerousCaster(unit))
-            continue;
-
-        if (bot->GetDistance(unit) > MAX_RANGE || !botAI->IsInterruptableSpellCasting(unit, spell))
-            continue;
-
-        // The bot must be able to answer right now (known, off cooldown, in range, line of sight): a bot that cannot
-        // must not hold the claim.
-        if (!bot->IsWithinLOSInMap(unit) || !botAI->CanCastSpell(spell, unit))
-            continue;
-
-        // Range of the interrupt itself: a melee interrupt (Kick, Pummel, Mind Freeze) needs the caster in melee range,
-        // so a bot standing far from the caster does not hold the claim for a cast it cannot reach.
-        uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
-        SpellInfo const* info = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
-        float const reach = info ? info->GetMaxRange(false, bot) : 0.0f;
-        if (reach > 0.0f && (reach <= 6.0f ? !bot->IsWithinMeleeRange(unit) : bot->GetDistance(unit) > reach))
-            continue;
-
-        if (TryClaim(bot, unit))
+        if (unit && IsDangerousCaster(unit) && CanAnswer(botAI, unit, spell) && TryClaim(bot, unit))
             return unit;
     }
 
     return nullptr;
 }
 
-bool ClaimCurrentTarget(PlayerbotAI* botAI, Unit* caster)
+bool ClaimCurrentTarget(PlayerbotAI* botAI, Unit* caster, std::string const& spell)
 {
     Player* bot = botAI->GetBot();
     if (!PveBot(bot) || !IsDangerousCaster(caster))
         return true;
 
-    return TryClaim(bot, caster);
+    return CanAnswer(botAI, caster, spell) && TryClaim(bot, caster);
 }
 
 bool IsPriorityTarget(Player* bot, Unit* unit)
