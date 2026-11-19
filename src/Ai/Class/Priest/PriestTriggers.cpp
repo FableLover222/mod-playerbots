@@ -556,6 +556,10 @@ bool PvpDiscSelfPressureTrigger::IsActive()
 bool PriestEnemyPlayerNear(PlayerbotAI* botAI)
 {
     Player* bot = botAI->GetBot();
+    // arena / battleground preparation: gates closed, nothing fights yet - the team is buffed (the brain also does it)
+    if (Battleground* prep = bot->GetBattleground())
+        if (prep->GetStatus() == STATUS_WAIT_JOIN)
+            return false;
     if (ai::pvp::IsInPvpCombat(bot))
         return true;
 
