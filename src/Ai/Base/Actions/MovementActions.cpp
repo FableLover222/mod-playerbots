@@ -1029,12 +1029,20 @@ void MovementAction::UpdateMovementState()
         }
 
         // detect if movement/CC restrictions have been ended, refresh movement state for animations.
+        // Smooth move: not while a spline runs - that heartbeat would override the spline on the clients and
+        // snap the bot (ServerFacade::SendFacingHeartbeat); real flag changes above are still sent.
+        bool const refreshOnly = !movementFlagsUpdated;
         if (wasMovementRestricted)
             movementFlagsUpdated = true;
 
         // movement flags should only be updated between state changes, if not it will break certain effects.
         if (movementFlagsUpdated)
-            bot->SendMovementFlagUpdate();
+        {
+            if (refreshOnly)
+                ServerFacade::instance().SendFacingHeartbeat(bot, false);
+            else
+                bot->SendMovementFlagUpdate();
+        }
     }
 
     // Save current state for the next check

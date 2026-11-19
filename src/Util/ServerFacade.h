@@ -7,6 +7,8 @@
 #ifndef PLAYERBOTS_SERVERFACADE_H
 #define PLAYERBOTS_SERVERFACADE_H
 
+#include <atomic>
+
 class Player;
 class Unit;
 class WorldObject;
@@ -105,6 +107,19 @@ public:
      * @param force If true, force facing even while moving.
      */
     void SetFacingTo(Player* bot, WorldObject* wo, bool force = false);
+
+    /**
+     * @brief MSG_MOVE_HEARTBEAT for a bot (facing / flag refresh) - unless smooth-move is on and the bot runs a
+     *        movement spline: a heartbeat then replaces the spline on every client with "stand at X, run along
+     *        my facing", the client runs the bot the wrong way until the next spline packet and snaps it back
+     *        (owner 2026-11-19: bots "teleport" while moving). The spline packet already carries what the client
+     *        needs. Switch: BotTactics.SmoothMove.Enable (mod-bot-tactics sets smoothMove).
+     *
+     * @return true if the packet was sent.
+     */
+    bool SendFacingHeartbeat(Player* bot, bool self = true);
+
+    static inline std::atomic<bool> smoothMove{false};
 
     /**
      * @brief Get the current chase target of a unit.

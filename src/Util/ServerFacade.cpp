@@ -6,6 +6,7 @@
 
 #include "ServerFacade.h"
 #include "Player.h"
+#include "MoveSpline.h"
 #include "TargetedMovementGenerator.h"
 
 float ServerFacade::GetDistance2d(Unit* unit, WorldObject* wo)
@@ -52,10 +53,20 @@ void ServerFacade::SetFacingTo(Player* bot, WorldObject* wo, bool /*force*/)
     // {
     bot->SetOrientation(angle);
 
-    if (!bot->IsRooted())
-        // enforce (bool self) true otherwhise when using real-client with SelfBot wont
-        // recieve update; e.g. will not face the target when using (mostly ranged) attack
-        bot->SendMovementFlagUpdate(true);
+    // enforce (bool self) true otherwhise when using real-client with SelfBot wont
+    // recieve update; e.g. will not face the target when using (mostly ranged) attack
+    SendFacingHeartbeat(bot, true);
+}
+
+bool ServerFacade::SendFacingHeartbeat(Player* bot, bool self)
+{
+    if (!bot || bot->IsRooted())
+        return false;
+    // smooth move: a heartbeat during a spline overrides the spline on the clients (see ServerFacade.h)
+    if (smoothMove.load(std::memory_order_relaxed) && bot->movespline && !bot->movespline->Finalized())
+        return false;
+    bot->SendMovementFlagUpdate(self);
+    return true;
 }
 
 Unit* ServerFacade::GetChaseTarget(Unit* target)
