@@ -8,29 +8,28 @@
 #include <algorithm>
 #include <cmath>
 
-//bool PatchwerkRangedPositionAction::Execute(Event event)
-//{
-//    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
-//    if (!boss)
-//        return false;
-//
-//    constexpr float minDistance = 12.0f;
-//    constexpr float maxDistance = 15.0f;
-//    const float distance = bot->GetExactDist2d(boss);
-//
-//    if (distance >= minDistance && distance <= maxDistance)
-//        return false;
-//
-//    const float desiredDistance = std::clamp(distance, minDistance, maxDistance);
-//    float angle = boss->GetAngle(bot);
-//
-//    if (distance < 0.1f)
-//        angle = boss->GetOrientation();
-//
-//    const float x = boss->GetPositionX() + std::cos(angle) * desiredDistance;
-//    const float y = boss->GetPositionY() + std::sin(angle) * desiredDistance;
-//    const float z = bot->GetPositionZ();
-//
-//    return MoveTo(boss->GetMapId(), x, y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true,
-//                  false);
-//}
+// Soaker: tank rotation on Patchwerk from the pull, standing in melee range at the front/side (never behind).
+bool PatchwerkSoakAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
+    if (!boss || !boss->IsAlive())
+        return false;
+
+    bool acted = false;
+    if (bot->GetVictim() != boss)
+        acted = Attack(boss);
+
+    float const reach = bot->GetMeleeRange(boss);
+    bool const inRange = bot->GetExactDist2d(boss) <= reach + 1.0f;
+    bool const notBehind = boss->HasInArc(1.5f * M_PI, bot);  // outside the rear 90 degree cone
+    if (inRange && notBehind)
+        return acted;
+
+    // spot 60 degrees off the boss's facing, on the side the bot is already on
+    float const rel = boss->GetAngle(bot) - boss->GetOrientation();
+    float const angle = std::sin(rel) >= 0.0f ? M_PI / 3.0f : -M_PI / 3.0f;
+    Position spot = boss->GetPosition();
+    spot.RelocatePolarOffset(angle, reach * 0.5f);
+    return MoveTo(bot->GetMapId(), spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ(), false, false, false,
+                  true, MovementPriority::MOVEMENT_COMBAT) || acted;
+}

@@ -44,9 +44,8 @@ public:
         creators["anub'rekhan"] = &RaidNaxxTriggerContext::anubrekhan;
         creators["faerlina"] = &RaidNaxxTriggerContext::faerlina;
         creators["maexxna"] = &RaidNaxxTriggerContext::maexxna;
-        //creators["patchwerk tank"] = &RaidNaxxTriggerContext::patchwerk_tank;
-        //creators["patchwerk non-tank"] = &RaidNaxxTriggerContext::patchwerk_non_tank;
-        //creators["patchwerk ranged"] = &RaidNaxxTriggerContext::patchwerk_ranged;
+        creators["patchwerk soaker"] = &RaidNaxxTriggerContext::patchwerk_soaker;
+        creators["patchwerk melee"] = &RaidNaxxTriggerContext::patchwerk_melee;
 
         creators["gluth"] = &RaidNaxxTriggerContext::gluth;
         creators["gluth main tank mortal wound"] = &RaidNaxxTriggerContext::gluth_main_tank_mortal_wound;
@@ -80,9 +79,8 @@ private:
     static Trigger* anubrekhan(PlayerbotAI* botAI) { return new AnubrekhanTrigger(botAI); }
     static Trigger* faerlina(PlayerbotAI* botAI) { return new FaerlinaTrigger(botAI); }
     static Trigger* maexxna(PlayerbotAI* botAI) { return new MaexxnaTrigger(botAI); }
-    //static Trigger* patchwerk_tank(PlayerbotAI* botAI) { return new PatchwerkTankTrigger(botAI); }
-    //static Trigger* patchwerk_non_tank(PlayerbotAI* botAI) { return new PatchwerkNonTankTrigger(botAI); }
-    //static Trigger* patchwerk_ranged(PlayerbotAI* botAI) { return new PatchwerkRangedTrigger(botAI); }
+    static Trigger* patchwerk_soaker(PlayerbotAI* botAI) { return new PatchwerkSoakerTrigger(botAI); }
+    static Trigger* patchwerk_melee(PlayerbotAI* botAI) { return new PatchwerkMeleeTrigger(botAI); }
     static Trigger* gluth(PlayerbotAI* botAI) { return new GluthTrigger(botAI); }
     static Trigger* gluth_main_tank_mortal_wound(PlayerbotAI* botAI) { return new GluthMainTankMortalWoundTrigger(botAI); }
     static Trigger* loatheb(PlayerbotAI* botAI) { return new LoathebTrigger(botAI); }

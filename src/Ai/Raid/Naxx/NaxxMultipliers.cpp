@@ -15,6 +15,7 @@
 #include "MageActions.h"
 #include "MovementActions.h"
 #include "NaxxActions.h"
+#include "NaxxPatchwerk.h"
 #include "NaxxSpellIds.h"
 #include "PaladinActions.h"
 #include "PetsAction.h"
@@ -311,5 +312,44 @@ float GluthGenericMultiplier::GetValue(Action* action)
         if (helper.IsZombieChow(target))
             return 0.0f;
     }
+    return 1.0f;
+}
+
+float PatchwerkMultiplier::GetValue(Action* action)
+{
+    NaxxPatchwerk::Settings const& conf = NaxxPatchwerk::Conf();
+    if (!conf.enabled)
+        return 1.0f;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
+    if (!boss || !boss->IsInCombat())
+    {
+        engageMs = 0;
+        return 1.0f;
+    }
+
+    if (PlayerbotAI::IsHeal(bot))
+        return 1.0f;
+
+    if (NaxxPatchwerk::IsSoaker(bot, boss))
+    {
+        // soakers hold the next threat slots and must never pull the boss off the main tank
+        if (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
+            dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action))
+            return 0.0f;
+        return 1.0f;
+    }
+
+    if (PlayerbotAI::IsTank(bot) || !PlayerbotAI::IsMelee(bot))
+        return 1.0f;
+
+    // other melee: let the soakers build threat first
+    uint32 const now = getMSTime();
+    if (!engageMs)
+        engageMs = now;
+    if (getMSTimeDiff(engageMs, now) < conf.dpsHoldMs &&
+        (dynamic_cast<AttackAction*>(action) || dynamic_cast<CastSpellAction*>(action)))
+        return 0.0f;
+
     return 1.0f;
 }

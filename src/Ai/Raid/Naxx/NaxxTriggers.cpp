@@ -195,35 +195,22 @@ bool MaexxnaTrigger::IsActive()
     return !PlayerbotAI::IsTank(bot);
 }
 
-//bool PatchwerkTankTrigger::IsActive()
-//{
-//    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
-//    if (!boss)
-//    {
-//        return false;
-//    }
-//    return !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsRanged(bot);
-//}
-//
-//bool PatchwerkRangedTrigger::IsActive()
-//{
-//    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
-//    if (!boss)
-//    {
-//        return false;
-//    }
-//    return !PlayerbotAI::IsTank(bot) && PlayerbotAI::IsRanged(bot);
-//}
-//
-//bool PatchwerkNonTankTrigger::IsActive()
-//{
-//    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
-//    if (!boss)
-//    {
-//        return false;
-//    }
-//    return !PlayerbotAI::IsTank(bot);
-//}
+bool PatchwerkSoakerTrigger::IsActive()
+{
+    if (!NaxxPatchwerk::Conf().enabled)
+        return false;
+    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
+    return boss && boss->IsInCombat() && NaxxPatchwerk::IsSoaker(bot, boss);
+}
+
+bool PatchwerkMeleeTrigger::IsActive()
+{
+    if (!NaxxPatchwerk::Conf().enabled || PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot) ||
+        !PlayerbotAI::IsMelee(bot))
+        return false;
+    Unit* boss = AI_VALUE2(Unit*, "find target", "patchwerk");
+    return boss && boss->IsInCombat() && !NaxxPatchwerk::IsSoaker(bot, boss);
+}
 
 bool LoathebTrigger::IsActive() { return helper.UpdateBossAI(); }
 

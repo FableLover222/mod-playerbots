@@ -2931,3 +2931,13 @@ Playerbots.Naxx.PullGate.Enable = 1
 Playerbots.Naxx.PullGate.RescueOutside = 1
 Playerbots.Naxx.PullGate.TimeoutSec = 120
 Playerbots.Naxx.PullGate.HoldRadius = 42
+
+###################################################################################################
+# Naxxramas Patchwerk
+# Hateful Strike hits the highest-health player (of the top 1 / 2 by threat in 10 / 25-man) within 5 yd of the boss
+# other than its victim. With this on, the 2 (25-man) / 1 (10-man) highest-health tank bots besides the boss's
+# victim ("soakers", fallback: plate melee) stand at the front/side and hit the boss without taunting; other melee
+# bots stand behind the boss and hold their attacks for DpsHoldSec seconds so the soakers have threat first.
+# Revert: Enable = 0. Needs a restart.
+Playerbots.Naxx.Patchwerk.Enable = 1
+Playerbots.Naxx.Patchwerk.DpsHoldSec = 10

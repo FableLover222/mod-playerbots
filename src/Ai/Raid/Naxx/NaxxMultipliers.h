@@ -120,4 +120,14 @@ private:
     GluthBossHelper helper;
 };
 
+class PatchwerkMultiplier : public Multiplier
+{
+public:
+    PatchwerkMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "patchwerk generic") {}
+    float GetValue(Action* action) override;
+
+private:
+    uint32 engageMs = 0;
+};
+
 #endif

@@ -291,11 +291,11 @@ private:
     LoathebBossHelper helper;
 };
 
-//class PatchwerkRangedPositionAction : public MovementAction
-//{
-//public:
-//    PatchwerkRangedPositionAction(PlayerbotAI* botAI) : MovementAction(botAI, "patchwerk ranged position") {}
-//    bool Execute(Event event) override;
-//};
+class PatchwerkSoakAction : public AttackAction
+{
+public:
+    PatchwerkSoakAction(PlayerbotAI* botAI) : AttackAction(botAI, "patchwerk soak") {}
+    bool Execute(Event event) override;
+};
 
 #endif

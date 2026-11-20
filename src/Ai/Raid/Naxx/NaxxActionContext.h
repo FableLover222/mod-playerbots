@@ -51,7 +51,8 @@ public:
         creators["gluth position"] = &RaidNaxxActionContext::gluth_position;
         creators["gluth slowdown"] = &RaidNaxxActionContext::gluth_slowdown;
 
-        //creators["patchwerk ranged position"] = &RaidNaxxActionContext::patchwerk_ranged_position;
+        creators["patchwerk soak"] = &RaidNaxxActionContext::patchwerk_soak;
+        creators["patchwerk rear flank"] = &RaidNaxxActionContext::patchwerk_rear_flank;
 
         creators["loatheb position"] = &RaidNaxxActionContext::loatheb_position;
         creators["loatheb choose target"] = &RaidNaxxActionContext::loatheb_choose_target;
@@ -90,7 +91,8 @@ private:
     static Action* gluth_choose_target(PlayerbotAI* botAI) { return new GluthChooseTargetAction(botAI); }
     static Action* gluth_position(PlayerbotAI* botAI) { return new GluthPositionAction(botAI); }
     static Action* gluth_slowdown(PlayerbotAI* botAI) { return new GluthSlowdownAction(botAI); }
-    //static Action* patchwerk_ranged_position(PlayerbotAI* botAI) { return new PatchwerkRangedPositionAction(botAI); }
+    static Action* patchwerk_soak(PlayerbotAI* botAI) { return new PatchwerkSoakAction(botAI); }
+    static Action* patchwerk_rear_flank(PlayerbotAI* botAI) { return new BossRearFlankAction(botAI, "patchwerk"); }
     static Action* loatheb_position(PlayerbotAI* botAI) { return new LoathebPositionAction(botAI); }
     static Action* loatheb_choose_target(PlayerbotAI* botAI) { return new LoathebChooseTargetAction(botAI); }
 };

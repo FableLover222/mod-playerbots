@@ -10,6 +10,7 @@
 #include "EventMap.h"
 #include "GenericTriggers.h"
 #include "NaxxBossHelper.h"
+#include "NaxxPatchwerk.h"
 #include "PlayerbotAIConfig.h"
 #include "Trigger.h"
 
@@ -135,26 +136,19 @@ public:
     bool IsActive() override;
 };
 
-//class PatchwerkTankTrigger : public Trigger
-//{
-//public:
-//    PatchwerkTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "patchwerk tank") {}
-//    bool IsActive() override;
-//};
-//
-//class PatchwerkNonTankTrigger : public Trigger
-//{
-//public:
-//    PatchwerkNonTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "patchwerk non-tank") {}
-//    bool IsActive() override;
-//};
-//
-//class PatchwerkRangedTrigger : public Trigger
-//{
-//public:
-//    PatchwerkRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "patchwerk ranged") {}
-//    bool IsActive() override;
-//};
+class PatchwerkSoakerTrigger : public Trigger
+{
+public:
+    PatchwerkSoakerTrigger(PlayerbotAI* botAI) : Trigger(botAI, "patchwerk soaker") {}
+    bool IsActive() override;
+};
+
+class PatchwerkMeleeTrigger : public Trigger
+{
+public:
+    PatchwerkMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "patchwerk melee") {}
+    bool IsActive() override;
+};
 
 class ThaddiusPhasePetTrigger : public Trigger
 {
