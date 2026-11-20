@@ -3565,6 +3565,18 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
 
      if (!IsValidUnit(target))
         return false;
+    // Local: never buff a player we are dueling or have a pending duel with (Fear Ward on the owner made our own
+    // Psychic Scream useless in a duel against a companion).
+    if (target != bot && target->IsPlayer())
+    {
+        Player* const tp = target->ToPlayer();
+        bool const dueling = (bot->duel && bot->duel->Opponent == tp) || (tp->duel && tp->duel->Opponent == bot);
+        if (dueling)
+            if (SpellInfo const* duelInfo = sSpellMgr->GetSpellInfo(spellid))
+                if (duelInfo->IsPositive())
+                    return false;
+    }
+
 
     if (Pet* pet = bot->GetPet())
         if (pet->HasSpell(spellid))
