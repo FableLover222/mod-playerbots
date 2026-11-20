@@ -36,6 +36,11 @@ void PlayerbotRepository::Load(PlayerbotAI* botAI)
                 botAI->ClearStrategies(BOT_STATE_NON_COMBAT);
                 botAI->ChangeStrategy("+chat", BOT_STATE_NON_COMBAT);
                 botAI->ChangeStrategy(value, BOT_STATE_NON_COMBAT);
+                // Local: a self-bot (owner's own character) must keep "mount": the saved nc list can lack it
+                // (e.g. saved in an arena, where the default removes it). Never in arenas.
+                if (IsSelfBot(botAI->GetBot()) && !botAI->GetBot()->InArena() &&
+                    !botAI->HasStrategy("mount", BOT_STATE_NON_COMBAT))
+                    botAI->ChangeStrategy("+mount", BOT_STATE_NON_COMBAT);
             }
             else if (key == "dead")
                 botAI->ChangeStrategy(value, BOT_STATE_DEAD);
