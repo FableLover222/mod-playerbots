@@ -1858,7 +1858,7 @@ Playerbots.FastReactInBG = 1
 #   flag carrier / go with the attack group, mobile classes attack and carry); the random "far node" / "chase" rolls
 #   then shrink with the side's discipline.
 # BgScoreStrategy: WSG / AB sides re-check offensive / balanced / defensive against the score every 30-60 s.
-Playerbots.BgClassRoles = 0
+Playerbots.BgClassRoles = 3
 Playerbots.BgScoreStrategy = 0
 
 # Plan quality ("discipline", 0-100) each side rolls per match between Min and Max (two dice: mostly the middle,
@@ -2921,7 +2921,7 @@ Playerbots.PvePriorityTargets = 30681,30998
 # staging point inside the room and do not approach Heigan until every living group member is inside the room
 # (or TimeoutSec has passed). Bots that end up outside after the pull are moved inside after 8 s (bots only).
 # Revert: Enable = 0. Needs a restart.
-Playerbots.Naxx.PullGate.Enable = 0
+Playerbots.Naxx.PullGate.Enable = 1
 Playerbots.Naxx.PullGate.RescueOutside = 1
 Playerbots.Naxx.PullGate.TimeoutSec = 120
 Playerbots.Naxx.PullGate.HoldRadius = 42

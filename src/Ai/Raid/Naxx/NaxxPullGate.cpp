@@ -24,7 +24,7 @@ namespace NaxxPullGate
         static Settings const s = []
         {
             Settings c;
-            c.enabled = sConfigMgr->GetOption<bool>("Playerbots.Naxx.PullGate.Enable", false, false);
+            c.enabled = sConfigMgr->GetOption<bool>("Playerbots.Naxx.PullGate.Enable", true, false);
             c.rescueOutside = sConfigMgr->GetOption<bool>("Playerbots.Naxx.PullGate.RescueOutside", true, false);
             c.timeoutMs = sConfigMgr->GetOption<uint32>("Playerbots.Naxx.PullGate.TimeoutSec", 120, false) * 1000;
             c.holdRadius = sConfigMgr->GetOption<float>("Playerbots.Naxx.PullGate.HoldRadius", 42.0f, false);

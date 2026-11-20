@@ -1526,7 +1526,7 @@ namespace
         if (last && getMSTimeDiff(last, now) < 5000)
             return;
         bgR1Config.loadedMs = now ? now : 1;
-        bgR1Config.classRoles = sConfigMgr->GetOption<uint32>("Playerbots.BgClassRoles", 0, false);
+        bgR1Config.classRoles = sConfigMgr->GetOption<uint32>("Playerbots.BgClassRoles", 3, false);
         bgR1Config.scoreStrategy = sConfigMgr->GetOption<uint32>("Playerbots.BgScoreStrategy", 0, false);
         uint32 lo = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("Playerbots.BgDisciplineMin", 35, false));
         uint32 hi = std::min<uint32>(100, sConfigMgr->GetOption<uint32>("Playerbots.BgDisciplineMax", 95, false));
