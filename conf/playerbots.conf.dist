@@ -541,6 +541,12 @@ Playerbots.TellWhenMissingBuffReagents = 1
 # Default: 300 (5 minutes)
 Playerbots.MissingBuffReagentMessageCooldown = 300
 
+# Bots that run out of a reagent for a group buff (Greater Blessings, Gift of the Wild, Arcane Brilliance,
+# Prayer of Fortitude / Spirit / Shadow Protection) get a fresh supply (20 casts) instead of falling back to
+# the single-target buff. Read once at startup.
+# Default: 1 (enabled)
+Playerbots.FreeBuffReagents = 1
+
 # When a ready check is issued out of combat, bots refresh missing/short buffs before reporting ready.
 # A bot that still has buff work it can perform stays not-ready until the ready check ends; this
 # includes missing reagents (the cast is attempted and fails). Uses the always-on "force rebuff"

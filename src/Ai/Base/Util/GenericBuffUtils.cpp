@@ -6,6 +6,7 @@
 
 #include "GenericBuffUtils.h"
 #include "AiObjectContext.h"
+#include "Config.h"
 #include "GameTime.h"
 #include "Group.h"
 #include "Player.h"
@@ -185,7 +186,15 @@ namespace ai::buff
                 {
                     uint32 const itemId = info->Reagent[i];
                     int32 const need = info->ReagentCount[i];
-                    if ((int32)bot->GetItemCount(itemId, false) < need)
+                    int32 const have = (int32)bot->GetItemCount(itemId, false);
+                    if (have >= need)
+                        continue;
+                    // Playerbots.FreeBuffReagents: a bot that runs out of a group buff reagent gets a fresh supply
+                    // (20 casts) instead of falling back to the single-target buff. Read once at first use.
+                    static bool const freeReagents =
+                        sConfigMgr->GetOption<bool>("Playerbots.FreeBuffReagents", true, false);
+                    if (!freeReagents || !bot->AddItem(itemId, uint32(need * 20 - have)) ||
+                        (int32)bot->GetItemCount(itemId, false) < need)
                         return false;
                 }
             }
