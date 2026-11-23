@@ -75,7 +75,18 @@ bool GrobbulusCloudTrigger::IsActive()
 
     }
     if (!poison_cloud_casting && last_cloud_ms != 0 && now - last_cloud_ms < CloudRotationDelayMs)
-        return false;
+    {
+        // The boss stands in a cloud (an injection cloud, or the last rotation failed): move on now, not 15 s later.
+        // Main tank only, at most once per second, not while the last move is still running (the boss trails the
+        // tank out of its fresh cloud).
+        if (getMSTimeDiff(last_cloud_ms, now) < CloudRetryMs || bot->isMoving() ||
+            getMSTimeDiff(last_cloud_check_ms, now) < CloudCheckMs)
+            return false;
+        last_cloud_check_ms = now;
+        if (!NaxxGrobbulus::InCloud(NaxxGrobbulus::FindClouds(boss, 30.0f), boss->GetPositionX(),
+                                    boss->GetPositionY(), 1.0f))
+            return false;
+    }
 
     last_cloud_ms = now;
     return true;

@@ -59,10 +59,16 @@ public:
     }
 
 private:
-    static Action* go_behind_the_boss(PlayerbotAI* botAI) { return new GrobbulusGoBehindAction(botAI); }
+    static Action* go_behind_the_boss(PlayerbotAI* botAI)
+    {
+        return new GrobbulusDropCloudAction(botAI, "grobbulus go behind");
+    }
     static Action* rotate_grobbulus(PlayerbotAI* botAI) { return new GrobbulusRotateAction(botAI); }
     static Action* grobbulus_move_center(PlayerbotAI* botAI) { return new GrobbulusMoveCenterAction(botAI); }
-    static Action* grobbulus_move_away(PlayerbotAI* botAI) { return new GrobbulusMoveAwayAction(botAI); }
+    static Action* grobbulus_move_away(PlayerbotAI* botAI)
+    {
+        return new GrobbulusDropCloudAction(botAI, "grobbulus move away");
+    }
     static Action* heigan_dance_melee(PlayerbotAI* botAI) { return new HeiganDanceAction(botAI, false); }
     static Action* heigan_dance_ranged(PlayerbotAI* botAI) { return new HeiganDanceAction(botAI, true); }
     static Action* naxx_pull_gate_hold(PlayerbotAI* botAI) { return new NaxxPullGateHoldAction(botAI); }

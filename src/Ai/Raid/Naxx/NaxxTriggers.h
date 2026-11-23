@@ -62,7 +62,10 @@ public:
 
 private:
     uint32 last_cloud_ms;
+    uint32 last_cloud_check_ms = 0;
     static constexpr uint32 CloudRotationDelayMs = 15000;
+    static constexpr uint32 CloudCheckMs = 1000;
+    static constexpr uint32 CloudRetryMs = 4000;
 };
 
 class HeiganMeleeTrigger : public Trigger

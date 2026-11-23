@@ -631,4 +631,29 @@ protected:
     Unit* stalagg = nullptr;
 };
 
+namespace NaxxGrobbulus
+{
+    // Poison Cloud npcs (boss_grobbulus_poison_cloud, 10 / 25 man). Their combat reach is the cloud's radius: 2 yd,
+    // growing 0.25 yd per second (boss_grobbulus.cpp).
+    static constexpr uint32 CloudEntry = 16363;
+    static constexpr uint32 CloudEntryHeroic = 29379;
+
+    inline std::list<Creature*> FindClouds(WorldObject const* from, float range = 80.0f)
+    {
+        std::list<Creature*> clouds;
+        from->GetCreatureListWithEntryInGrid(clouds, std::vector<uint32>{CloudEntry, CloudEntryHeroic}, range);
+        clouds.remove_if([](Creature* c) { return !c || !c->IsAlive(); });
+        return clouds;
+    }
+
+    // True when (x, y) is inside a cloud or within margin of its edge.
+    inline bool InCloud(std::list<Creature*> const& clouds, float x, float y, float margin)
+    {
+        for (Creature* c : clouds)
+            if (c->GetExactDist2d(x, y) < c->GetCombatReach() + margin)
+                return true;
+        return false;
+    }
+}
+
 #endif

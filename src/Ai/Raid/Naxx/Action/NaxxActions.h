@@ -14,19 +14,18 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 
-class GrobbulusGoBehindAction : public MovementAction
+// Mutating Injection: carry the injection to a free spot away from the raid, the boss and the clouds, so the
+// Mutating Explosion and the cloud it leaves land on nobody. Melee and ranged use the same spot search.
+class GrobbulusDropCloudAction : public MovementAction
 {
 public:
-    GrobbulusGoBehindAction(PlayerbotAI* botAI, float distance = 24.0f, float delta_angle = M_PI / 8)
-        : MovementAction(botAI, "grobbulus go behind")
-    {
-        this->distance = distance;
-        this->delta_angle = delta_angle;
-    }
-    virtual bool Execute(Event event);
+    GrobbulusDropCloudAction(PlayerbotAI* botAI, std::string const name) : MovementAction(botAI, name) {}
+    bool Execute(Event event) override;
 
-protected:
-    float distance, delta_angle;
+private:
+    bool PickSpot(Unit* boss, float& x, float& y, float& z);
+    float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;
+    uint32 spotMs = 0;
 };
 
 class GrobbulusRotateAction : public RotateAroundTheCenterPointAction
@@ -39,6 +38,7 @@ public:
         return RotateAroundTheCenterPointAction::isUseful() && PlayerbotAI::IsMainTank(bot) &&
                AI_VALUE2(bool, "has aggro", "boss target");
     }
+    bool Execute(Event event) override;
     uint32 GetCurrWaypoint() override;
 };
 
@@ -46,19 +46,6 @@ class GrobbulusMoveCenterAction : public MoveInsideAction
 {
 public:
     GrobbulusMoveCenterAction(PlayerbotAI* botAI) : MoveInsideAction(botAI, 3281.23f, -3310.38f, 5.0f) {}
-};
-
-class GrobbulusMoveAwayAction : public MovementAction
-{
-public:
-    GrobbulusMoveAwayAction(PlayerbotAI* botAI, float distance = 18.0f)
-        : MovementAction(botAI, "grobbulus move away"), distance(distance)
-    {
-    }
-    bool Execute(Event event) override;
-
-private:
-    float distance;
 };
 
 // One action for both roles: melee (and tanks) dance every phase, ranged/healers wait on the platform during the
