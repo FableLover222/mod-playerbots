@@ -131,7 +131,7 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         {
             NextAction("gluth choose target", ACTION_RAID + 1),
             NextAction("gluth position", ACTION_RAID + 1),
-            NextAction("gluth slowdown", ACTION_RAID)
+            NextAction("gluth slowdown", ACTION_RAID + 2)
         })
     );
 

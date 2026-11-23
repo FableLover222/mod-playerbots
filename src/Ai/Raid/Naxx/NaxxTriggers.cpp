@@ -154,28 +154,20 @@ bool SapphironFlightTrigger::IsActive()
 
 bool GluthTrigger::IsActive() { return helper.UpdateBossAI(); }
 
+// Tank swap on Mortal Wound, both ways: the main tank and the first off-tank take Gluth from each other. The one who
+// is not holding him taunts when the holder has too many stacks and is clean enough itself (no ping-pong).
 bool GluthMainTankMortalWoundTrigger::IsActive()
 {
-    if (!helper.UpdateBossAI())
+    if (!helper.UpdateBossAI() || !NaxxGluth::IsSwapTank(bot))
         return false;
 
-    if (!PlayerbotAI::IsAssistTankOfIndex(bot, 0))
+    Unit* boss = helper.Boss();
+    Player* holder = boss && boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
+    if (!holder || holder == bot || !holder->IsAlive() || !NaxxGluth::IsSwapTank(holder))
         return false;
 
-    Unit* mt = AI_VALUE(Unit*, "main tank");
-    if (!mt)
-        return false;
-
-    Aura* aura = NaxxSpellIds::GetAnyAura(mt, {NaxxSpellIds::MortalWound10, NaxxSpellIds::MortalWound25});
-    if (!aura)
-    {
-        // Fallback to name for custom spell data.
-        aura = botAI->GetAura("mortal wound", mt, false, true);
-    }
-    if (!aura || aura->GetStackAmount() < 5)
-        return false;
-
-    return true;
+    return NaxxGluth::MortalWoundStacks(botAI, holder) >= NaxxGluth::TankSwapStacks &&
+           NaxxGluth::MortalWoundStacks(botAI, bot) < NaxxGluth::TankFreshStacks;
 }
 
 bool KelthuzadTrigger::IsActive() { return helper.UpdateBossAI(); }

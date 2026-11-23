@@ -19,6 +19,7 @@
 #include "ScriptedCreature.h"
 #include "SharedDefines.h"
 #include "Spell.h"
+#include "SpellAuras.h"
 #include "Timer.h"
 #include <array>
 #include <string>
@@ -359,18 +360,66 @@ private:
     uint32 _last_land_ms = 0;
 };
 
+// Gluth (boss_gluth.cpp). Zombie Chow npcs are summoned every 10 s (one at the south-west pipe in 10 man, two at the
+// west and south pipes in 25 man) and run at Gluth, who eats one in melee range and heals 5% of his health. Decimate
+// leaves every chow at 5% health, passive and following Gluth, so they have to be killed on their way to him.
+namespace NaxxGluth
+{
+    static constexpr uint32 NpcGluth = 15932;
+    static constexpr uint32 NpcZombieChow = 16360;
+    // Mortal Wound (-10% healing taken per stack, refreshed by every cast): the tanks trade the boss at this many
+    // stacks. The stacks fall off 15 s after the last cast, so the tank who just dropped the boss is clean again
+    // long before the other one needs the swap back.
+    static constexpr uint32 TankSwapStacks = 5;
+    static constexpr uint32 TankFreshStacks = 3;
+    static constexpr float DecimatedHealthPct = 10.0f;
+
+    inline bool IsChow(Unit const* unit) { return unit && unit->GetEntry() == NpcZombieChow; }
+
+    // A decimated chow is passive (the script sets REACT_PASSIVE) and sits at 5% health.
+    inline bool IsDecimated(Unit const* chow)
+    {
+        if (!chow)
+            return false;
+
+        if (Creature const* creature = chow->ToCreature(); creature && creature->HasReactState(REACT_PASSIVE))
+            return true;
+
+        return chow->GetHealthPct() <= DecimatedHealthPct;
+    }
+
+    inline uint32 MortalWoundStacks(PlayerbotAI* botAI, Unit* unit)
+    {
+        if (!unit)
+            return 0;
+
+        Aura* aura = NaxxSpellIds::GetAnyAura(unit, {NaxxSpellIds::MortalWound10, NaxxSpellIds::MortalWound25});
+        if (!aura)
+        {
+            // Fallback to name for custom spell data.
+            aura = botAI->GetAura("mortal wound", unit, false, true);
+        }
+        return aura ? aura->GetStackAmount() : 0;
+    }
+
+    inline bool IsSwapTank(Player* player)
+    {
+        return PlayerbotAI::IsMainTank(player) || PlayerbotAI::IsAssistTankOfIndex(player, 0);
+    }
+}  // namespace NaxxGluth
+
 class GluthBossHelper : public AiObject
 {
 public:
+    // Room positions. The 25 man tank pulls Gluth far from the two chow pipes so the chows have a long way to run.
+    // Not verified against the navmesh: every use is checked for ground first.
     const std::pair<float, float> mainTankPos25 = {3331.48f, -3109.06f};
     const std::pair<float, float> mainTankPos10 = {3278.29f, -3162.06f};
-    const std::pair<float, float> beforeDecimatePos = {3267.34f, -3175.68f};
     const std::pair<float, float> leftSlowDownPos = {3290.68f, -3141.65f};
     const std::pair<float, float> rightSlowDownPos = {3300.78f, -3151.98f};
     const std::pair<float, float> rangedPos = {3301.45f, -3139.29f};
     const std::pair<float, float> healPos = {3303.09f, -3135.24f};
 
-    const float decimatedZombiePct = 10.0f;
     GluthBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
     bool UpdateBossAI()
     {
@@ -386,51 +435,15 @@ public:
             if (!_unit)
                 return false;
         }
-        if (_unit->IsInCombat())
-        {
-            if (_combat_start_ms == 0)
-                _combat_start_ms = getMSTime();
-        }
-        else
-            _combat_start_ms = 0;
-
         return true;
     }
-    bool BeforeDecimate()
-    {
-        if (!_unit || !_unit->HasUnitState(UNIT_STATE_CASTING))
-            return false;
-
-        Spell* spell = _unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-        if (!spell)
-            spell = _unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-
-        if (!spell)
-            return false;
-
-        SpellInfo const* info = spell->GetSpellInfo();
-        if (!info)
-            return false;
-
-        if (NaxxSpellIds::MatchesAnySpellId(
-                info, {NaxxSpellIds::Decimate10, NaxxSpellIds::Decimate25, NaxxSpellIds::Decimate25Alt}))
-            return true;
-
-        // Fallback to name for custom spell data.
-        return info->SpellName[LOCALE_enUS] && botAI->EqualLowercaseName(info->SpellName[LOCALE_enUS], "decimate");
-    }
-    bool JustStartCombat() const { return _combat_start_ms != 0 && getMSTime() - _combat_start_ms < 10000; }
-    bool IsZombieChow(Unit* unit) const { return unit && botAI->EqualLowercaseName(unit->GetName(), "zombie chow"); }
+    Unit* Boss() const { return _unit; }
+    bool Is25Man() const { return bot->GetMap() && bot->GetMap()->Is25ManRaid(); }
 
 private:
-    void Reset()
-    {
-        _unit = nullptr;
-        _combat_start_ms = 0;
-    }
+    void Reset() { _unit = nullptr; }
 
     Unit* _unit = nullptr;
-    uint32 _combat_start_ms = 0;
 };
 
 class LoathebBossHelper : public AiObject

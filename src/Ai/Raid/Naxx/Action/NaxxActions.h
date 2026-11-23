@@ -245,6 +245,9 @@ public:
     bool Execute(Event event) override;
 
 private:
+    bool HasGroundAt(float x, float y);
+    std::pair<float, float> Staging(std::pair<float, float> const& fixed, float maxFromBoss);
+
     GluthBossHelper helper;
 };
 
@@ -252,6 +255,7 @@ class GluthSlowdownAction : public Action
 {
 public:
     GluthSlowdownAction(PlayerbotAI* botAI) : Action(botAI, "gluth slowdown"), helper(botAI) {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 
 private:

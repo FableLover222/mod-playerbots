@@ -289,27 +289,20 @@ float GluthGenericMultiplier::GetValue(Action* action)
         return 0.0f;
     }
 
-    if (PlayerbotAI::IsMainTank(bot))
+    // A tank at the swap stacks never takes Gluth back; the other tank taunts him (GluthMainTankMortalWoundTrigger).
+    if (NaxxGluth::IsSwapTank(bot) &&
+        NaxxGluth::MortalWoundStacks(botAI, bot) >= NaxxGluth::TankSwapStacks)
     {
-        Aura* aura = NaxxSpellIds::GetAnyAura(bot, {NaxxSpellIds::MortalWound10, NaxxSpellIds::MortalWound25});
-        if (!aura)
+        if (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
+            dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action))
         {
-            // Fallback to name for custom spell data.
-            aura = botAI->GetAura("mortal wound", bot, false, true);
-        }
-        if (aura && aura->GetStackAmount() >= 5)
-        {
-            if (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
-                dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action))
-            {
-                return 0.0f;
-            }
+            return 0.0f;
         }
     }
     if (dynamic_cast<PetAttackAction*>(action))
     {
         Unit* target = AI_VALUE(Unit*, "current target");
-        if (helper.IsZombieChow(target))
+        if (NaxxGluth::IsChow(target))
             return 0.0f;
     }
     return 1.0f;
