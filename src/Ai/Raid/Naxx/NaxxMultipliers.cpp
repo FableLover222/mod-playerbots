@@ -128,7 +128,9 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     if (!helper.UpdateBossAI())
         return 1.0f;
 
-    if (dynamic_cast<CombatFormationMoveAction*>(action))
+    // Group formation drifts the bot off its polarity / platform spot; fleeing runs it off the platform edge or
+    // into the opposite charge.
+    if (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action))
         return 0.0f;
     // pet phase
     if (helper.IsPhasePet() &&
@@ -138,7 +140,7 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     {
         return 0.0f;
     }
-    // die at the same time
+    // die at the same time: the dead add is revived after 5 s, so the side that is ahead stops casting
     Unit* target = AI_VALUE(Unit*, "current target");
     Unit* feugen = AI_VALUE2(Unit*, "find target", "feugen");
     Unit* stalagg = AI_VALUE2(Unit*, "find target", "stalagg");
@@ -148,22 +150,6 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
         if (dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action))
             return 0.0f;
     }
-    // magnetic pull
-    // uint32 curr_timer = eventMap->GetTimer();
-    // // if (curr_phase == 2 && bot->GetPositionZ() > 312.5f && dynamic_cast<MovementAction*>(action))
-    // {
-    // if (curr_phase == 2 && (curr_timer % 20000 >= 18000 || curr_timer % 20000 <= 2000) &&
-    // dynamic_cast<MovementAction*>(action))
-    // {
-    //     // MotionMaster *mm = bot->GetMotionMaster();
-    //     // mm->Clear();
-    //     return 0.0f;
-    // }
-    // thaddius phase
-    // if (curr_phase == 8 && dynamic_cast<FleeAction*>(action))
-    // {
-    //         return 0.0f;
-    // }
     return 1.0f;
 }
 

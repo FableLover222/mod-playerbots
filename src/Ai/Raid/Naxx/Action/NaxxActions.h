@@ -69,6 +69,8 @@ private:
     int32 lastWaypoint = -1;
 };
 
+// Pet phase: each add gets its own tank (the add that has a tank as victim stays with that tank across Magnetic Pull),
+// the rest of the raid is split evenly over both adds, ranged and healers stand behind the tank's spot.
 class ThaddiusAttackNearestPetAction : public AttackAction
 {
 public:
@@ -77,37 +79,37 @@ public:
     virtual bool isUseful();
 
 private:
+    Unit* PickPet();
+
     ThaddiusBossHelper helper;
+    int32 side = -1;
 };
 
-// class ThaddiusMeleeToPlaceAction : public MovementAction
-// {
-// public:
-//     ThaddiusMeleeToPlaceAction(PlayerbotAI* botAI) : MovementAction(botAI, "thaddius melee to place") {}
-//     virtual bool Execute(Event event);
-//     virtual bool isUseful();
-// };
+// Shared by the two actions below: both can find the bot still on a pet platform and then have to cross the gap.
+class ThaddiusCrossAction : public MovementAction
+{
+protected:
+    ThaddiusCrossAction(PlayerbotAI* botAI, std::string const name) : MovementAction(botAI, name), helper(botAI) {}
+    bool CrossToThaddiusPlatform();
 
-// class ThaddiusRangedToPlaceAction : public MovementAction
-// {
-// public:
-//     ThaddiusRangedToPlaceAction(PlayerbotAI* botAI) : MovementAction(botAI, "thaddius ranged to place") {}
-//     virtual bool Execute(Event event);
-//     virtual bool isUseful();
-// };
+    ThaddiusBossHelper helper;
+    uint32 jumpMs = 0;
+};
 
-class ThaddiusMoveToPlatformAction : public MovementAction
+// After both adds are down: walk to the platform edge facing Thaddius' platform and jump down onto it.
+class ThaddiusMoveToPlatformAction : public ThaddiusCrossAction
 {
 public:
-    ThaddiusMoveToPlatformAction(PlayerbotAI* botAI) : MovementAction(botAI, "thaddius move to platform") {}
+    ThaddiusMoveToPlatformAction(PlayerbotAI* botAI) : ThaddiusCrossAction(botAI, "thaddius move to platform") {}
     virtual bool Execute(Event event);
     virtual bool isUseful();
 };
 
-class ThaddiusMovePolarityAction : public MovementAction
+// Phase 2: split by charge, same charge together on one side of the boss, opposite charges on the other.
+class ThaddiusMovePolarityAction : public ThaddiusCrossAction
 {
 public:
-    ThaddiusMovePolarityAction(PlayerbotAI* botAI) : MovementAction(botAI, "thaddius move polarity") {}
+    ThaddiusMovePolarityAction(PlayerbotAI* botAI) : ThaddiusCrossAction(botAI, "thaddius move polarity") {}
     virtual bool Execute(Event event);
     virtual bool isUseful();
 };

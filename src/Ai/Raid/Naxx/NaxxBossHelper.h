@@ -9,6 +9,7 @@
 
 #include "AiObject.h"
 #include "EventMap.h"
+#include "Group.h"
 #include "Log.h"
 #include "NamedObjectContext.h"
 #include "NaxxSpellIds.h"
@@ -22,6 +23,7 @@
 #include "SpellAuras.h"
 #include "Timer.h"
 #include <array>
+#include <cmath>
 #include <string>
 
 class Aura;
@@ -567,11 +569,17 @@ protected:
 class ThaddiusBossHelper : public AiObject
 {
 public:
+    // Stalagg's platform is on the left (west), Feugen's on the right; each add leashes to its tesla coil.
     const std::pair<float, float> tankPosFeugen = {3522.94f, -3002.60f};
     const std::pair<float, float> tankPosStalagg = {3436.14f, -2919.98f};
     const std::pair<float, float> rangedPosFeugen = {3500.45f, -2997.92f};
     const std::pair<float, float> rangedPosStalagg = {3441.01f, -2942.04f};
     const float tankPosZ = 312.61f;
+    // The pet platforms are ~8 yd above Thaddius' platform (adds spawn at z 312, the boss at z 303).
+    static constexpr float PetPlatformMinZ = 309.0f;
+    // boss_thaddius.cpp EVENT_MINION_CHECK_DISTANCE: an add more than 28 yd from its home overloads its tesla coil
+    // (raid-wide Tesla Shock). The tank keeps the add well inside that.
+    static constexpr float AddLeashHold = 22.0f;
     ThaddiusBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
     bool UpdateBossAI()
     {
@@ -604,34 +612,116 @@ public:
         return _unit && _unit->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
     }
     bool IsPhaseThaddius() { return !IsPhasePet() && !IsPhaseTransition(); }
-    Unit* GetNearestPet()
+    static bool OnPetPlatform(Unit* unit) { return unit->GetPositionZ() >= PetPlatformMinZ; }
+
+    // Floor height at (x, y) near refZ, or INVALID_HEIGHT when there is no floor there (platform edge, pit).
+    float FloorZ(float x, float y, float refZ)
     {
-        Unit* unit = nullptr;
-        if (IsPetActive(feugen))
-            unit = feugen;
+        Map* map = bot->GetMap();
+        if (!map)
+            return INVALID_HEIGHT;
 
-        if (IsPetActive(stalagg) &&
-            (!IsPetActive(feugen) || bot->GetDistance(stalagg) < bot->GetDistance(feugen)))
-            unit = stalagg;
+        float const z = map->GetHeight(bot->GetPhaseMask(), x, y, refZ + 3.0f, true, 8.0f);
+        if (z <= INVALID_HEIGHT || std::fabs(z - refZ) > 4.0f)
+            return INVALID_HEIGHT;
 
-        return unit;
+        return z;
     }
-    std::pair<float, float> PetPhaseGetPosForTank()
-    {
-        if (GetNearestPet() == feugen)
-            return tankPosFeugen;
 
-        return tankPosStalagg;
+    // Which add a non-tank works on: 0 = Stalagg, 1 = Feugen. Alternating inside the bot's own role (healers, ranged
+    // and melee counted separately, in group order) so both adds get dps and heals and die inside the 5 s window;
+    // the old "nearest add" sent the raid to whichever platform the bots reached first.
+    uint32 ComputeSide()
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return 0;
+
+        auto category = [](Player* player) -> uint32
+        {
+            if (PlayerbotAI::IsTank(player))
+                return 0;
+            if (PlayerbotAI::IsHeal(player))
+                return 1;
+            return PlayerbotAI::IsRanged(player) ? 2 : 3;
+        };
+        uint32 const mine = category(bot);
+        uint32 rank = 0;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (member == bot)
+                break;
+            if (member && category(member) == mine)
+                ++rank;
+        }
+        return rank % 2;
     }
-    std::pair<float, float> PetPhaseGetPosForRanged()
-    {
-        if (GetNearestPet() == feugen)
-            return rangedPosFeugen;
 
-        return rangedPosStalagg;
+    // The add this bot works on. Tanks follow the threat: the add that has them as victim (Magnetic Pull swaps the
+    // two tanks and their adds every 20 s, so the tank that lands on the other platform keeps the add it flew to),
+    // else the add no other tank holds, else the main tank takes Stalagg and the other tanks Feugen.
+    Unit* GetPetFor(uint32 side)
+    {
+        bool const hasFeugen = IsPetActive(feugen);
+        bool const hasStalagg = IsPetActive(stalagg);
+        if (!hasFeugen && !hasStalagg)
+            return nullptr;
+        if (hasFeugen != hasStalagg)
+            return hasFeugen ? feugen : stalagg;
+
+        if (PlayerbotAI::IsTank(bot))
+        {
+            if (stalagg->GetVictim() == bot)
+                return stalagg;
+            if (feugen->GetVictim() == bot)
+                return feugen;
+
+            bool const stalaggHeld = IsOtherTank(stalagg->GetVictim());
+            bool const feugenHeld = IsOtherTank(feugen->GetVictim());
+            if (stalaggHeld != feugenHeld)
+                return stalaggHeld ? feugen : stalagg;
+
+            return PlayerbotAI::IsMainTank(bot) ? stalagg : feugen;
+        }
+        return side == 0 ? stalagg : feugen;
+    }
+
+    // Where to stand for `pet`: the tank holds it on the outer side of its platform, ranged and healers behind that.
+    // A spot with no floor under it, or an add already too far from its coil, falls back to the add's own home,
+    // which is always on the platform and inside the leash.
+    bool PetPhasePos(Unit* pet, bool tank, float& x, float& y, float& z)
+    {
+        bool const isFeugen = pet == feugen;
+        std::pair<float, float> const& pos =
+            tank ? (isFeugen ? tankPosFeugen : tankPosStalagg) : (isFeugen ? rangedPosFeugen : rangedPosStalagg);
+        x = pos.first;
+        y = pos.second;
+        z = FloorZ(x, y, tankPosZ);
+
+        Creature* creature = pet->ToCreature();
+        if (!creature)
+            return z > INVALID_HEIGHT;
+
+        Position const& home = creature->GetHomePosition();
+        bool const tooFar = tank && pet->GetExactDist2d(home.GetPositionX(), home.GetPositionY()) > AddLeashHold;
+        if (tooFar || z <= INVALID_HEIGHT)
+        {
+            x = home.GetPositionX();
+            y = home.GetPositionY();
+            z = FloorZ(x, y, home.GetPositionZ());
+            if (z <= INVALID_HEIGHT)
+                z = home.GetPositionZ();
+        }
+        return true;
     }
 
 protected:
+    bool IsOtherTank(Unit* victim)
+    {
+        Player* player = victim ? victim->ToPlayer() : nullptr;
+        return player && player != bot && PlayerbotAI::IsTank(player);
+    }
     void Reset()
     {
         _unit = nullptr;

@@ -27,8 +27,6 @@ public:
         creators["naxx pull gate hold"] = &RaidNaxxActionContext::naxx_pull_gate_hold;
         creators["naxx locked out"] = &RaidNaxxActionContext::naxx_locked_out;
         creators["thaddius attack nearest pet"] = &RaidNaxxActionContext::thaddius_attack_nearest_pet;
-        // creators["thaddius melee to place"] = &RaidNaxxActionContext::thaddius_tank_to_place;
-        // creators["thaddius ranged to place"] = &RaidNaxxActionContext::thaddius_ranged_to_place;
         creators["thaddius move to platform"] = &RaidNaxxActionContext::thaddius_move_to_platform;
         creators["thaddius move polarity"] = &RaidNaxxActionContext::thaddius_move_polarity;
 
@@ -74,8 +72,6 @@ private:
     static Action* naxx_pull_gate_hold(PlayerbotAI* botAI) { return new NaxxPullGateHoldAction(botAI); }
     static Action* naxx_locked_out(PlayerbotAI* botAI) { return new NaxxLockedOutAction(botAI); }
     static Action* thaddius_attack_nearest_pet(PlayerbotAI* botAI) { return new ThaddiusAttackNearestPetAction(botAI); }
-    // static Action* thaddius_tank_to_place(PlayerbotAI* botAI) { return new ThaddiusMeleeToPlaceAction(botAI); }
-    // static Action* thaddius_ranged_to_place(PlayerbotAI* botAI) { return new ThaddiusRangedToPlaceAction(botAI); }
     static Action* thaddius_move_to_platform(PlayerbotAI* botAI) { return new ThaddiusMoveToPlatformAction(botAI); }
     static Action* thaddius_move_polarity(PlayerbotAI* botAI) { return new ThaddiusMovePolarityAction(botAI); }
     static Action* razuvious_target(PlayerbotAI* botAI) { return new RazuviousTargetAction(botAI); }
