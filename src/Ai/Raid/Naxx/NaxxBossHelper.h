@@ -603,7 +603,15 @@ public:
     // Thaddius' tesla overload finishes them off or ACTION_RESTORE revives them. Testing IsAlive()
     // alone would latch the pet phase on forever.
     static bool IsPetActive(Unit* pet) { return pet && pet->IsAlive() && !pet->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE); }
-    bool IsPhasePet() { return IsPetActive(feugen) || IsPetActive(stalagg); }
+    // Neither add found (out of this bot's sight at the pull, or already despawned) while Thaddius is still not
+    // attackable: stay in the pet phase, so no bot jumps to Thaddius' platform early; the cross to his platform
+    // also runs in his own phase.
+    bool IsPhasePet()
+    {
+        if (!feugen && !stalagg)
+            return _unit && _unit->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        return IsPetActive(feugen) || IsPetActive(stalagg);
+    }
     bool IsPhaseTransition()
     {
         if (IsPhasePet())
