@@ -39,7 +39,7 @@ bool ChangeTalentsAction::Execute(Event event)
             {
                 bot->ActivateSpec(0);
                 out << "Active first talent";
-                botAI->ResetStrategies();
+                OnSpecChanged();
             }
             else if (param.find("switch 2") != std::string::npos)
             {
@@ -50,7 +50,7 @@ bool ChangeTalentsAction::Execute(Event event)
                 }
                 bot->ActivateSpec(1);
                 out << "Active second talent";
-                botAI->ResetStrategies();
+                OnSpecChanged();
             }
         }
         else if (param.find("autopick") != std::string::npos)
@@ -59,7 +59,7 @@ bool ChangeTalentsAction::Execute(Event event)
             if (!PlayerbotFactory::RefillPvpSpecTalents(bot))  // PvP talent group keeps its PvP premade
                 factory.InitTalentsTree(true);
             out << "Auto pick talents";
-            botAI->ResetStrategies();
+            OnSpecChanged();
         }
         else if (param.find("spec list") != std::string::npos)
         {
@@ -69,13 +69,13 @@ bool ChangeTalentsAction::Execute(Event event)
         {
             param = param.substr(5);
             out << SpecPick(param);
-            botAI->ResetStrategies();
+            OnSpecChanged();
         }
         else if (param.find("apply ") != std::string::npos)
         {
             param = param.substr(6);
             out << SpecApply(param);
-            botAI->ResetStrategies();
+            OnSpecChanged();
         }
         else
         {
@@ -94,6 +94,15 @@ bool ChangeTalentsAction::Execute(Event event)
     botAI->TellMaster(out);
 
     return true;
+}
+
+void ChangeTalentsAction::OnSpecChanged()
+{
+    botAI->ResetStrategies();
+    // Item scores follow the new talent tab (ItemUsageValue / StatsWeightCalculator), so the 2H vs 1H + shield choice
+    // comes out right. Silent: the talent reply already goes to the master.
+    if (!bot->IsInCombat())
+        botAI->DoSpecificAction("equip upgrade", Event(), true);
 }
 
 std::string ChangeTalentsAction::TalentsHelp()

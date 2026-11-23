@@ -31,6 +31,9 @@ private:
     std::string SpecList();
     std::string SpecPick(std::string param);
     std::string SpecApply(std::string param);
+    // New talents: rebuild the strategies, then let the bot put on the best gear in its bags for the new spec
+    // (an Arms warrior left holding the Protection one-hander + shield, a Ret paladin its Holy mace).
+    void OnSpecChanged();
 };
 
 class AutoSetTalentsAction : public ChangeTalentsAction
