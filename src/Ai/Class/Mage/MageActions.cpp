@@ -5,6 +5,7 @@
  */
 
 #include "MageActions.h"
+#include "Bag.h"
 #include "GameObject.h"
 #include "ArenaCoordValues.h"
 #include "PlayerbotAIConfig.h"
@@ -352,4 +353,54 @@ bool CastDeepFreezeAction::isPossible()
         if (bot->GetGlobalCooldownMgr().HasGlobalCooldown(info))
             return false;
     return !IsWastedPvpControl(GetTarget());
+}
+
+bool HandOutConjuredFoodAction::Execute(Event /*event*/)
+{
+    Player* player = MageFood::FindHungryRealPlayer(bot);
+    if (!player)
+        return false;
+
+    uint32 const now = getMSTime();
+    auto it = lastGiven.find(player->GetGUID());
+    if (it != lastGiven.end() && getMSTimeDiff(it->second, now) < 60 * IN_MILLISECONDS)
+        return false;
+
+    // Our biggest stack of conjured consumables.
+    Item* best = nullptr;
+    auto consider = [&best](Item* item)
+    {
+        if (item && item->GetTemplate()->IsConjuredConsumable() && (!best || item->GetCount() > best->GetCount()))
+            best = item;
+    };
+    for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+        consider(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+        if (Bag* pBag = bot->GetBagByPos(bag))
+            for (uint32 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                consider(pBag->GetItemByPos(slot));
+
+    if (!best)
+    {
+        // Conjure Refreshment (food and mana in one, level 75+) when known, else plain food.
+        if (botAI->HasSpell("conjure refreshment"))
+            return botAI->CastSpell("conjure refreshment", bot);
+        return botAI->CastSpell("conjure food", bot);
+    }
+
+    ItemPosCountVec dest;
+    if (player->CanStoreItem(NULL_BAG, NULL_SLOT, dest, best, false) != EQUIP_ERR_OK)
+    {
+        lastGiven[player->GetGUID()] = now;  // bags full: try again in a minute
+        return false;
+    }
+
+    std::ostringstream out;
+    out << "Here, " << chat->FormatItem(best->GetTemplate(), best->GetCount());
+    bot->MoveItemFromInventory(best->GetBagSlot(), best->GetSlot(), true);
+    best->SetOwnerGUID(player->GetGUID());
+    player->MoveItemToInventory(dest, best, true);
+    lastGiven[player->GetGUID()] = now;
+    bot->Whisper(out.str(), LANG_UNIVERSAL, player);
+    return true;
 }

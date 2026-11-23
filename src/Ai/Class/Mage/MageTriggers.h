@@ -465,4 +465,22 @@ public:
     }
 };
 
+
+// Conjured food for the real players of the group (owner 2026-11-24: bots eat for free through the food cheat,
+// so only a human needs a mage's food). Out of combat, a real player within 30 yd with fewer than 10 conjured
+// consumables.
+namespace MageFood
+{
+    uint32 CountConjured(Player* player);  // conjured consumables in the bags
+    Player* FindHungryRealPlayer(Player* bot);
+}
+
+class PartyNeedsConjuredFoodTrigger : public Trigger
+{
+public:
+    PartyNeedsConjuredFoodTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "party needs conjured food", 5 * IN_MILLISECONDS) {}
+    bool IsActive() override;
+};
+
 #endif

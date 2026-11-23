@@ -5,7 +5,9 @@
  */
 
 #include "MageTriggers.h"
+#include "Bag.h"
 #include "DynamicObject.h"
+#include "Group.h"
 #include "MageActions.h"
 #include "Player.h"
 #include "PlayerbotAIConfig.h"
@@ -420,3 +422,44 @@ bool PvpIceArmorTrigger::IsActive()
     return melee >= 2 || (melee && !others);
 }
 // ---- end v47 Icy Veins audit ---------------------------------------------------------------------------------------
+
+namespace MageFood
+{
+    uint32 CountConjured(Player* player)
+    {
+        uint32 count = 0;
+        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+            if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                if (item->GetTemplate()->IsConjuredConsumable())
+                    count += item->GetCount();
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+            if (Bag* pBag = player->GetBagByPos(bag))
+                for (uint32 slot = 0; slot < pBag->GetBagSize(); ++slot)
+                    if (Item* item = pBag->GetItemByPos(slot))
+                        if (item->GetTemplate()->IsConjuredConsumable())
+                            count += item->GetCount();
+        return count;
+    }
+
+    Player* FindHungryRealPlayer(Player* bot)
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return nullptr;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || GET_PLAYERBOT_AI(member) || !member->IsAlive() || member->IsInCombat() ||
+                !member->IsInMap(bot) || bot->GetExactDist(member) > 30.0f)
+                continue;
+            if (CountConjured(member) < 10)
+                return member;
+        }
+        return nullptr;
+    }
+}
+
+bool PartyNeedsConjuredFoodTrigger::IsActive()
+{
+    return !bot->IsInCombat() && !bot->IsMounted() && MageFood::FindHungryRealPlayer(bot) != nullptr;
+}

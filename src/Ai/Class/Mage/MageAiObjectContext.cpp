@@ -131,6 +131,7 @@ public:
         creators["icy veins on cd"] = &MageTriggerFactoryInternal::icy_veins_on_cd;
         creators["deep freeze on cd"] = &MageTriggerFactoryInternal::deep_freeze_on_cd;
         creators["no mana gem"] = &MageTriggerFactoryInternal::NoManaGem;
+        creators["party needs conjured food"] = &MageTriggerFactoryInternal::party_needs_conjured_food;
         creators["blizzard channel check"] = &MageTriggerFactoryInternal::blizzard_channel_check;
         creators["blast wave off cd"] = &MageTriggerFactoryInternal::blast_wave_off_cd;
         creators["blast wave off cd and medium aoe"] = &MageTriggerFactoryInternal::blast_wave_off_cd_and_medium_aoe;
@@ -201,6 +202,7 @@ private:
     static Trigger* icy_veins_on_cd(PlayerbotAI* botAI) { return new IcyVeinsCooldownTrigger(botAI); }
     static Trigger* deep_freeze_on_cd(PlayerbotAI* botAI) { return new DeepFreezeCooldownTrigger(botAI); }
     static Trigger* NoManaGem(PlayerbotAI* botAI) { return new NoManaGemTrigger(botAI); }
+    static Trigger* party_needs_conjured_food(PlayerbotAI* botAI) { return new PartyNeedsConjuredFoodTrigger(botAI); }
     static Trigger* blizzard_channel_check(PlayerbotAI* botAI) { return new BlizzardChannelCheckTrigger(botAI); }
     static Trigger* blast_wave_off_cd(PlayerbotAI* botAI) { return new BlastWaveOffCdTrigger(botAI); }
     static Trigger* blast_wave_off_cd_and_medium_aoe(PlayerbotAI* botAI) { return new BlastWaveOffCdTriggerAndMediumAoeTrigger(botAI); }
@@ -230,6 +232,7 @@ public:
         creators["arcane intellect on party"] = &MageAiObjectContextInternal::arcane_intellect_on_party;
         creators["conjure water"] = &MageAiObjectContextInternal::conjure_water;
         creators["conjure food"] = &MageAiObjectContextInternal::conjure_food;
+        creators["hand out conjured food"] = &MageAiObjectContextInternal::hand_out_conjured_food;
         creators["conjure mana gem"] = &MageAiObjectContextInternal::conjure_mana_gem;
         creators["molten armor"] = &MageAiObjectContextInternal::molten_armor;
         creators["mage armor"] = &MageAiObjectContextInternal::mage_armor;
@@ -299,6 +302,7 @@ private:
     static Action* arcane_intellect_on_party(PlayerbotAI* botAI) { return new CastArcaneIntellectOnPartyAction(botAI); }
     static Action* conjure_water(PlayerbotAI* botAI) { return new CastConjureWaterAction(botAI); }
     static Action* conjure_food(PlayerbotAI* botAI) { return new CastConjureFoodAction(botAI); }
+    static Action* hand_out_conjured_food(PlayerbotAI* botAI) { return new HandOutConjuredFoodAction(botAI); }
     static Action* conjure_mana_gem(PlayerbotAI* botAI) { return new CastConjureManaGemAction(botAI); }
     static Action* molten_armor(PlayerbotAI* botAI) { return new CastMoltenArmorAction(botAI); }
     static Action* mage_armor(PlayerbotAI* botAI) { return new CastMageArmorAction(botAI); }

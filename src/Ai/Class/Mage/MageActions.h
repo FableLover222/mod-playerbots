@@ -441,4 +441,17 @@ public:
     bool isUseful() override;
 };
 
+
+// Hands a stack of conjured food to a real player of the group who has little (straight into his bags, like the
+// bot-to-bot "give food"); conjures some first when the mage has none.
+class HandOutConjuredFoodAction : public Action
+{
+public:
+    HandOutConjuredFoodAction(PlayerbotAI* botAI) : Action(botAI, "hand out conjured food") {}
+    bool Execute(Event event) override;
+
+private:
+    std::map<ObjectGuid, uint32> lastGiven;  // player -> getMSTime of the last stack, one per minute each
+};
+
 #endif

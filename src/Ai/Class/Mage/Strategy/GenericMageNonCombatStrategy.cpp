@@ -39,6 +39,7 @@ void GenericMageNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& trigg
     triggers.push_back(new TriggerNode("no focus magic", { NextAction("focus magic on party", 19.0f) }));
     triggers.push_back(new TriggerNode("often", { NextAction("apply oil", 1.0f) }));
     triggers.push_back(new TriggerNode("no mana gem", { NextAction("conjure mana gem", 20.0f) }));
+    triggers.push_back(new TriggerNode("party needs conjured food", { NextAction("hand out conjured food", 18.0f) }));
     // v47 PvP: Ice Armor against a melee-heavy enemy side (the armor triggers accept it).
     triggers.push_back(new TriggerNode("pvp ice armor", { NextAction("ice armor", 19.5f) }));
 }
