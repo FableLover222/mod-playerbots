@@ -20,6 +20,7 @@ public:
         creators["mutating injection ranged"] = &RaidNaxxTriggerContext::mutating_injection_ranged;
         creators["mutating injection removed"] = &RaidNaxxTriggerContext::mutating_injection_removed;
         creators["grobbulus cloud"] = &RaidNaxxTriggerContext::grobbulus_cloud;
+        creators["grobbulus fallout slime"] = &RaidNaxxTriggerContext::grobbulus_fallout_slime;
         creators["heigan melee"] = &RaidNaxxTriggerContext::heigan_melee;
         creators["heigan ranged"] = &RaidNaxxTriggerContext::heigan_ranged;
         creators["naxx pull gate hold"] = &RaidNaxxTriggerContext::naxx_pull_gate_hold;
@@ -58,6 +59,7 @@ private:
     static Trigger* mutating_injection_ranged(PlayerbotAI* botAI) { return new MutatingInjectionRangedTrigger(botAI); }
     static Trigger* mutating_injection_removed(PlayerbotAI* botAI) { return new MutatingInjectionRemovedTrigger(botAI); }
     static Trigger* grobbulus_cloud(PlayerbotAI* botAI) { return new GrobbulusCloudTrigger(botAI); }
+    static Trigger* grobbulus_fallout_slime(PlayerbotAI* botAI) { return new GrobbulusFalloutSlimeTrigger(botAI); }
     static Trigger* heigan_melee(PlayerbotAI* botAI) { return new HeiganMeleeTrigger(botAI); }
     static Trigger* heigan_ranged(PlayerbotAI* botAI) { return new HeiganRangedTrigger(botAI); }
     static Trigger* naxx_pull_gate_hold(PlayerbotAI* botAI) { return new NaxxPullGateHoldTrigger(botAI); }

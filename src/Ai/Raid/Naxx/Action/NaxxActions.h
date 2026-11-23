@@ -28,6 +28,14 @@ private:
     uint32 spotMs = 0;
 };
 
+// Switch to the nearest Fallout Slime (ranged dps, off-tanks). Main tank and healers keep their jobs.
+class GrobbulusKillSlimeAction : public AttackAction
+{
+public:
+    GrobbulusKillSlimeAction(PlayerbotAI* botAI) : AttackAction(botAI, "grobbulus kill slime") {}
+    bool Execute(Event event) override;
+};
+
 class GrobbulusRotateAction : public RotateAroundTheCenterPointAction
 {
 public:

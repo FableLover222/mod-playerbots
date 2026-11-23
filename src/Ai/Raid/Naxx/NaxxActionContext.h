@@ -19,6 +19,7 @@ public:
     {
         creators["grobbulus go behind the boss"] = &RaidNaxxActionContext::go_behind_the_boss;
         creators["rotate grobbulus"] = &RaidNaxxActionContext::rotate_grobbulus;
+        creators["grobbulus kill slime"] = &RaidNaxxActionContext::grobbulus_kill_slime;
         creators["grobbulus move center"] = &RaidNaxxActionContext::grobbulus_move_center;
         creators["grobbulus move away"] = &RaidNaxxActionContext::grobbulus_move_away;
 
@@ -62,6 +63,7 @@ private:
         return new GrobbulusDropCloudAction(botAI, "grobbulus go behind");
     }
     static Action* rotate_grobbulus(PlayerbotAI* botAI) { return new GrobbulusRotateAction(botAI); }
+    static Action* grobbulus_kill_slime(PlayerbotAI* botAI) { return new GrobbulusKillSlimeAction(botAI); }
     static Action* grobbulus_move_center(PlayerbotAI* botAI) { return new GrobbulusMoveCenterAction(botAI); }
     static Action* grobbulus_move_away(PlayerbotAI* botAI)
     {

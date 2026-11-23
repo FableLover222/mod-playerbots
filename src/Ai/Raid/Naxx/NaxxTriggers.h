@@ -54,6 +54,18 @@ public:
     virtual bool IsActive();
 };
 
+// A Fallout Slime (Slime Spray add) is up: ranged dps and off-tanks kill it before its Disease Cloud melts the raid.
+class GrobbulusFalloutSlimeTrigger : public Trigger
+{
+public:
+    GrobbulusFalloutSlimeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "grobbulus fallout slime") {}
+    bool IsActive() override;
+
+private:
+    uint32 lastCheckMs = 0;
+    bool lastResult = false;
+};
+
 class GrobbulusCloudTrigger : public Trigger
 {
 public:

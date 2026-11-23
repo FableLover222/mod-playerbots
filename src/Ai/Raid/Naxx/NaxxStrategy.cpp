@@ -26,6 +26,10 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         { NextAction("rotate grobbulus", ACTION_RAID + 1) }
     ));
 
+    triggers.push_back(new TriggerNode("grobbulus fallout slime",
+        { NextAction("grobbulus kill slime", ACTION_RAID + 1) }
+    ));
+
     // Pull gate (Playerbots.Naxx.PullGate.Enable): gather inside the room before the pull, rescue locked-out bots
     triggers.push_back(new TriggerNode("naxx pull gate hold",
         { NextAction("naxx pull gate hold", ACTION_RAID + 3) }

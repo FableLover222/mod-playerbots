@@ -153,3 +153,12 @@ uint32 GrobbulusRotateAction::GetCurrWaypoint()
 
     return (current + intervals - 1) % intervals;
 }
+
+bool GrobbulusKillSlimeAction::Execute(Event /*event*/)
+{
+    Creature* slime = NaxxGrobbulus::NearestFalloutSlime(bot, 40.0f);
+    if (!slime || AI_VALUE(Unit*, "current target") == slime)
+        return false;
+
+    return Attack(slime);
+}

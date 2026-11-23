@@ -38,6 +38,14 @@ float GrobbulusMultiplier::GetValue(Action* action)
     if (dynamic_cast<AvoidAoeAction*>(action))
         return PlayerbotAI::IsMainTank(bot) ? 0.0f : 1.0f;
 
+    // Slime Spray hits everyone in front of Grobbulus and spawns a Fallout Slime per player hit (11-23 wipe: the
+    // slimes' Disease Cloud was the top damage taken). Melee must get behind him and the main tank must turn him away,
+    // so those two formation moves stay; the generic spread is still off.
+    if (dynamic_cast<SetBehindTargetAction*>(action))
+        return PlayerbotAI::IsTank(bot) ? 0.0f : 1.0f;
+    if (dynamic_cast<TankFaceAction*>(action))
+        return PlayerbotAI::IsMainTank(bot) ? 1.0f : 0.0f;
+
     if (dynamic_cast<CombatFormationMoveAction*>(action))
         return 0.0f;
 

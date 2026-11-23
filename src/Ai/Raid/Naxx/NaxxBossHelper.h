@@ -748,6 +748,21 @@ namespace NaxxGrobbulus
     // growing 0.25 yd per second (boss_grobbulus.cpp).
     static constexpr uint32 CloudEntry = 16363;
     static constexpr uint32 CloudEntryHeroic = 29379;
+    static constexpr uint32 FalloutSlimeEntry = 16290;        // Slime Spray add (Disease Cloud aura)
+    static constexpr uint32 FalloutSlimeEntryHeroic = 29388;
+
+    // Nearest live Fallout Slime to the bot within range, or nullptr.
+    inline Creature* NearestFalloutSlime(Player* bot, float range)
+    {
+        std::list<Creature*> slimes;
+        bot->GetCreatureListWithEntryInGrid(slimes, std::vector<uint32>{FalloutSlimeEntry, FalloutSlimeEntryHeroic},
+                                            range);
+        Creature* best = nullptr;
+        for (Creature* s : slimes)
+            if (s && s->IsAlive() && s->IsInCombat() && (!best || bot->GetExactDist(s) < bot->GetExactDist(best)))
+                best = s;
+        return best;
+    }
 
     inline std::list<Creature*> FindClouds(WorldObject const* from, float range = 80.0f)
     {

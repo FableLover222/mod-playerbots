@@ -240,3 +240,20 @@ bool ThaddiusPhaseThaddiusTrigger::IsActive()
 
     return helper.IsPhaseThaddius();
 }
+
+bool GrobbulusFalloutSlimeTrigger::IsActive()
+{
+    // Ranged dps and off-tanks only; the main tank keeps Grobbulus, healers keep healing.
+    if (PlayerbotAI::IsMainTank(bot) || PlayerbotAI::IsHeal(bot) ||
+        !(PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot)))
+        return false;
+
+    // The grid search runs at most once per second per bot, and only while Grobbulus is around.
+    uint32 const now = getMSTime();
+    if (lastCheckMs && getMSTimeDiff(lastCheckMs, now) < 1000)
+        return lastResult;
+    lastCheckMs = now;
+
+    lastResult = AI_VALUE2(Unit*, "find target", "grobbulus") && NaxxGrobbulus::NearestFalloutSlime(bot, 40.0f);
+    return lastResult;
+}
