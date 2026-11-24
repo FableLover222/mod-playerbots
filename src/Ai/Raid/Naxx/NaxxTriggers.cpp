@@ -12,6 +12,8 @@
 
 bool MutatingInjectionMeleeTrigger::IsActive()
 {
+    if (NaxxRaidEased())
+        return false;  // Mutating Explosion and the clouds are cut to a fraction: no walk out
     Unit* boss = AI_VALUE2(Unit*, "find target", "grobbulus");
     if (!boss)
         return false;
@@ -21,6 +23,8 @@ bool MutatingInjectionMeleeTrigger::IsActive()
 
 bool MutatingInjectionRangedTrigger::IsActive()
 {
+    if (NaxxRaidEased())
+        return false;  // Mutating Explosion and the clouds are cut to a fraction: no walk out
     Unit* boss = AI_VALUE2(Unit*, "find target", "grobbulus");
     if (!boss)
         return false;
@@ -41,6 +45,8 @@ bool AuraRemovedTrigger::IsActive()
 
 bool MutatingInjectionRemovedTrigger::IsActive()
 {
+    if (NaxxRaidEased())
+        return false;  // Mutating Explosion and the clouds are cut to a fraction: no walk out
     Unit* boss = AI_VALUE2(Unit*, "find target", "grobbulus");
     if (!boss)
         return false;
@@ -94,12 +100,12 @@ bool GrobbulusCloudTrigger::IsActive()
 
 bool HeiganMeleeTrigger::IsActive()
 {
-    return PlayerbotAI::IsMelee(bot) && helper.UpdateBossAI();
+    return !NaxxRaidEased() && PlayerbotAI::IsMelee(bot) && helper.UpdateBossAI();  // eruptions cut: no dance
 }
 
 bool HeiganRangedTrigger::IsActive()
 {
-    return PlayerbotAI::IsRanged(bot) && helper.UpdateBossAI();
+    return !NaxxRaidEased() && PlayerbotAI::IsRanged(bot) && helper.UpdateBossAI();
 }
 
 bool RazuviousTankTrigger::IsActive()
@@ -235,6 +241,8 @@ bool ThaddiusPhaseTransitionTrigger::IsActive()
 
 bool ThaddiusPhaseThaddiusTrigger::IsActive()
 {
+    if (NaxxRaidEased())
+        return false;  // charge damage blocked: no polarity move
     if (!helper.UpdateBossAI())
         return false;
 

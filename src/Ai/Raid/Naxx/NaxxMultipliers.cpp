@@ -54,6 +54,8 @@ float GrobbulusMultiplier::GetValue(Action* action)
 
 float HeiganDanceMultiplier::GetValue(Action* action)
 {
+    if (NaxxRaidEased())
+        return 1.0f;  // no dance (HeiganMeleeTrigger / HeiganRangedTrigger): nothing to protect
     // Cheap action-type checks first; the encounter state is only looked up for actions we may have to block.
     if (dynamic_cast<HeiganDanceAction*>(action) || dynamic_cast<CurePartyMemberAction*>(action) ||
         dynamic_cast<WipeAction*>(action))
@@ -138,7 +140,8 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
 
     // Group formation drifts the bot off its polarity / platform spot; fleeing runs it off the platform edge or
     // into the opposite charge.
-    if (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action))
+    bool const eased = NaxxRaidEased();  // charges blocked, the adds die together (mod-bot-tactics RaidEase)
+    if (!eased && (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<FleeAction*>(action)))
         return 0.0f;
     // pet phase
     if (helper.IsPhasePet() &&
@@ -152,7 +155,7 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
     Unit* target = AI_VALUE(Unit*, "current target");
     Unit* feugen = AI_VALUE2(Unit*, "find target", "feugen");
     Unit* stalagg = AI_VALUE2(Unit*, "find target", "stalagg");
-    if (helper.IsPhasePet() && target && feugen && stalagg && target->GetHealthPct() <= 40 &&
+    if (!eased && helper.IsPhasePet() && target && feugen && stalagg && target->GetHealthPct() <= 40 &&
         (feugen->GetHealthPct() >= target->GetHealthPct() + 3 || stalagg->GetHealthPct() >= target->GetHealthPct() + 3))
     {
         if (dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action))

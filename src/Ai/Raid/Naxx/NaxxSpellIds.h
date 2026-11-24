@@ -8,7 +8,16 @@
 #define PLAYERBOTS_NAXXSPELLIDS_H
 
 #include "PlayerbotAI.h"
+#include "Config.h"
 #include <initializer_list>
+
+// mod-bot-tactics RaidEase (BotTactics.RaidEase.Enable) cuts boss spell damage to a fraction and removes some
+// mechanics outright (Thaddius charges, the Stalagg / Feugen sync). The tactics for those mechanics only cost DPS
+// time then, so they stand down (owner 2026-11-24). Read live, so `.reload config` applies.
+inline bool NaxxRaidEased()
+{
+    return sConfigMgr->GetOption<bool>("BotTactics.RaidEase.Enable", false, false);
+}
 
 // use src/server/scripts/Northrend/Naxxramas/naxxramas.h for CreatureId, NaxxramasSay, NaxxramasEvent, NaxxramasMisc
 namespace NaxxSpellIds
