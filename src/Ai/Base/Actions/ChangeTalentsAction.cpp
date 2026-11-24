@@ -144,7 +144,21 @@ std::string ChangeTalentsAction::SpecList()
 std::string ChangeTalentsAction::SpecPick(std::string param)
 {
     int cls = bot->getClass();
-    // int specFound = 0; //not used, line marked for removal.
+    // Dual-spec PvP loadout (beforeRespecHook set by mod-bot-tactics): talent group 0 is the PvE spec, group 1 the PvP
+    // twin swapped in automatically in battlegrounds / arenas. A picked spec always goes to group 0, and "<tree> pvp"
+    // picks that tree's "pve" premade (the PvP twin follows). Before, a pick landed on whichever group was active and
+    // a PvP premade on group 0 made the bot count as PvP everywhere - PvP gear in raids (owner 2026-11-24, Cyan).
+    bool const dual = PlayerbotFactory::beforeRespecHook && bot->GetSpecsCount() > PlayerbotFactory::PVP_TALENT_GROUP;
+    if (dual && param.size() > 3 && param.compare(param.size() - 3, 3, "pvp") == 0)
+    {
+        std::string const pve = param.substr(0, param.size() - 3) + "pve";
+        for (int specNo = 0; specNo < MAX_SPECNO && !sPlayerbotAIConfig.PremadeSpecName[cls][specNo].empty(); ++specNo)
+            if (sPlayerbotAIConfig.PremadeSpecName[cls][specNo] == pve)
+            {
+                param = pve;
+                break;
+            }
+    }
     for (int specNo = 0; specNo < MAX_SPECNO; ++specNo)
     {
         if (sPlayerbotAIConfig.PremadeSpecName[cls][specNo].size() == 0)
@@ -153,6 +167,8 @@ std::string ChangeTalentsAction::SpecPick(std::string param)
         }
         if (sPlayerbotAIConfig.PremadeSpecName[cls][specNo] == param)
         {
+            if (dual && PlayerbotFactory::ActivePvpSpecPremade(bot) >= 0)
+                PlayerbotFactory::beforeRespecHook(bot, "talents spec");
             PlayerbotFactory::InitTalentsBySpecNo(bot, specNo, true);
 
             PlayerbotFactory factory(bot, bot->GetLevel());
