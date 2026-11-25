@@ -96,7 +96,9 @@ bool RaidOnyxiaWhelpsSpawnTrigger::IsActive()
     if (!boss)
         return false;
 
-    return !PlayerbotAI::IsHeal(bot) && boss->IsFlying();  // DPS + Tanks only
+    // Melee DPS + tanks only (owner 2026-11-26: with ranged on whelps too, nobody but the owner hit the airborne
+    // Onyxia in phase 2 - the 3.3 whelps never stop coming). Ranged stay on Onyxia, as on retail.
+    return !PlayerbotAI::IsHeal(bot) && !PlayerbotAI::IsRanged(bot) && boss->IsFlying();
 }
 
 OnyxiaAvoidEggsTrigger::OnyxiaAvoidEggsTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ony avoid eggs") {}
