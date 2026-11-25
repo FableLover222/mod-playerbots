@@ -254,6 +254,14 @@ bool CheckMountStateAction::PvpMountHold()
 
     bool const present = NotePvpPresence();
     uint32 const now = getMSTime();
+    // Battlegrounds (owner 2026-11-25 "bots still poorly use their mounts in BGs"): an enemy player is in sight almost
+    // all the time there, so the 60 s seen-memory and the 15 s after-combat hold kept bots on foot between objectives.
+    // In a BG only an enemy within PVP_MOUNT_ENEMY_RANGE or PvP combat in the last 3 s holds the mount.
+    if (bot->InBattleground())
+    {
+        constexpr uint32 BG_MOUNT_HOLD_MS = 3000;
+        return present || (lastPvpCombatMs && getMSTimeDiff(lastPvpCombatMs, now) < BG_MOUNT_HOLD_MS);
+    }
     return present || (lastPvpCombatMs && getMSTimeDiff(lastPvpCombatMs, now) < PVP_MOUNT_HOLD_MS) ||
            (lastEnemySeenMs && getMSTimeDiff(lastEnemySeenMs, now) < PVP_MOUNT_SEEN_HOLD_MS);
 }
