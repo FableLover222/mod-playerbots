@@ -111,6 +111,11 @@ bool AutoReleaseSpiritAction::isUseful()
     if (!bot->isDead() || bot->InArena())
         return false;
 
+    // owner 2026-11-25: a self-bot playing the real player's character never releases the spirit outside a
+    // battleground - the player decides (it sent them to the graveyard after raid deaths).
+    if (IsSelfBot(bot) && !bot->InBattleground())
+        return false;
+
     if (bot->InBattleground())
         return ShouldDelayBattlegroundRelease();
 
