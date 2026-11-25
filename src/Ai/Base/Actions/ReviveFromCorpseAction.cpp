@@ -23,6 +23,9 @@ bool ReviveFromCorpseAction::Execute(Event event)
     // BG ghosts are revived by spirit healer waves; teleporting to a world graveyard removes them from the BG.
     if (bot->InBattleground())
         return false;
+    // owner 2026-11-25: a self-bot never revives the real player's ghost on its own - the player decides.
+    if (IsSelfBot(bot))
+        return false;
 
     Player* groupLeader = botAI->GetGroupLeader();
     Corpse* corpse = bot->GetCorpse();
@@ -81,7 +84,7 @@ bool ReviveFromCorpseAction::Execute(Event event)
 
 bool FindCorpseAction::Execute(Event /*event*/)
 {
-    if (bot->InBattleground())
+    if (bot->InBattleground() || IsSelfBot(bot))
         return false;
 
     Player* groupLeader = botAI->GetGroupLeader();
@@ -305,7 +308,7 @@ GraveyardStruct const* SpiritHealerAction::GetGrave(bool startZone)
 bool SpiritHealerAction::Execute(Event /*event*/)
 {
     // GetGrave() picks world graveyards; teleporting there from a BG removes the bot from it.
-    if (bot->InBattleground())
+    if (bot->InBattleground() || IsSelfBot(bot))
         return false;
 
     Corpse* corpse = bot->GetCorpse();

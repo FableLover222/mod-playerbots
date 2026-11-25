@@ -13,6 +13,10 @@ bool AcceptResurrectAction::Execute(Event event)
     if (bot->IsAlive())
         return false;
 
+    // owner 2026-11-25: the real player accepts or declines a resurrection himself, not his self-bot.
+    if (IsSelfBot(bot))
+        return false;
+
     WorldPacket p(event.getPacket());
     p.rpos(0);
     ObjectGuid guid;
