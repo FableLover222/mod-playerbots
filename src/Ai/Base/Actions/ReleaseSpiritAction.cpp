@@ -19,6 +19,11 @@
 // ReleaseSpiritAction implementation
 bool ReleaseSpiritAction::Execute(Event event)
 {
+    // owner 2026-11-26: a self-bot never releases the real player's spirit (only the client does; the core refuses a
+    // server-side release too) outside a battleground
+    if (IsSelfBot(bot) && !bot->InBattleground())
+        return false;
+
     if (bot->IsAlive())
     {
         if (!bot->InBattleground())
@@ -240,7 +245,7 @@ bool RepopAction::Execute(Event /*event*/)
 
 bool RepopAction::isUseful()
 {
-    return !bot->InBattleground();
+    return !bot->InBattleground() && !IsSelfBot(bot);  // (owner 2026-11-26: never move the real player's ghost)
 }
 
 int64 RepopAction::CalculateDeadTime() const
