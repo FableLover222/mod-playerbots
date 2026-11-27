@@ -619,6 +619,16 @@ void StatsWeightCalculator::GenerateAdditionalWeights(Player* player)
     else if (type_ == CollectorType::MELEE_TANK)
         stats_weights_[STATS_TYPE_THREAT_REDUCTION] += TANK_THREAT_REDUCTION_WEIGHT;
 
+    // PvP healers wear the healing PvP set: the Resto shaman Ringmail (mp5 in place of the Elemental Mail's crit),
+    // the Disc / Holy priest Mooncloth (spirit in place of the Shadow Satin's crit). With crit 0.6 vs mp5 0.9 / spirit
+    // 0.6 the arena ladder's Resto shamans wore 47 Mail vs 12 Ringmail pieces, the Disc priests 21 Satin pieces.
+    if (pvpSpec_ && healSpec_)
+    {
+        stats_weights_[STATS_TYPE_MANA_REGENERATION] += 0.5f;
+        if (cls == CLASS_PRIEST)
+            stats_weights_[STATS_TYPE_SPIRIT] += 0.2f;
+    }
+
     if (pvpSpec_ && !exclude_resilience_)
         stats_weights_[STATS_TYPE_RESILIENCE] += 7.0f;
 }
