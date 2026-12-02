@@ -1706,7 +1706,9 @@ bool RandomPlayerbotMgr::ProcessBot(Player* bot)
 
     // Talents left broken by a re-level (two specs stacked without the capstone, unspent points): rebuild them, at
     // most once an hour per bot (world thread only).
-    if (sPlayerbotAIConfig.AutoPickTalents && !bot->IsInCombat() && !bot->InArena())
+    // (owner 2026-12-02: his companion Mia was set to Resto with "talents spec", and an hour later this repair rebuilt
+    // her from the stored Elemental spec; the PvP twin then followed the Elemental tree) only random bots are repaired
+    if (sPlayerbotAIConfig.AutoPickTalents && !bot->IsInCombat() && !bot->InArena() && IsRandomBot(bot))
     {
         static std::unordered_map<uint32, time_t> lastTalentRepair;
         time_t const now = time(nullptr);
