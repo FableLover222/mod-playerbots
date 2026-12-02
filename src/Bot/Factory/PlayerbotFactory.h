@@ -105,6 +105,8 @@ public:
     // Set by a module: puts a bot with an active PvP talent group back on its PvE group before Randomize re-rolls
     // talents. Randomize activates group 0 itself if the hook is unset or did not.
     static void (*beforeRespecHook)(Player* bot, char const* why);
+    // Set by a module: true = this bot's talents are locked by the server owner (no "talents" whisper / addon change).
+    static bool (*specLockedHook)(Player* bot);
     static void InitTalentsByParsedSpecLink(Player* bot, std::vector<std::vector<uint32>> parsedSpecLink, bool reset);
     void InitAvailableSpells();
     static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,

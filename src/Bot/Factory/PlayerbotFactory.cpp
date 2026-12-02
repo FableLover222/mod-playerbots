@@ -2000,6 +2000,7 @@ void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset, 
 }
 
 void (*PlayerbotFactory::beforeRespecHook)(Player* bot, char const* why) = nullptr;
+bool (*PlayerbotFactory::specLockedHook)(Player* bot) = nullptr;
 
 int PlayerbotFactory::ActivePvpSpecPremade(Player* bot)
 {

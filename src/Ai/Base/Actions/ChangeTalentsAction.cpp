@@ -27,6 +27,15 @@ bool ChangeTalentsAction::Execute(Event event)
 
     std::ostringstream out;
 
+    // (owner 2026-12-02: his companion Mia was switched to Elemental by a spec pick twice in an hour) a bot whose
+    // talents the server owner locked answers the spec list / help, but changes nothing
+    if (!param.empty() && PlayerbotFactory::specLockedHook && PlayerbotFactory::specLockedHook(bot) &&
+        param.find("list") == std::string::npos && param.find("help") == std::string::npos)
+    {
+        botAI->TellMaster("My talents are locked by the server owner.");
+        return true;
+    }
+
     if (!param.empty())
     {
         if (param.find("help") != std::string::npos)
