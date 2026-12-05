@@ -2,6 +2,34 @@
 
 mod-playerbots with the changes below, made for [mod-bot-tactics](https://github.com/FableLover222/mod-bot-tactics) by FableLover222. Use it with the AzerothCore fork `FableLover222/azerothcore-wotlk` (branch `fable`).
 
+## Highlights
+
+The class AI of stock mod-playerbots could not play PvP. The most important fixes in this fork:
+
+- **Rank 1 talent spells at level 80:** abilities learned from a talent stayed at rank 1, so Mortal Strike, Holy Shock
+  and Penance did a fraction of their damage and healing. Bots now learn every trainer rank.
+- **Core attacks on cooldown:** Mortal Strike and Bloodthirst; Obliterate, Frost Strike and Heart Strike; Stormstrike
+  and Lava Lash. Blood death knights put Heart Strike and Death Strike above Icy Touch.
+- **Spells that were never cast:** Hammer of Justice and Repentance (paladin), Bash (druid), Intercept as a stun
+  interrupt (Fury warrior).
+- **Defensives:** Anti-Magic Shell and Hand of Protection fixed; Icebound Fortitude's trigger looked for a stun flag
+  that does not exist; no Lay on Hands or Divine Shield under Forbearance; Deep Freeze respects its cooldown.
+- **About 40 class AI bugs** in one audit: wrong spell and aura names, unregistered triggers and actions, defensives
+  used while stunned, wrong targets.
+- **Cast gate:** no casts out of range or without power, no death knight spells without runes, no harmful spells in
+  Shadowform, no items the server refuses (potions in arenas).
+- **PvP decisions:** one kill target instead of three selectors pulling apart; interrupts saved for a healer's heals;
+  no dispel of minor chills; no light AoE when fighting two players; PvP trinket held on Sap and short roots.
+- **Duels:** no buffs or heals on the duel opponent, no potions or Lay on Hands, no mounting mid-fight.
+- **Class PvP behaviour for every class** (stance-aware warriors, rogue openers, totems, hunter traps and kiting,
+  priest and paladin defensives) and PvP talent premades with a startup validity check.
+- **PvE:** one-bot-per-cast interrupts of dangerous casts, Naxxramas and AQ40 strategies, item-level caps for
+  generated gear.
+- **Crashes:** cross-map zone lookups from map threads, a dangling pointer in interrupt timing.
+- **Hooks for mod-bot-tactics:** the PvP brain can drive a bot instead of the engine; spec lock, gear and chat hooks.
+
+## All changes (one line per commit, newest first)
+
 - PlayerbotFactory::specLockedHook: locked bots refuse talents whisper changes
 - RandomPlayerbotMgr: hourly talent repair only for random bots (it rebuilt the owner's companion Mia from a stale stored spec)
 - StatsWeightCalculator: PvP healers prefer the healing PvP set (mp5 +0.5, priest spirit +0.2)
@@ -28,12 +56,8 @@ mod-playerbots with the changes below, made for [mod-bot-tactics](https://github
 - SmoothMove: no facing heartbeat while a bot's movement spline runs (switch, default off)
 - pvpgear whisper hook + equipLockHook for companion PvP mirror pieces
 - feat(Ai/PvE): claim log shows the cast's interrupt flags
-- feat(Ai/PvE): claim log shows the cast's interrupt flags
-- fix(Ai/PvE): Death Knight interrupts share the one-bot-per-cast claim for listed dangerous casts
 - fix(Ai/PvE): Death Knight interrupts share the one-bot-per-cast claim for listed dangerous casts
 - fix(Ai/PvE): a bot that cannot reach the caster must not hold the interrupt claim (current-target path too)
-- fix(Ai/PvE): a bot that cannot reach the caster must not hold the interrupt claim (current-target path too)
-- fix(Ai/PvE): interrupt claim only for a bot that can reach the caster with its interrupt
 - fix(Ai/PvE): interrupt claim only for a bot that can reach the caster with its interrupt
 - Priest: rebuff hold off during arena/BG preparation
 - feat(Ai/PvE): claim log shows whether the bot targets the caster
